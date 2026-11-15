@@ -1,40 +1,63 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="130" y1="110" x2="880" y2="910" gradientUnits="userSpaceOnUse">
+    <style>
+      .cls-1{fill:url(#linear-gradient-1)}
+      .cls-2{opacity:0.24}
+      .cls-3{fill:none;stroke:#e6fffb;stroke-width:12;stroke-linecap:round}
+      .cls-4{fill:none;stroke:#ffb84d;stroke-width:74;stroke-linecap:round;stroke-linejoin:round}
+      .cls-5{fill:none;stroke:url(#linear-gradient-2);stroke-width:84;stroke-linecap:round;stroke-linejoin:round}
+      .cls-6{fill:none;stroke:#ffffff;stroke-opacity:0.25;stroke-width:28;stroke-linecap:round;stroke-linejoin:round}
+      .cls-7{fill:#55d6c8}
+      .cls-8{fill:#2d7dff}
+      .cls-9{fill:#0b1220}
+      .cls-10{fill:url(#linear-gradient-3)}
+      .cls-11{fill:none;stroke:#ffffff;stroke-opacity:0.16;stroke-width:28;stroke-linecap:round}
+      .cls-12{fill:none;stroke:#ffffff;stroke-opacity:0.13;stroke-width:28;stroke-linecap:round}
+    </style>
+    <clipPath id="clip-path-1">
+      <path d="M92 92 L932 92 L932 932 L92 932 Z"/>
+    </clipPath>
+    <filter id="filter-1" filterUnits="userSpaceOnUse" x="-8" y="-24" width="1040" height="1072" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="34"/><feOffset dx="0" dy="32" result="shadow"/><feFlood flood-color="#020617" flood-opacity="0.42"/><feComposite in2="shadow" operator="in" result="paint"/><feMerge><feMergeNode in="paint"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="linear-gradient-1" x1="130" y1="110" x2="880" y2="910" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#101828"/>
-      <stop offset="0.48" stop-color="#123B5D"/>
-      <stop offset="1" stop-color="#087B78"/>
+      <stop offset="0.48" stop-color="#123b5d"/>
+      <stop offset="1" stop-color="#087b78"/>
     </linearGradient>
-    <linearGradient id="matrix" x1="248" y1="248" x2="790" y2="780" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#DFFCF8"/>
-      <stop offset="0.56" stop-color="#55D6C8"/>
-      <stop offset="1" stop-color="#2D7DFF"/>
+    <linearGradient id="linear-gradient-2" x1="207" y1="248" x2="749" y2="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#dffcf8"/>
+      <stop offset="0.56" stop-color="#55d6c8"/>
+      <stop offset="1" stop-color="#2d7dff"/>
     </linearGradient>
-    <linearGradient id="code" x1="310" y1="332" x2="732" y2="696" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#A7F3D0"/>
+    <linearGradient id="linear-gradient-3" x1="289" y1="352" x2="711" y2="716" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#a7f3d0"/>
     </linearGradient>
-    <filter id="drop" x="92" y="92" width="840" height="840" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-      <feDropShadow dx="0" dy="32" stdDeviation="34" flood-color="#020617" flood-opacity="0.42"/>
-    </filter>
   </defs>
-  <rect x="128" y="112" width="768" height="800" rx="176" fill="url(#bg)" filter="url(#drop)"/>
-  <g opacity="0.24">
-    <path d="M296 238V784M416 190V832M536 172V850M656 190V832M776 238V784" stroke="#E6FFFB" stroke-width="12" stroke-linecap="round"/>
-    <path d="M236 300H788M190 420H834M176 540H848M206 660H818M270 780H754" stroke="#E6FFFB" stroke-width="12" stroke-linecap="round"/>
+  <title>Artboard 1</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <g clip-path="url(#clip-path-1)">
+      <g filter="url(#filter-1)">
+        <path d="M304 112 L720 112 C817.202 112 896 190.798 896 288 L896 736 C896 833.202 817.202 912 720 912 L304 912 C206.798 912 128 833.202 128 736 L128 288 C128 190.798 206.798 112 304 112 Z" class="cls-1"/>
+      </g>
+    </g>
+    <g class="cls-2">
+      <path d="M296 238 L296 784 M416 190 L416 832 M536 172 L536 850 M656 190 L656 832 M776 238 L776 784" class="cls-3"/>
+      <path d="M236 300 L788 300 M190 420 L834 420 M176 540 L848 540 M206 660 L818 660 M270 780 L754 780" class="cls-3"/>
+    </g>
+    <polyline points="300,346 202,512 300,678" class="cls-4"/>
+    <polyline points="724,346 822,512 724,678" class="cls-4"/>
+    <polyline points="341,692 427,332 515,560 605,332 683,692" class="cls-5"/>
+    <polyline points="341,692 427,332 515,560 605,332 683,692" class="cls-6"/>
+    <circle cx="296" cy="300" r="24" class="cls-7"/>
+    <circle cx="416" cy="420" r="20" class="cls-7"/>
+    <circle cx="656" cy="420" r="20" class="cls-7"/>
+    <circle cx="776" cy="300" r="24" class="cls-7"/>
+    <circle cx="296" cy="780" r="22" class="cls-8"/>
+    <circle cx="776" cy="780" r="22" class="cls-8"/>
+    <circle cx="515" cy="560" r="38" class="cls-9"/>
+    <circle cx="515" cy="560" r="20" class="cls-10"/>
+    <path d="M246 226 C310 178 398 154 512 154 C626 154 714 178 778 226" class="cls-11"/>
+    <path d="M306 826 C362 854 431 868 512 868 C593 868 662 854 718 826" class="cls-12"/>
   </g>
-  <path d="M300 346L202 512L300 678" stroke="#FFB84D" stroke-width="74" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M724 346L822 512L724 678" stroke="#FFB84D" stroke-width="74" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M382 692L468 332L556 560L646 332L724 692" stroke="url(#matrix)" stroke-width="84" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M382 692L468 332L556 560L646 332L724 692" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="296" cy="300" r="24" fill="#55D6C8"/>
-  <circle cx="416" cy="420" r="20" fill="#55D6C8"/>
-  <circle cx="656" cy="420" r="20" fill="#55D6C8"/>
-  <circle cx="776" cy="300" r="24" fill="#55D6C8"/>
-  <circle cx="296" cy="780" r="22" fill="#2D7DFF"/>
-  <circle cx="776" cy="780" r="22" fill="#2D7DFF"/>
-  <circle cx="536" cy="540" r="38" fill="#0B1220"/>
-  <circle cx="536" cy="540" r="20" fill="url(#code)"/>
-  <path d="M246 226C310 178 398 154 512 154C626 154 714 178 778 226" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="28" stroke-linecap="round"/>
-  <path d="M306 826C362 854 431 868 512 868C593 868 662 854 718 826" stroke="#FFFFFF" stroke-opacity="0.13" stroke-width="28" stroke-linecap="round"/>
 </svg>
