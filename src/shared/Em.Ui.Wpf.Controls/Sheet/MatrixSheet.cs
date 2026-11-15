@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Em.Documents.Pdf;
 using Em.Editing;
 using Em.Controls.Sheet.Commands;
 using Em.Controls.Sheet.Cells;
@@ -68,6 +69,7 @@ public sealed partial class MatrixSheet : EditorControl
         pendingRows = pendingColumns = 0;
         EndEdit(false);
         Refresh();
+        ResetChanges();
     }
 
     /// <summary>Scrolls so that a row and a column are the first scrolled cells shown.</summary>
@@ -212,6 +214,29 @@ public sealed partial class MatrixSheet : EditorControl
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> OpenExtensions => SupportedExtensions;
+
+    /// <summary>Gets the file extensions, including the leading dot, that a sheet writes: XLSX workbooks, the active sheet as CSV, and PDF.</summary>
+    public static IReadOnlyList<string> SaveFormats { get; } = [".xlsx", ".csv", ".pdf"];
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<string> SaveExtensions => SaveFormats;
+
+    /// <inheritdoc/>
+    protected override bool IsDocumentFormat(string extension) => extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc/>
+    protected override void CommitPendingEdit() => EndEdit(true);
+
+    /// <inheritdoc/>
+    protected override async Task WriteDocumentAsync(string fileName, Stream stream, CancellationToken cancellation)
+    {
+        switch (Path.GetExtension(fileName).ToLowerInvariant())
+        {
+            case ".csv": SheetFiles.SaveCsv(Session.Workbook, Session.ActiveSheet, stream); break;
+            case ".pdf": await new PdfDocumentWriter().WriteAsync(Snapshot(new(), true), stream, cancellation); break;
+            default: SheetFiles.SaveXlsx(Session.Workbook, stream, cancellation); break;
+        }
+    }
 
     /// <inheritdoc/>
     protected override (object Document, IReadOnlyList<string> Warnings) ReadFile(string path, Stream stream, CancellationToken cancellation)

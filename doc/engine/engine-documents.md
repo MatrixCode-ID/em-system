@@ -219,6 +219,33 @@ not closed, and `OpenError`, `OpenWarnings` and `OpenCompleted` report the resul
 opens; the static `MatrixSheet.SupportedExtensions`/`CanOpen` (`.xlsx`, `.csv`) and
 `MatrixWriter.SupportedExtensions`/`CanOpen` (`.docx`) tell a host which editor fits a file before creating one.
 
+### Editing a stored document {#save-to-stream}
+
+`SaveAsync(stream, fileName)` is the counterpart of `OpenAsync`, for a host that uses `MatrixSheet` or `MatrixWriter`
+as the editor of a document it keeps itself, such as a file in object storage. The extension of `fileName` picks the
+format from `SaveExtensions` (`MatrixSheet.SaveFormats`: `.xlsx`, `.csv` for the active sheet, `.pdf`;
+`MatrixWriter.SaveFormats`: `.docx`, `.pdf`). An open in-place cell edit is committed first, commands are held behind
+the waiter while the document is written, and the stream is flushed but not closed and need not seek. Invalid arguments
+throw at once; write errors are thrown from the returned task.
+
+`HasChanges` (read-only, bindable) turns true when the document changes in full mode and false after a load, an open or
+a save to the native format (`.xlsx` or `.docx`); exports leave it unchanged. `SaveRequested` is raised when the user
+runs Save or Export; set `Handled` to suppress the built-in save dialog and save through the host instead. Upload calls
+read their content from a stream, so the host writes into a buffer and uploads it:
+
+```csharp
+editor.SaveRequested += async (_, args) =>
+{
+    if (args.IsExport)
+        return; // keep the built-in Export dialog for PDF and CSV
+    args.Handled = true;
+    using var buffer = new MemoryStream();
+    await editor.SaveAsync(buffer, fileName);
+    buffer.Position = 0;
+    await UploadAsync(buffer); // the host's own storage action
+};
+```
+
 ### Document viewer {#viewer}
 
 `UseDocuments()` also registers a built-in read-only document viewer (navigation `em.viewer.document`), the counterpart

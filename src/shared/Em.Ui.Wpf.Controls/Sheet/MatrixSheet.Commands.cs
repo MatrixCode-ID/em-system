@@ -426,6 +426,8 @@ public sealed partial class MatrixSheet
 
     private void Save(bool export)
     {
+        if (OnSaveRequested(export))
+            return;
         var dialog = new SaveFileDialog
         {
             Filter = export ? "Excel workbook|*.xlsx|CSV file|*.csv|PDF document|*.pdf" : "Excel workbook|*.xlsx|CSV file|*.csv",
@@ -440,15 +442,10 @@ public sealed partial class MatrixSheet
     {
         try
         {
-            using var stream = File.Create(path);
-            switch (Path.GetExtension(path).ToLowerInvariant())
-            {
-                case ".csv": SheetFiles.SaveCsv(Session.Workbook, Session.ActiveSheet, stream); break;
-                case ".pdf": await new PdfDocumentWriter().WriteAsync(Snapshot(new(), true), stream); break;
-                default: SheetFiles.SaveXlsx(Session.Workbook, stream); break;
-            }
+            await using var stream = File.Create(path);
+            await SaveAsync(stream, path);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             if (status is not null)
                 status.Text = error.Message;

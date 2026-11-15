@@ -78,6 +78,7 @@ public sealed partial class MatrixWriter : EditorControl
         partialDocument = null;
         StartLayout();
         Refresh();
+        ResetChanges();
     }
 
     /// <summary>Scrolls the view to a vertical offset.</summary>
@@ -137,6 +138,30 @@ public sealed partial class MatrixWriter : EditorControl
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> OpenExtensions => SupportedExtensions;
+
+    /// <summary>Gets the file extensions, including the leading dot, that a writer writes: DOCX documents and PDF.</summary>
+    public static IReadOnlyList<string> SaveFormats { get; } = [".docx", ".pdf"];
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<string> SaveExtensions => SaveFormats;
+
+    /// <inheritdoc/>
+    protected override bool IsDocumentFormat(string extension) => extension.Equals(".docx", StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc/>
+    protected override Task WriteDocumentAsync(string fileName, Stream stream, CancellationToken cancellation)
+    {
+        // The document is immutable, so it is written on a background thread while the waiter shows.
+        var document = Session.Document;
+        bool pdf = Path.GetExtension(fileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase);
+        return Task.Run(async () =>
+        {
+            if (pdf)
+                await WriteFiles.SavePdfAsync(document, stream, WpfFontProvider.Instance, cancellation);
+            else
+                WriteFiles.SaveDocx(document, stream, cancellation);
+        }, cancellation);
+    }
 
     /// <inheritdoc/>
     protected override (object Document, IReadOnlyList<string> Warnings) ReadFile(string path, Stream stream, CancellationToken cancellation)

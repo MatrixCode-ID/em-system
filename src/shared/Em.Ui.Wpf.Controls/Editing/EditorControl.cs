@@ -26,6 +26,10 @@ public abstract class EditorControl : ContentControl, IDisposable, IToolbarState
     /// <summary>Identifies the <see cref="Source"/> dependency property.</summary>
     public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(nameof(Source), typeof(string),
         typeof(EditorControl), new PropertyMetadata(null, SourceChanged));
+    private static readonly DependencyPropertyKey HasChangesPropertyKey = DependencyProperty.RegisterReadOnly(nameof(HasChanges), typeof(bool),
+        typeof(EditorControl), new PropertyMetadata(false));
+    /// <summary>Identifies the read-only <see cref="HasChanges"/> dependency property.</summary>
+    public static readonly DependencyProperty HasChangesProperty = HasChangesPropertyKey.DependencyProperty;
 
     private EditorToolbar? toolbar;
     private CancellationTokenSource? openRequest;
@@ -34,6 +38,7 @@ public abstract class EditorControl : ContentControl, IDisposable, IToolbarState
     private bool initialized;
     private bool disposed;
     private bool sourcePending;
+    private bool saving;
     internal bool RenderOffscreen { get; set; }
 
     /// <summary>Initializes the editor; the surface is built when the control is first loaded and visible.</summary>
@@ -60,6 +65,13 @@ public abstract class EditorControl : ContentControl, IDisposable, IToolbarState
     public int OpenCount { get; private set; }
     /// <summary>Gets the error of the last open attempt, or null when it succeeded.</summary>
     public Exception? OpenError { get; private set; }
+    /// <summary>
+    /// Gets whether the document changed in full mode since it was loaded, opened or last saved to its own document format
+    /// through <see cref="SaveAsync"/>. A host binds to it to enable its own Save action or to warn before closing.
+    /// </summary>
+    public bool HasChanges { get => (bool)GetValue(HasChangesProperty); private set => SetValue(HasChangesPropertyKey, value); }
+    /// <summary>Gets whether a save through <see cref="SaveAsync"/> is in progress.</summary>
+    public bool IsSaving => saving;
     /// <summary>Gets the warnings reported by the last successful open.</summary>
     public IReadOnlyList<string> OpenWarnings { get; private set; } = [];
     /// <summary>Gets the toolbar style in effect after the toolbar adapts to the available width.</summary>
@@ -74,6 +86,12 @@ public abstract class EditorControl : ContentControl, IDisposable, IToolbarState
     public event EventHandler? DocumentChanged;
     /// <summary>Occurs when opening <see cref="Source"/> or a stream through <see cref="OpenAsync"/> finishes, whether it succeeded or failed.</summary>
     public event EventHandler? OpenCompleted;
+    /// <summary>
+    /// Occurs when the user runs the Save or Export command, before the built-in save dialog is shown. A host that keeps
+    /// the document somewhere other than a local file, such as an attachment store, sets
+    /// <see cref="EditorSaveRequestedEventArgs.Handled"/> and writes the document with <see cref="SaveAsync"/> instead.
+    /// </summary>
+    public event EventHandler<EditorSaveRequestedEventArgs>? SaveRequested;
 
     /// <summary>Gets the command catalog of the editor.</summary>
     protected abstract IReadOnlyList<EditorCommand> Catalog { get; }
@@ -96,6 +114,18 @@ public abstract class EditorControl : ContentControl, IDisposable, IToolbarState
     /// <param name="cancellation">Cancels the read.</param>
     /// <returns>The document and any warnings.</returns>
     protected abstract (object Document, IReadOnlyList<string> Warnings) ReadFile(string path, Stream stream, CancellationToken cancellation);
+    /// <summary>Writes the current document to a stream in the format chosen by the extension of the file name.</summary>
+    /// <param name="fileName">The file name or path; its extension is one of <see cref="SaveExtensions"/>.</param>
+    /// <param name="stream">The writable destination stream, which must stay open.</param>
+    /// <param name="cancellation">Cancels the write.</param>
+    /// <returns>A task that completes when the document has been written.</returns>
+    protected abstract Task WriteDocumentAsync(string fileName, Stream stream, CancellationToken cancellation);
+    /// <summary>Checks whether a format is the editor's own document format, which keeps the whole document.</summary>
+    /// <param name="extension">The file extension, including the leading dot.</param>
+    /// <returns>True when a save to this format clears <see cref="HasChanges"/>.</returns>
+    protected abstract bool IsDocumentFormat(string extension);
+    /// <summary>Commits an in-place edit that is still open, so <see cref="SaveAsync"/> writes what the user sees.</summary>
+    protected virtual void CommitPendingEdit() { }
     /// <summary>Installs a document read by <see cref="ReadFile"/> on the UI thread.</summary>
     /// <param name="document">The document.</param>
     protected abstract void InstallDocument(object document);
@@ -115,7 +145,7 @@ public abstract class EditorControl : ContentControl, IDisposable, IToolbarState
     IReadOnlyList<(string Label, string Value)> IToolbarState.Choices(string id) => ToolbarChoices(id);
     void IToolbarState.Apply(string id, string value)
     {
-        if (disposed || openRequest is not null)
+        if (disposed || openRequest is not null || saving)
             return;
         ApplyToolbarValue(id, value);
         toolbar?.Refresh();
@@ -146,7 +176,7 @@ public abstract class EditorControl : ContentControl, IDisposable, IToolbarState
     /// <summary>Checks whether a command is available and enabled.</summary>
     /// <param name="id">The command identifier.</param>
     /// <returns>True when the command can run.</returns>
-    public bool CanExecuteCommand(string id) => !disposed && openRequest is null &&
+    public bool CanExecuteCommand(string id) => !disposed && openRequest is null && !saving &&
         AvailableCommands.Any(command => command.Id == id) && IsCommandEnabled(id);
 
     /// <summary>Runs a command when it is available and enabled.</summary>
@@ -161,12 +191,29 @@ public abstract class EditorControl : ContentControl, IDisposable, IToolbarState
         return true;
     }
 
-    /// <summary>Refreshes the toolbar and raises <see cref="DocumentChanged"/> in full mode.</summary>
+    /// <summary>Refreshes the toolbar and, in full mode, sets <see cref="HasChanges"/> and raises <see cref="DocumentChanged"/>.</summary>
     protected void RaiseDocumentChanged()
     {
         toolbar?.Refresh();
-        if (Mode == EditorMode.Full)
-            DocumentChanged?.Invoke(this, EventArgs.Empty);
+        if (Mode != EditorMode.Full)
+            return;
+        HasChanges = true;
+        DocumentChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Clears <see cref="HasChanges"/> after a new document has been installed.</summary>
+    protected void ResetChanges() => HasChanges = false;
+
+    /// <summary>Raises <see cref="SaveRequested"/> for the Save or Export command.</summary>
+    /// <param name="export">True for the Export command, false for Save.</param>
+    /// <returns>True when a handler took over the save, so the built-in dialog must not be shown.</returns>
+    protected bool OnSaveRequested(bool export)
+    {
+        if (SaveRequested is null)
+            return false;
+        var args = new EditorSaveRequestedEventArgs(export);
+        SaveRequested(this, args);
+        return args.Handled;
     }
 
     /// <summary>Updates the contextual tab and the enabled and toggled state of the toolbar.</summary>
@@ -276,6 +323,67 @@ public abstract class EditorControl : ContentControl, IDisposable, IToolbarState
     /// <summary>Gets the file extensions, including the leading dot, that this editor opens through <see cref="Source"/> or <see cref="OpenAsync"/>.</summary>
     public abstract IReadOnlyList<string> OpenExtensions { get; }
 
+    /// <summary>Gets the file extensions, including the leading dot, that this editor writes through <see cref="SaveAsync"/>.</summary>
+    public abstract IReadOnlyList<string> SaveExtensions { get; }
+
+    /// <summary>
+    /// Writes the current document to a stream, for a host that keeps the document somewhere other than a local file,
+    /// such as an attachment store. The format is chosen from the extension of <paramref name="fileName"/>, one of
+    /// <see cref="SaveExtensions"/>. In full mode an in-place edit that is still open is committed first. Commands and
+    /// editing are held behind the waiter until the write finishes. The stream is flushed but not closed, and it does
+    /// not need to seek. A save to the editor's own document format clears <see cref="HasChanges"/>; an export format
+    /// such as PDF or CSV leaves it unchanged. Write errors are thrown to the caller.
+    /// </summary>
+    /// <param name="stream">The writable destination stream.</param>
+    /// <param name="fileName">The file name or path whose extension selects the format.</param>
+    /// <param name="cancellation">Cancels the write; the stream may then hold partial content.</param>
+    /// <returns>A task that completes when the document has been written.</returns>
+    /// <exception cref="NotSupportedException">The extension of <paramref name="fileName"/> is not a format this editor writes.</exception>
+    /// <exception cref="InvalidOperationException">A document is being opened or another save is in progress.</exception>
+    public Task SaveAsync(Stream stream, string fileName, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        if (!stream.CanWrite)
+            throw new ArgumentException("The stream must be writable.", nameof(stream));
+        string extension = Path.GetExtension(fileName);
+        if (!SaveExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+            throw new NotSupportedException($"The file type of '{Path.GetFileName(fileName)}' cannot be saved by this editor.");
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (openRequest is not null || saving)
+            throw new InvalidOperationException("The document cannot be saved while it is being opened or saved.");
+        cancellation.ThrowIfCancellationRequested();
+        return SaveCore(stream, fileName, extension, cancellation);
+    }
+
+    private async Task SaveCore(Stream stream, string fileName, string extension, CancellationToken cancellation)
+    {
+        if (Mode == EditorMode.Full)
+            CommitPendingEdit();
+        saving = true;
+        if (waiter is not null)
+            waiter.Visibility = Visibility.Visible;
+        if (editorLayout is not null)
+            editorLayout.IsEnabled = false;
+        RefreshToolbar();
+        try
+        {
+            await WriteDocumentAsync(fileName, stream, cancellation);
+            await stream.FlushAsync(cancellation);
+            if (IsDocumentFormat(extension))
+                HasChanges = false;
+        }
+        finally
+        {
+            saving = false;
+            if (waiter is not null)
+                waiter.Visibility = Visibility.Collapsed;
+            if (editorLayout is not null)
+                editorLayout.IsEnabled = true;
+            RefreshToolbar();
+        }
+    }
+
     private async Task<bool> OpenCore(string path, Func<Stream> open, bool ownsStream, CancellationToken cancellation)
     {
         openRequest?.Cancel();
@@ -307,6 +415,7 @@ public abstract class EditorControl : ContentControl, IDisposable, IToolbarState
             if (!request.IsCancellationRequested && !disposed)
             {
                 InstallDocument(loaded.Document);
+                ResetChanges();
                 OpenWarnings = loaded.Warnings;
                 opened = true;
             }

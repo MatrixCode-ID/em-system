@@ -416,6 +416,8 @@ public sealed partial class MatrixWriter
 
     private void Save(bool export)
     {
+        if (OnSaveRequested(export))
+            return;
         var dialog = new SaveFileDialog { Filter = export ? "Word document|*.docx|PDF document|*.pdf" : "Word document|*.docx" };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true)
             return;
@@ -424,19 +426,12 @@ public sealed partial class MatrixWriter
 
     private async Task WriteFile(string path)
     {
-        var document = Session.Document;
         try
         {
-            await Task.Run(async () =>
-            {
-                using var stream = File.Create(path);
-                if (Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-                    await WriteFiles.SavePdfAsync(document, stream, WpfFontProvider.Instance);
-                else
-                    WriteFiles.SaveDocx(document, stream);
-            });
+            await using var stream = File.Create(path);
+            await SaveAsync(stream, path);
         }
-        catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException or NotSupportedException)
         {
             if (status is not null) status.Text = error.Message;
         }
