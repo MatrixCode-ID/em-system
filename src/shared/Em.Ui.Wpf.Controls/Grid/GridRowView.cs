@@ -24,6 +24,7 @@ internal sealed class GridRowView : Canvas
     private ContentPresenter? _details;
     private Control? _editor;
     private string? _editorColumn;
+    private double _dataHeight = MatrixGrid.RowHeight;
 
     public GridRowView()
     {
@@ -38,14 +39,30 @@ internal sealed class GridRowView : Canvas
     private void OnCellToolTipOpening(object sender, ToolTipEventArgs e)
     {
         if (Owner is not { } grid || Row is not { Group: null } row
-            || grid.ColumnAt(Mouse.GetPosition(this).X) is not { } column
-            || grid.PresentationFor(column)?.ToolTip is not { } tip
-            || tip(grid.CellInfo(row, column)) is not { } content)
+            || grid.ColumnAt(Mouse.GetPosition(this).X) is not { } column)
+        {
+            e.Handled = true;
+            return;
+        }
+        // A tooltip of the host wins; otherwise a clipped HTML cell shows its whole content rendered.
+        object? content = grid.PresentationFor(column)?.ToolTip is { } tip
+            ? tip(grid.CellInfo(row, column))
+            : grid.PresentationFor(column)?.DisplayText is null && grid.HtmlFor(row, column) is { } html && IsHtmlClipped(grid, column, html)
+                ? new HtmlCellToolTip(grid, html)
+                : null;
+        if (content is null)
         {
             e.Handled = true;
             return;
         }
         ToolTip = content;
+    }
+
+    private bool IsHtmlClipped(MatrixGrid grid, GridColumn column, string html)
+    {
+        double width = MatrixGrid.HtmlContentWidth(column);
+        var layout = grid.HtmlCellLayoutFor(html, width);
+        return MatrixGrid.HtmlContentHeight(layout) + 2 * MatrixGrid.HtmlCellPaddingY > _dataHeight + 0.5 || layout.ExtentWidth > width + 0.5;
     }
 
     public MatrixGrid? Owner
@@ -64,7 +81,8 @@ internal sealed class GridRowView : Canvas
             return;
         }
         Width = grid.SurfaceWidth;
-        Height = row.Group is { IsFooter: true } ? 34 : row.Group is not null ? 40 : MatrixGrid.RowHeight;
+        _dataHeight = grid.DataRowHeight(row);
+        Height = row.Group is { IsFooter: true } ? 34 : row.Group is not null ? 40 : _dataHeight;
         if (ContextMenu is null)
         {
             PreviewMouseRightButtonDown += (_, e) =>
@@ -124,7 +142,7 @@ internal sealed class GridRowView : Canvas
         SetLeft(editor, left);
         SetTop(editor, 0);
         editor.Width = width;
-        editor.Height = MatrixGrid.RowHeight;
+        editor.Height = _dataHeight;
         editor.MinHeight = 0;
         ClipBehindFrozen(editor, grid, column, left, editor.Width);
     }
@@ -161,7 +179,7 @@ internal sealed class GridRowView : Canvas
             presenter.ContentTemplate = template;
             presenter.Content = grid.CellInfo(row, column);
             presenter.Width = width;
-            presenter.Height = MatrixGrid.RowHeight;
+            presenter.Height = _dataHeight;
             SetLeft(presenter, left);
             Panel.SetZIndex(presenter, column.IsFrozen ? 2 : 1);
             ClipBehindFrozen(presenter, grid, column, left, width);
@@ -177,15 +195,15 @@ internal sealed class GridRowView : Canvas
             if (_details is null)
             {
                 _details = new ContentPresenter();
-                SetTop(_details, MatrixGrid.RowHeight);
                 Children.Add(_details);
             }
+            SetTop(_details, _dataHeight);
             _details.ContentTemplate = details;
             _details.Content = row;
             _details.Width = Math.Max(0, grid.ViewportWidth - 24);
             _details.Height = grid.RowDetailsHeight;
             SetLeft(_details, grid.ViewportLeft + 12);
-            Height = MatrixGrid.RowHeight + grid.RowDetailsHeight;
+            Height = _dataHeight + grid.RowDetailsHeight;
         }
         else
             ClearDetails();
@@ -207,11 +225,11 @@ internal sealed class GridRowView : Canvas
         _details = null;
     }
 
-    private static void ClipBehindFrozen(FrameworkElement element, MatrixGrid grid, GridColumn column, double left, double width)
+    private void ClipBehindFrozen(FrameworkElement element, MatrixGrid grid, GridColumn column, double left, double width)
     {
         double covered = column.IsFrozen ? 0 : Math.Clamp(grid.ViewportLeft + grid.FrozenViewportWidth - left, 0, width);
         element.Clip = covered > 0
-            ? new RectangleGeometry(new Rect(covered, 0, width - covered, MatrixGrid.RowHeight))
+            ? new RectangleGeometry(new Rect(covered, 0, width - covered, _dataHeight))
             : null;
     }
 
@@ -229,7 +247,7 @@ internal sealed class GridRowView : Canvas
 
         bool selected = grid.State.SelectedRows.Contains(row.Key);
         double total = Math.Max(ActualWidth, grid.ViewportWidth);
-        double rowHeight = MatrixGrid.RowHeight;
+        double rowHeight = _dataHeight;
         var bounds = new Rect(0, 0, total, rowHeight);
         drawing.DrawRectangle(Brush(selected ? "SecondaryContainer" : "SurfaceContainerLowest"), null, bounds);
         if (IsMouseOver)
@@ -249,7 +267,7 @@ internal sealed class GridRowView : Canvas
     {
         base.OnMouseLeftButtonDown(e);
         var point = e.GetPosition(this);
-        if (Owner is not { } grid || Row is not { } row || (row.Group is null && point.Y >= MatrixGrid.RowHeight) ||
+        if (Owner is not { } grid || Row is not { } row || (row.Group is null && point.Y >= _dataHeight) ||
             grid.ColumnAt(point.X) is not { } column)
             return;
         grid.Focus();
@@ -277,7 +295,7 @@ internal sealed class GridRowView : Canvas
     private void DrawCell(DrawingContext drawing, MatrixGrid grid, GridRow row, GridColumn column,
         double x, double width, bool selected)
     {
-        double rowHeight = MatrixGrid.RowHeight;
+        double rowHeight = _dataHeight;
         var cell = new Rect(x, 0, width, rowHeight);
         var presentation = grid.PresentationFor(column);
         if (column.IsFrozen)
@@ -307,7 +325,7 @@ internal sealed class GridRowView : Canvas
     private void DrawCellContent(DrawingContext drawing, MatrixGrid grid, GridRow row, GridColumn column,
         double x, double width, bool selected, GridCellPresentation? presentation, GridCellInfo? info, Rect cell)
     {
-        double rowHeight = MatrixGrid.RowHeight;
+        double rowHeight = _dataHeight;
         if (!selected && info is not null && presentation?.Background?.Invoke(info) is { } background)
             drawing.DrawRectangle(background, null, cell);
 
@@ -319,6 +337,12 @@ internal sealed class GridRowView : Canvas
         {
             if (activeMatch)
                 drawing.DrawRectangle(null, new Pen(Brush("Primary"), 2), new Rect(x + 2, 2, width - 4, rowHeight - 4));
+            return;
+        }
+
+        if (presentation?.DisplayText is null && grid.HtmlFor(row, column) is { } html)
+        {
+            DrawHtmlCell(drawing, grid, row, column, html, x, width, activeMatch);
             return;
         }
 
@@ -346,6 +370,37 @@ internal sealed class GridRowView : Canvas
             text.SetForegroundBrush(Brush(activeMatch ? "OnPrimaryContainer" : "OnTertiaryContainer"), start, length);
         }
         drawing.DrawText(text, origin);
+    }
+
+    private void DrawHtmlCell(DrawingContext drawing, MatrixGrid grid, GridRow row, GridColumn column, string html,
+        double x, double width, bool activeMatch)
+    {
+        double rowHeight = _dataHeight;
+        var layout = grid.HtmlCellLayoutFor(html, MatrixGrid.HtmlContentWidth(column));
+        double padding = MatrixGrid.HtmlCellPaddingY;
+        double content = MatrixGrid.HtmlContentHeight(layout);
+        double top = content + 2 * padding <= rowHeight ? (rowHeight - content) / 2 : padding;
+        var inner = new Rect(x + 1, 1, Math.Max(0, width - 2), Math.Max(0, rowHeight - 2));
+        drawing.PushClip(new RectangleGeometry(inner));
+        try
+        {
+            // HTML keeps its own colours, so finder matches tint the cell instead of individual characters.
+            if (grid.HighlightSpans(row.Key, column.Key, grid.Display(row, column)).Any())
+            {
+                drawing.PushOpacity(0.6);
+                drawing.DrawRectangle(Brush(activeMatch ? "PrimaryContainer" : "TertiaryContainer"), null, inner);
+                drawing.Pop();
+            }
+            drawing.PushTransform(new TranslateTransform(x + CellPadding, top));
+            new Em.Ui.Wpf.Controls.HtmlPainter(Brush).DrawBox(drawing, layout.Root);
+            drawing.Pop();
+        }
+        finally
+        {
+            drawing.Pop();
+        }
+        if (activeMatch)
+            drawing.DrawRectangle(null, new Pen(Brush("Primary"), 2), new Rect(x + 2, 2, width - 4, rowHeight - 4));
     }
 
     private void DrawGroup(DrawingContext drawing, MatrixGrid grid, GridRow row, GroupRowInfo group)

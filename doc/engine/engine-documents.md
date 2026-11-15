@@ -200,6 +200,21 @@ DocumentGrid.MenuDefinitions.Add(new GridMenuDefinition {
   value that does not apply to that row) while the column stays editable.
 - `ExportToFileAsync(path, formatId, options)` exports the view to a file without any dialog (`formatId` is `xlsx`,
   `pdf`, `docx` or `csv`), writing through a temporary file next to the target.
+- `GridColumn.TextFormat = GridTextFormat.Html` (namespace `Em.Controls.Grid`) shows a string column as rendered,
+  read-only HTML with the `HtmlEditor` engine, for columns that store `HtmlEditor` output (for example a special
+  condition or confidential note). Rows grow to their tallest HTML cell, as DevExpress rows do, up to
+  `MatrixGrid.RowMaxHeight` (unlimited by default, never below 36 DIP); a clipped cell shows the whole fragment in its
+  tooltip. Old values without tags are shown as plain text with their line breaks. With `ItemsSource`, sorting,
+  filtering, grouping, the finder, copy, `GetDisplayText` and exports use the plain text; a custom provider receives
+  the raw HTML and sorts or filters with `Em.Controls.Html.IO.GridHtmlText.ToPlainText`. HTML cells never open an
+  in-place editor; edit them with `HtmlEditor` in a form or dialog.
+
+  ```csharp
+  grid.Columns.Add(new GridColumn("cConditionRemark", "Special Condition", GridValueKind.Text)
+  {
+      Width = 260, TextFormat = GridTextFormat.Html
+  });
+  ```
 - Drag-and-drop payloads that the grid does not own pass through its header and group panel, so a drop handler set on
   the grid (or an attached drop behaviour) receives them over the whole control.
 

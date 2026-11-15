@@ -168,8 +168,7 @@ public sealed partial class MatrixGrid
 
     private void RebuildColumns(bool refreshFinderFilter = true)
     {
-        IEnumerable<GridColumn> candidates = Columns.Count > 0 ? Columns :
-            AutoGenerateColumns ? _generatedColumns : Array.Empty<GridColumn>();
+        var candidates = CandidateColumns;
         _displayColumns = candidates.Where(column => column.IsVisible && !string.IsNullOrWhiteSpace(column.Key) && GroupIndex(column.Key) < 0)
             .DistinctBy(column => column.Key).OrderByDescending(column => column.IsFrozen).ToArray();
         if (_displayColumns.Count == 0 && Query.Groups.Length > 0)
@@ -182,6 +181,7 @@ public sealed partial class MatrixGrid
         foreach (var row in _realized.ToArray())
             row.Synchronize();
         UpdateFinderColumns(refreshFinderFilter);
+        CheckHtmlColumns();
     }
 
     private void RebuildHeader()

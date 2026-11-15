@@ -94,7 +94,8 @@ public sealed partial class MatrixGrid
     public string? GetDisplayText(RowKey key, string columnKey) =>
         DataRow(key) is { } row && GetColumn(columnKey) is { } column ? Display(row, column) : null;
 
-    internal bool HasCellToolTips => CellPresentations.Any(presentation => presentation.ToolTip is not null);
+    internal bool HasCellToolTips => CellPresentations.Any(presentation => presentation.ToolTip is not null)
+        || _displayColumns.Any(column => column.TextFormat == GridTextFormat.Html);
 
     /// <summary>Builds the export hook for <see cref="GridCellPresentation.DisplayText"/>, reading from a copy of the row objects.</summary>
     private Func<GridRow, GridColumn, string?>? ExportCellText()
@@ -102,12 +103,17 @@ public sealed partial class MatrixGrid
         var presentations = CellPresentations.Where(presentation => presentation.DisplayText is not null)
             .GroupBy(presentation => presentation.ColumnKey).ToDictionary(group => group.Key, group => group.Last().DisplayText!,
                 StringComparer.Ordinal);
-        if (presentations.Count == 0)
+        // Provider rows keep the HTML of HTML columns; in-memory rows already hold the plain text.
+        var html = Provider is null ? [] : _displayColumns.Where(column => column.TextFormat == GridTextFormat.Html)
+            .Select(column => column.Key).Where(key => !presentations.ContainsKey(key)).ToHashSet(StringComparer.Ordinal);
+        if (presentations.Count == 0 && html.Count == 0)
             return null;
         var items = Provider is null ? _objects.CopyItems() : null;
         var selected = State.SelectedRows;
         var culture = System.Globalization.CultureInfo.CurrentCulture;
-        return (row, column) => presentations.TryGetValue(column.Key, out var text)
+        return (row, column) => html.Contains(column.Key) && row.Group is null
+            ? row.Values.GetValueOrDefault(column.Key) is { Kind: GridValueKind.Text } value ? Em.Controls.Html.IO.GridHtmlText.ToPlainText(value.Text) : null
+            : presentations.TryGetValue(column.Key, out var text)
             ? text(new GridCellInfo(row, column, row.Values.GetValueOrDefault(column.Key),
                 column.Format(row.Values.GetValueOrDefault(column.Key), culture), selected.Contains(row.Key))
             {

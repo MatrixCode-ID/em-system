@@ -15,6 +15,19 @@ public enum GridColumnAlignment
     Right
 }
 
+/// <summary>How the text of a column is interpreted when it is shown.</summary>
+public enum GridTextFormat
+{
+    /// <summary>The text is shown as it is, on one line.</summary>
+    Plain,
+    /// <summary>
+    /// The text is an HTML fragment. The grid shows it rendered and read-only, and rows grow to fit it. Sorting,
+    /// filtering, grouping, searching, copying and exports use its plain text. Text without HTML tags is shown as
+    /// plain text with its line breaks.
+    /// </summary>
+    Html
+}
+
 /// <summary>Describes one grid column: the row field it reads, its caption, value kind and presentation options.</summary>
 /// <param name="Key">The field key used to read and update values in a row.</param>
 /// <param name="Header">The caption shown in the column header.</param>
@@ -58,13 +71,20 @@ public sealed record GridColumn(string Key, string Header, GridValueKind Kind)
     public EditorSettings? Editor { get; init; }
     /// <summary>Gets the display format taken from <see cref="Editor"/>, or null when no editor is set.</summary>
     public string? DisplayFormat => Editor?.DisplayFormat;
+    /// <summary>
+    /// Gets how the column's text is interpreted. The default is <see cref="GridTextFormat.Plain"/>.
+    /// <see cref="GridTextFormat.Html"/> makes the WPF grid render text values as read-only HTML and use their plain
+    /// text for display text, copy, sorting, filtering, searching and exports.
+    /// </summary>
+    public GridTextFormat TextFormat { get; init; }
     /// <summary>Gets the number format written to spreadsheet exports, or null to derive one from the value kind.</summary>
     public string? SpreadsheetFormat { get; init; }
 
     /// <summary>Formats a value for display in this column, using the editor settings when present.</summary>
     /// <param name="value">The cell value to format.</param>
     /// <param name="culture">The culture used for numbers and dates.</param>
-    /// <returns>The display text; booleans without an editor show a check mark for true and an empty string otherwise.</returns>
+    /// <returns>The display text; booleans without an editor show a check mark for true and an empty string otherwise.
+    /// The value is formatted as it is for every <see cref="TextFormat"/>; the WPF grid converts HTML to plain text itself.</returns>
     public string Format(GridValue value, System.Globalization.CultureInfo culture)
     {
         if (Editor is { } editor)

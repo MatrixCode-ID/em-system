@@ -251,7 +251,7 @@ public sealed partial class MatrixGrid : Control
             return false;
         int rowIndex = FindRow(address.Row);
         var column = _displayColumns.FirstOrDefault(column => column.Key == address.ColumnKey);
-        if (rowIndex < 0 || column is null || column.IsReadOnly)
+        if (rowIndex < 0 || column is null || column.IsReadOnly || column.TextFormat == GridTextFormat.Html)
             return false;
 
         var row = VisibleRows[rowIndex];
@@ -386,9 +386,6 @@ public sealed partial class MatrixGrid : Control
     internal string Display(GridRow row, GridColumn column) =>
         row.Group is null && PresentationFor(column)?.DisplayText is { } display
             && display(CellInfo(row, column)) is { } text ? text : FormatCell(row, column);
-
-    internal string FormatCell(GridRow row, GridColumn column) =>
-        column.Format(row.Values.GetValueOrDefault(column.Key), CultureInfo.CurrentCulture);
 
     internal void OnRowRebound(GridRowView view)
     {
@@ -661,8 +658,8 @@ public sealed partial class MatrixGrid : Control
             if (Provider is null)
             {
                 var snapshot = _objects.Snapshot(ItemsSource);
-                _local = new InMemoryGridDataProvider(snapshot.Rows);
                 _generatedColumns = snapshot.Columns;
+                _local = new InMemoryGridDataProvider(ConvertHtmlRows(snapshot.Rows));
                 _subscribedCollection = ItemsSource as INotifyCollectionChanged;
                 if (_subscribedCollection is not null)
                     _subscribedCollection.CollectionChanged += OnCollectionChanged;
@@ -675,6 +672,8 @@ public sealed partial class MatrixGrid : Control
                 _objects.Clear();
                 _local = null;
                 _generatedColumns = [];
+                _htmlSources = [];
+                _htmlKeys.Clear();
             }
             RebuildColumns(refreshFinderFilter: false);
             _ = RefreshAsync();
