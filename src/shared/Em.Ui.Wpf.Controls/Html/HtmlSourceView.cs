@@ -47,8 +47,12 @@ internal sealed class HtmlSourceView : System.Windows.Controls.Grid
             AcceptsReturn = true, AcceptsTab = false, TextWrapping = TextWrapping.NoWrap, FontFamily = new FontFamily("Consolas"),
             FontSize = 13, Foreground = Brushes.Transparent, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
             Padding = new Thickness(Gutter + 8, 12, 12, 12), HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalAlignment = VerticalAlignment.Stretch,
+            HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, MinHeight = 0,
+            Height = double.NaN, MaxHeight = double.PositiveInfinity, Margin = new Thickness(0),
         };
+        // A themed TextBox template could center or pad the text; the overlay needs a plain, top-aligned box.
+        _box.Template = PlainTemplate();
         _box.SetResourceReference(TextBox.CaretBrushProperty, "MatrixGrid.Brush.OnSurface");
         _box.SetResourceReference(TextBox.SelectionBrushProperty, "MatrixGrid.Brush.Primary");
         System.Windows.Automation.AutomationProperties.SetName(_box, "HTML source");
@@ -57,6 +61,16 @@ internal sealed class HtmlSourceView : System.Windows.Controls.Grid
         Material.Paint(this, BackgroundProperty, "SurfaceContainerLowest");
         Children.Add(_colors);
         Children.Add(_box);
+    }
+
+    private static ControlTemplate PlainTemplate()
+    {
+        var template = new ControlTemplate(typeof(TextBox));
+        var host = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost");
+        host.SetValue(ScrollViewer.FocusableProperty, false);
+        host.SetValue(MarginProperty, new Thickness(0));
+        template.VisualTree = host;
+        return template;
     }
 
     public string Text { get => _box.Text; set => _box.Text = value; }

@@ -40,7 +40,19 @@ internal sealed class HtmlSurface : FrameworkElement
         ContextMenuOpening += (_, _) => HtmlContextMenu.Prepare(owner, this);
     }
 
-    public ScrollViewer? Scroller { get; set; }
+    public ScrollViewer? Scroller
+    {
+        get;
+        set
+        {
+            field = value;
+            // The content width follows the viewport: re-measure when the viewport size becomes known or changes.
+            value?.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, e) =>
+            {
+                if (e.ViewportWidthChange != 0) InvalidateMeasure();
+            }));
+        }
+    }
 
     public HtmlLayout Layout => EnsureLayout(ViewportWidth);
 
