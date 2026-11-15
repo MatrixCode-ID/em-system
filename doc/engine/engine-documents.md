@@ -8,8 +8,8 @@ made by a sync script, plus a few files of its own (see [Sync](#sync)).
 
 | Layer | Project / package | Contents |
 | --- | --- | --- |
-| Renderer-neutral | `Em.Libs` / `EmSys.Libs` (`net10.0`) | Grid query, data providers, export, menus model, editor settings, document model, layout, fonts, PDF/XLSX/DOCX/CSV writers, `SheetSession`, `WriteSession` and their file formats |
-| WPF | `Em.Ui.Wpf.Controls` / `EmSys.Ui.Wpf.Controls` (`net10.0-windows`) | `MatrixGrid`, `MatrixSheet`, `MatrixWriter`, value editors, menus, print preview, themes, `UseDocuments()` |
+| Renderer-neutral | `Em.Libs` / `EmSys.Libs` (`net10.0`) | Grid query, data providers, export, menus model, editor settings, document model, layout, fonts, PDF/XLSX/DOCX/CSV writers, `SheetSession`, `WriteSession` and their file formats, the HTML editor engine (`Em.Controls.Html`) |
+| WPF | `Em.Ui.Wpf.Controls` / `EmSys.Ui.Wpf.Controls` (`net10.0-windows`) | `MatrixGrid`, `MatrixSheet`, `MatrixWriter`, `HtmlEditor`, value editors, menus, print preview, themes, `UseDocuments()` |
 
 A server needs only `EmSys.Libs`: `SheetSession` and `WriteSession` are the API for building formatted documents
 (styles, tables, headers and footers, fields), so they live in the neutral layer. `Em.Libs` references no UI
@@ -35,8 +35,10 @@ two test projects (`src/shared/Em.Libs/Properties/DocumentsAccess.cs`).
 | `Sheet/Core` | `Em.Libs/Controls/Sheet/Cells` | `Em.Controls.Sheet.Cells` |
 | `Sheet/*` | `Em.Libs/Controls/Sheet/*` | `Em.Controls.Sheet.*` |
 | `Write/*` | `Em.Libs/Controls/Write/*` | `Em.Controls.Write.*` (types keep their `Write*` names) |
+| `Html/*` | `Em.Libs/Controls/Html/*` | `Em.Controls.Html.*` (`Model`, `Parsing`, `Css`, `Layout`, `Editing`, `IO`) |
 | `Wpf/Grid`, `Editors`, `Editing`, `Menus`, `Printing`, `Sheet`, `Themes` | `Em.Ui.Wpf.Controls/...` (same folder names) | `Em.Ui.Wpf.Controls` (one namespace) |
 | `Wpf/Write` | `Em.Ui.Wpf.Controls/Writer` | `Em.Ui.Wpf.Controls` |
+| `Wpf/Html` | `Em.Ui.Wpf.Controls/Html` | `Em.Ui.Wpf.Controls` |
 
 Control names: MatrixGrid's `GridControl` is `MatrixGrid` here and `MatrixWrite` is `MatrixWriter`; `MatrixSheet`
 keeps its name. Other type names are unchanged. Resource keys such as `MatrixGrid.Brush.Primary` and `Material.*` are
@@ -246,6 +248,69 @@ editor.SaveRequested += async (_, args) =>
 };
 ```
 
+### HTML editor {#html-editor}
+
+`HtmlEditor` is a multiline WYSIWYG editor for an HTML fragment, for HTML fields of reports (DevExpress XtraReport, Crystal
+Reports and other engines), e-mail bodies and rich notes. It has a compact toolbar only, never runs script and needs no
+browser.
+
+```xml
+<Window xmlns:emc="https://MatrixCode/wpf/controls"
+        xmlns:html="clr-namespace:Em.Controls.Html.Editing;assembly=Em.Libs">
+  <emc:HtmlEditor HtmlSource="{Binding SpecialCondition}" Css="{Binding ReportCss}"
+                  Tools="History, BlockStyle, Font, TextStyle, Color, Alignment, Indent, List, Table, Field"
+                  Fields="{Binding ReportFields}" />
+</Window>
+```
+
+- `HtmlSource` (two-way by default) is the clean fragment that is stored. Edits are pushed after 300 ms without changes
+  and at once when the editor loses keyboard focus; `Flush()` pushes from any thread. A new value from the binding
+  reloads the content and clears `HasChanges`; `AcceptChanges()` clears it as well.
+- `Css` styles only what the editor shows and is never written into `HtmlSource`. The cascade is the base CSS of the
+  active theme (`LightBaseCss` or `DarkBaseCss`), then `Css`, then inline `style`. The theme follows the control palette
+  (`GridTheme.Mode`, or the Em theme through `UseDocuments()`); in the dark theme, content colours below 4.5:1 are
+  lightened in the view only. `PaperView` previews the content on white paper with the light base CSS.
+- Content does not use the UI font: its default comes from the base CSS (Segoe UI 10pt). Set the base CSS to the font
+  of the report field so the editor matches the printed output.
+- `Tools` (`HtmlEditorTools` flags) hides tool groups; a hidden tool is disabled too, so its shortcuts do nothing and
+  pasted content of that kind is dropped or flattened. `ShowToolbar`, `IsReadOnly` (Copy, Find, Source view and Paper
+  view stay), `ViewMode` (`Design` or `Source`), `FontFamilies`, `FontSizes`, `IndentStep` (CSS pixels) and
+  `MaxImageBytes` complete the configuration.
+- `Fields` takes `HtmlField` items (name, caption, optional group). A chip is stored as
+  `<span data-field="Name">Caption</span>`; chips with names outside the list show as invalid. `HtmlField` and
+  `HtmlEditorTools` live in `Em.Libs`, so XAML names `HtmlField` with a `clr-namespace` prefix (see
+  [XAML namespaces](#xaml-namespaces)); flag values of `Tools` are plain text.
+- Pictures are always embedded as data URIs; only PNG, JPEG and GIF files are accepted, checked by signature.
+- `Session` (`Em.Controls.Html.Editing.HtmlSession`) is the renderer-neutral session behind the control.
+
+A host sets the base CSS, fonts and tools once per application with an implicit `Style`, so every editor matches the
+host's reports:
+
+```xml
+<Application.Resources>
+  <Style TargetType="emc:HtmlEditor">
+    <Setter Property="LightBaseCss" Value="body { font-family: Arial; font-size: 9pt; color: #1b1b1f } p { margin: 0 0 6px }" />
+    <Setter Property="DarkBaseCss" Value="body { font-family: Arial; font-size: 9pt; color: #e3e2e6 } p { margin: 0 0 6px }" />
+    <Setter Property="IndentStep" Value="24" />
+  </Style>
+</Application.Resources>
+```
+
+`HtmlBaseCss.Create(colors, font)` builds a base sheet from palette roles when a host wants the built-in rules with its
+own font. One editor may still override a setter locally.
+
+On a server, `EmSys.Libs` alone prepares stored fragments for a renderer (namespace `Em.Controls.Html.IO`):
+
+```csharp
+var css = LoadReportCss();
+var forReport = HtmlCssInliner.Inline(HtmlFieldTokens.Convert(html, name => $"[{name}]"), css, HtmlInlineProfile.Report);
+var (body, pictures) = HtmlImages.ExtractEmbedded(HtmlCssInliner.Inline(html, css, HtmlInlineProfile.Email));
+var plain = HtmlPlainText.ToPlainText(html);
+```
+
+`HtmlSanitizer.Sanitize` cleans HTML from any source to the subset, and `HtmlFieldTokens.Resolve` replaces field chips
+with HTML-encoded values.
+
 ### Document viewer {#viewer}
 
 `UseDocuments()` also registers a built-in read-only document viewer (navigation `em.viewer.document`), the counterpart
@@ -335,6 +400,6 @@ The controls inherit MatrixGrid's known limitations; see `docs/KnownLimitations.
 
 - The bundled Noto Sans font (about 570 KB) is embedded in `Em.Libs`, so every consumer of `EmSys.Libs`, including MAUI
   apps, carries it. `Em.Ui.Wpf.Controls` embeds a second copy as a WPF resource for on-screen text.
-- No GUI or visual check of the controls inside an Em host has been run yet.
+- No GUI or visual check of the controls inside an Em host has been run yet, including `HtmlEditor`.
 - `Em.Controls` and the other new root namespaces hide same-named types for code inside the `Em` namespace (see
   [Layers](#layers)).

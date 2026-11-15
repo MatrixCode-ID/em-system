@@ -119,6 +119,10 @@
       "to": "src/shared/Em.Libs/Controls/Write/Model"
     },
     {
+      "from": "src/MatrixGrid/Html",
+      "to": "src/shared/Em.Libs/Controls/Html"
+    },
+    {
       "from": "src/MatrixGrid/Wpf/Grid",
       "to": "src/shared/Em.Ui.Wpf.Controls/Grid"
     },
@@ -151,6 +155,10 @@
       "to": "src/shared/Em.Ui.Wpf.Controls/Themes"
     },
     {
+      "from": "src/MatrixGrid/Wpf/Html",
+      "to": "src/shared/Em.Ui.Wpf.Controls/Html"
+    },
+    {
       "from": "tests/MatrixGrid.Tests/Data",
       "to": "tests/Em.Libs.Tests/Controls/Grid/Data"
     },
@@ -169,6 +177,10 @@
     {
       "from": "tests/MatrixGrid.Tests/Write",
       "to": "tests/Em.Libs.Tests/Controls/Write"
+    },
+    {
+      "from": "tests/MatrixGrid.Tests/Html",
+      "to": "tests/Em.Libs.Tests/Controls/Html"
     },
     {
       "from": "tests/MatrixGrid.Tests/Wpf",
@@ -219,6 +231,7 @@
     "MatrixGrid.Write.IO": "Em.Controls.Write.IO",
     "MatrixGrid.Write.Layout": "Em.Controls.Write.Layout",
     "MatrixGrid.Write.Model": "Em.Controls.Write.Model",
+    "MatrixGrid.Html": "Em.Controls.Html",
     "MatrixGrid.Wpf.Grid": "Em.Ui.Wpf.Controls",
     "MatrixGrid.Wpf.Editors": "Em.Ui.Wpf.Controls",
     "MatrixGrid.Wpf.Editing": "Em.Ui.Wpf.Controls",
@@ -227,11 +240,14 @@
     "MatrixGrid.Wpf.Sheet": "Em.Ui.Wpf.Controls",
     "MatrixGrid.Wpf.Write": "Em.Ui.Wpf.Controls",
     "MatrixGrid.Wpf.Themes": "Em.Ui.Wpf.Controls",
+    "MatrixGrid.Wpf.Html": "Em.Ui.Wpf.Controls",
     "MatrixGrid.Tests.Data": "Em.Libs.Tests.Controls.Grid.Data",
     "MatrixGrid.Tests.Documents": "Em.Libs.Tests.Documents",
     "MatrixGrid.Tests.Editors": "Em.Libs.Tests.Editors",
     "MatrixGrid.Tests.Sheet": "Em.Libs.Tests.Controls.Sheet",
     "MatrixGrid.Tests.Write": "Em.Libs.Tests.Controls.Write",
+    "MatrixGrid.Tests.Html": "Em.Libs.Tests.Controls.Html",
+    "MatrixGrid.Tests.Html.Wpf": "Em.Ui.Wpf.Controls.Tests.Wpf",
     "MatrixGrid.Tests.Architecture": "Em.Libs.Tests.Editing",
     "MatrixGrid.Tests.Wpf": "Em.Ui.Wpf.Controls.Tests.Wpf"
   },

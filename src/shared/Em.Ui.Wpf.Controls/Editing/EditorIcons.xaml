@@ -269,4 +269,29 @@
     <GeometryGroup x:Key="BorderRight">
         <PathGeometry Figures="M17 3L17 17M3 3L3 3.01M7.7 3L7.7 3.01M12.3 3L12.3 3.01M3 7.5L3 7.51M3 12.5L3 12.51M3 17L3 17.01M7.7 17L7.7 17.01M12.3 17L12.3 17.01" />
     </GeometryGroup>
+    <!-- HtmlEditor outlines from docs/design/MatrixGrid.figcraft, 00 Tokens &amp; Assets, Icons · HtmlEditor. -->
+    <GeometryGroup x:Key="Link">
+        <PathGeometry Figures="M8.2 11.8L11.8 8.2M9.2 6.3L10.6 4.9C12 3.5 14.3 3.5 15.7 4.9C17.1 6.3 17.1 8.6 15.7 10L14.3 11.4M10.8 13.7L9.4 15.1C8 16.5 5.7 16.5 4.3 15.1C2.9 13.7 2.9 11.4 4.3 10L5.7 8.6" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="LinkOff">
+        <PathGeometry Figures="M9.2 6.3L10.6 4.9C12 3.5 14.3 3.5 15.7 4.9C17.1 6.3 17.1 8.6 15.7 10L14.3 11.4M10.8 13.7L9.4 15.1C8 16.5 5.7 16.5 4.3 15.1C2.9 13.7 2.9 11.4 4.3 10L5.7 8.6M3.5 3.5L16.5 16.5" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Code">
+        <PathGeometry Figures="M7 6L3 10L7 14M13 6L17 10L13 14M11.2 4.5L8.8 15.5" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="DataField">
+        <PathGeometry Figures="M7 5C5.6 5 5.4 5.8 5.4 7L5.4 8.4C5.4 9.4 4.8 10 4 10C4.8 10 5.4 10.6 5.4 11.6L5.4 13C5.4 14.2 5.6 15 7 15M13 5C14.4 5 14.6 5.8 14.6 7L14.6 8.4C14.6 9.4 15.2 10 16 10C15.2 10 14.6 10.6 14.6 11.6L14.6 13C14.6 14.2 14.4 15 13 15M8.5 10L11.5 10" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Paper">
+        <PathGeometry Figures="M5 3L12 3L15 6L15 17L5 17ZM12 3L12 6L15 6M7.5 9.5L12.5 9.5M7.5 12.5L12.5 12.5" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Quote">
+        <PathGeometry Figures="M4 4.5L4 15.5M7.5 6.5L16 6.5M7.5 10L16 10M7.5 13.5L13 13.5" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Paragraph">
+        <PathGeometry Figures="M9.5 4L9.5 16M13 4L13 16M15.5 4L8 4C6 4 4.5 5.4 4.5 7.2C4.5 9 6 10.4 8 10.4L9.5 10.4" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Palette">
+        <PathGeometry Figures="M10 3.5C6.4 3.5 3.5 6.4 3.5 10C3.5 13.6 6.4 16.5 10 16.5C11 16.5 11.5 15.9 11.5 15.2C11.5 14.2 10.6 13.9 10.6 13C10.6 12.2 11.3 11.6 12 11.6L13.6 11.6C15.2 11.6 16.5 10.4 16.5 8.8C16.5 5.9 13.6 3.5 10 3.5ZM7 9L7.1 9M9.6 6.5L9.7 6.5M12.8 7.4L12.9 7.4" />
+    </GeometryGroup>
 </ResourceDictionary>
