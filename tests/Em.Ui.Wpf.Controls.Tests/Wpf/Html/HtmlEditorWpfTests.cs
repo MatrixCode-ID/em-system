@@ -179,6 +179,31 @@ public sealed class HtmlEditorWpfTests
     });
 
     [Fact]
+    public Task Editor_follows_the_palette_of_its_parent_without_changing_the_content() => SheetToolbarTests.OnSta(() =>
+    {
+        // A host that writes its own palette brushes (GridTheme.UseHostPalette) keeps GridTheme.Mode at Light.
+        const string html = "<p><span style=\"color:#1F3864\">navy</span> note</p>";
+        var host = new System.Windows.Controls.Border();
+        host.Resources[GridTheme.SurfaceKey] = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1E, 0x1E, 0x1E));
+        var editor = new HtmlEditor { HtmlSource = html };
+        host.Child = editor;
+        editor.EnsureBuilt();
+        Assert.Equal(GridThemeMode.Light, GridTheme.GetMode(editor));
+        Assert.True(editor.IsDark);
+        Assert.Equal(CssColorScheme.Dark, editor.Styles.Scheme);
+
+        host.Resources[GridTheme.SurfaceKey] = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.White);
+        Assert.False(editor.IsDark);
+        Assert.Equal(CssColorScheme.Light, editor.Styles.Scheme);
+
+        // The base CSS and the contrast correction style the view only; HtmlSource keeps the fragment as it was.
+        editor.Flush();
+        Assert.Equal(html, editor.HtmlSource);
+        Assert.Equal(html, editor.Session.Html);
+        Assert.DoesNotContain("background-color", editor.HtmlSource, StringComparison.Ordinal);
+    });
+
+    [Fact]
     public Task Source_mode_edits_the_fragment_as_one_undo_step() => SheetToolbarTests.OnSta(() =>
     {
         var editor = Create("<h1>T</h1><p>a</p>");

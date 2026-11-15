@@ -187,7 +187,7 @@ public sealed partial class MatrixGrid
             ul, ol { margin-top: 0; margin-bottom: 4px; padding-left: 24px }
             h1, h2, h3, h4, h5, h6 { margin-top: 0; margin-bottom: 4px }
             """;
-        bool dark = GridTheme.GetMode(this) == GridThemeMode.Dark;
+        bool dark = GridTheme.IsDark(this);
         var styles = new HtmlStyleResolver(css, null, dark ? CssColorScheme.Dark : CssColorScheme.Light);
         _htmlStyles = (key, styles, dark);
         return styles;

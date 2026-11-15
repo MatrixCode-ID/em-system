@@ -321,6 +321,10 @@ host's reports:
 </Application.Resources>
 ```
 
+The editor follows the palette of its window: under `UseDocuments()` it switches to the dark base CSS with the Em theme
+and, when `LightBaseCss`/`DarkBaseCss` keep their defaults, uses the theme colours. Neither the base CSS nor `Css` is
+ever written into `HtmlSource`.
+
 `HtmlBaseCss.Create(colors, font)` builds a base sheet from palette roles when a host wants the built-in rules with its
 own font. One editor may still override a setter locally.
 

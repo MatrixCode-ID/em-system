@@ -128,6 +128,8 @@ public sealed partial class HtmlEditor : ContentControl
     /// <summary>Creates the editor. The surface is built when the control is first loaded.</summary>
     public HtmlEditor()
     {
+        // Follows the palette of the parent: a palette change (GridTheme.Mode or host brushes) restyles the view.
+        SetResourceReference(PaletteSurfaceProperty, GridTheme.SurfaceKey);
         Session = new HtmlSession();
         Session.Changed += (_, _) => OnSessionChanged();
         Session.SelectionChanged += (_, _) => OnSelectionChanged();
@@ -203,7 +205,7 @@ public sealed partial class HtmlEditor : ContentControl
 
     internal bool CaretOn { get; private set; } = true;
     internal HtmlStyleResolver Styles => _styles ??= CreateStyles();
-    internal bool IsDark => GridTheme.GetMode(this) == GridThemeMode.Dark;
+    internal bool IsDark => GridTheme.IsDark(this);
     internal IReadOnlySet<string>? KnownFields => FieldList().Count == 0 ? null : FieldList().Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
     internal HtmlElement? SelectedImage { get; set; }
     internal HtmlSurface? Surface => _surface;
@@ -317,10 +319,30 @@ public sealed partial class HtmlEditor : ContentControl
         if (e.Property == GridTheme.ModeProperty) StylesChanged();
     }
 
+    private static readonly DependencyProperty PaletteSurfaceProperty = DependencyProperty.Register("PaletteSurface",
+        typeof(Brush), typeof(HtmlEditor), new PropertyMetadata(null, (d, _) => ((HtmlEditor)d).StylesChanged()));
+
+    // The base CSS styles the view only; it is never written to HtmlSource.
     private HtmlStyleResolver CreateStyles()
     {
         bool dark = IsDark && !PaperView;
-        return new HtmlStyleResolver(dark ? DarkBaseCss : LightBaseCss, Css, dark ? CssColorScheme.Dark : CssColorScheme.Light);
+        var baseCss = dark ? DarkBaseCss : LightBaseCss;
+        // With a host palette, the built-in base CSS takes the host colours so the content matches the window.
+        if (GridTheme.UseHostPalette && !PaperView && baseCss == (dark ? HtmlBaseCss.Dark : HtmlBaseCss.Light) && PaletteColors() is { } colors)
+            baseCss = HtmlBaseCss.Create(colors);
+        return new HtmlStyleResolver(baseCss, Css, dark ? CssColorScheme.Dark : CssColorScheme.Light);
+    }
+
+    private HtmlBaseColors? PaletteColors()
+    {
+        CssColor? Role(string role) => TryFindResource("MatrixGrid.Brush." + role) is SolidColorBrush { Color: var c }
+            ? new CssColor(c.R, c.G, c.B, c.A) : null;
+        if (Role("OnSurface") is not { } text || Role("SurfaceContainerLowest") is not { } canvas)
+            return null;
+        var fallback = IsDark ? HtmlBaseCss.DarkColors : HtmlBaseCss.LightColors;
+        return new HtmlBaseColors(text, canvas, Role("Primary") ?? fallback.Link, Role("OutlineVariant") ?? fallback.Rule,
+            Role("SurfaceContainerHigh") ?? fallback.HeaderFill, Role("SecondaryContainer") ?? fallback.ChipFill,
+            Role("OnSecondaryContainer") ?? fallback.ChipText);
     }
 
     private void StylesChanged()

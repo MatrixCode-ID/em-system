@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 
 namespace Em.Ui.Wpf.Controls;
 
@@ -30,6 +31,19 @@ public static class GridTheme
     /// control is created. The default is false, which keeps the built-in palettes.
     /// </summary>
     public static bool UseHostPalette { get; set; }
+
+    /// <summary>The resource key of the surface brush that tells a dark palette from a light one.</summary>
+    internal const string SurfaceKey = "MatrixGrid.Brush.SurfaceContainerLowest";
+
+    /// <summary>
+    /// Checks whether an element shows a dark palette: the luminance of the surface brush it resolves, so palettes
+    /// supplied by the host (<see cref="UseHostPalette"/>) count too, or its <see cref="ModeProperty"/> when no
+    /// palette brush is found.
+    /// </summary>
+    internal static bool IsDark(FrameworkElement element) =>
+        element.TryFindResource(SurfaceKey) is SolidColorBrush { Color: var c }
+            ? 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B < 128
+            : GetMode(element) == GridThemeMode.Dark;
 
     /// <summary>Gets the palette of an element.</summary>
     /// <param name="element">The element.</param>
