@@ -95,7 +95,9 @@ public sealed partial class HtmlSession
     }
 
     /// <summary>Starts a new paragraph at the caret (Enter). In a list it starts a new item; Enter in an empty item leaves
-    /// the list. In a table cell it inserts a line break.</summary>
+    /// the list, and Enter in an empty last paragraph of a quote leaves the quote. In a table cell it adds a row below the current row and moves the caret to the same column; Enter in an
+    /// empty last row removes that row and moves the caret to a paragraph after the table. When the table tool is hidden,
+    /// Enter in a cell inserts a line break instead, as it always does in a caption.</summary>
     /// <returns>The result.</returns>
     public CommandResult InsertParagraph() => Mutate(HtmlCommands.Paste, () =>
     {
@@ -108,6 +110,11 @@ public sealed partial class HtmlSession
     {
         var caret = EnsureInBlock(_selection.Focus);
         var block = HtmlTree.Block(caret.Node);
+        if (block.Name != "li" && Tools.HasFlag(HtmlEditorTools.Table) && CurrentCell(caret) is { } cell)
+        {
+            EnterInCell(cell);
+            return;
+        }
         if (block.Name is "td" or "th" or "caption" or "body")
         {
             if (block.Name == "body")
@@ -124,6 +131,15 @@ public sealed partial class HtmlSession
         if (block.Name == "li" && IsEmptyBlock(block))
         {
             OutdentListItem(block);
+            return;
+        }
+        if (block.Parent is { Name: "blockquote" } quote && IsEmptyBlock(block) && Neighbour(block, true) is null)
+        {
+            // Enter in an empty last paragraph of a quote leaves the quote, like an empty list item leaves the list.
+            block.Remove();
+            quote.Parent!.Insert(quote.Index + 1, block);
+            if (!quote.Children.Any(n => n is not HtmlText t || !string.IsNullOrWhiteSpace(t.Text))) quote.Remove();
+            SetCaret(new HtmlPosition(block, 0));
             return;
         }
         var boundary = HtmlTree.Boundary(caret);

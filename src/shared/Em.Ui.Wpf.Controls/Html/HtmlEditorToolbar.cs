@@ -28,16 +28,57 @@ internal sealed class HtmlEditorToolbar : Border
     internal string LastHighlight { get; set; } = "#FFE08A";
     internal List<string> RecentColors { get; } = [];
 
+    /// <summary>The measurements of one toolbar size.</summary>
+    internal sealed record Metrics(double Bar, double Button, double Icon, double Gap, double Divider, double DividerSpace, double Edge, double Arrow, bool Compact)
+    {
+        public static Metrics For(HtmlToolbarSize size) => size switch
+        {
+            HtmlToolbarSize.Compact24 => new(28, 24, 16, 1, 16, 3, 4, 12, true),
+            HtmlToolbarSize.Compact16 => new(20, 16, 12, 1, 12, 2, 2, 10, true),
+            _ => new(48, 32, 20, 2, 24, 5, 8, 18, false),
+        };
+    }
+
+    private Metrics _m = Metrics.For(HtmlToolbarSize.Standard);
+    private Button? _styleMenu, _fontMenu;
+
+    internal Metrics Sizes => _m;
+
     public HtmlEditorToolbar(HtmlEditor owner)
     {
         _owner = owner;
-        Height = 48;
         BorderThickness = new Thickness(0, 0, 0, 1);
         Material.Paint(this, BackgroundProperty, "SurfaceContainer");
         Material.Paint(this, BorderBrushProperty, "OutlineVariant");
         Child = _bar;
-        _bar.Margin = new Thickness(8, 0, 8, 0);
+        ApplyMetrics();
         SizeChanged += (_, _) => Fit();
+    }
+
+    private void ApplyMetrics()
+    {
+        _m = Metrics.For(_owner.EffectiveToolbarSize);
+        Height = _m.Bar;
+        _bar.Margin = new Thickness(_m.Edge, 0, _m.Edge, 0);
+    }
+
+    /// <summary>A toolbar icon at the size of the current metrics; the 20-DIP glyphs are scaled.</summary>
+    private FrameworkElement Glyph(string key)
+    {
+        var icon = EditorToolbar.Icon(key);
+        if (_m.Icon == 20) return icon;
+        return new Viewbox { Width = _m.Icon, Height = _m.Icon, Stretch = Stretch.Uniform, Child = icon, IsHitTestVisible = false };
+    }
+
+    /// <summary>Sizes an icon button to the current metrics.</summary>
+    private Button Sized(Button button)
+    {
+        button.Width = _m.Button;
+        button.Height = _m.Button;
+        button.MinWidth = 0;
+        button.MinHeight = 0;
+        button.Padding = new Thickness(0);
+        return button;
     }
 
     private bool ReadOnlyView => _owner.IsReadOnly;
@@ -55,6 +96,8 @@ internal sealed class HtmlEditorToolbar : Border
         _line.Children.Clear();
         _bar.Children.Clear();
         _block = _class = _family = _size = null;
+        _styleMenu = _fontMenu = null;
+        ApplyMetrics();
         var tools = _owner.Tools;
         bool source = _owner.ViewMode == HtmlViewMode.Source;
         if (ReadOnlyView)
@@ -72,11 +115,22 @@ internal sealed class HtmlEditorToolbar : Border
         else
         {
             if (tools.HasFlag(HtmlEditorTools.History)) AddGroup(HtmlEditorTools.History, Button(HtmlCommands.Undo), Button(HtmlCommands.Redo));
-            var styles = new List<FrameworkElement>();
-            if (tools.HasFlag(HtmlEditorTools.BlockStyle)) styles.Add(_block = BlockBox());
-            if (tools.HasFlag(HtmlEditorTools.ClassStyle) && CssStylesheet.Parse(_owner.Css).ClassStyles().Count > 0) styles.Add(_class = ClassBox());
-            if (styles.Count > 0) AddGroup(HtmlEditorTools.BlockStyle, [.. styles]);
-            if (tools.HasFlag(HtmlEditorTools.Font)) AddGroup(HtmlEditorTools.Font, _family = FamilyBox(), _size = SizeBox());
+            bool block = tools.HasFlag(HtmlEditorTools.BlockStyle);
+            bool classes = tools.HasFlag(HtmlEditorTools.ClassStyle) && CssStylesheet.Parse(_owner.Css).ClassStyles().Count > 0;
+            if (_m.Compact)
+            {
+                // Compact sizes have no drop-down boxes: style and font open menus instead.
+                if (block || classes) AddGroup(HtmlEditorTools.BlockStyle, _styleMenu = StyleMenuButton(block, classes));
+                if (tools.HasFlag(HtmlEditorTools.Font)) AddGroup(HtmlEditorTools.Font, _fontMenu = FontMenuButton());
+            }
+            else
+            {
+                var styles = new List<FrameworkElement>();
+                if (block) styles.Add(_block = BlockBox());
+                if (classes) styles.Add(_class = ClassBox());
+                if (styles.Count > 0) AddGroup(HtmlEditorTools.BlockStyle, [.. styles]);
+                if (tools.HasFlag(HtmlEditorTools.Font)) AddGroup(HtmlEditorTools.Font, _family = FamilyBox(), _size = SizeBox());
+            }
             var text = new List<FrameworkElement>();
             if (tools.HasFlag(HtmlEditorTools.TextStyle))
                 text.AddRange([Button(HtmlCommands.Bold), Button(HtmlCommands.Italic), Button(HtmlCommands.Underline), Button(HtmlCommands.Strikethrough)]);
@@ -106,8 +160,8 @@ internal sealed class HtmlEditorToolbar : Border
             if (tools.HasFlag(HtmlEditorTools.PaperView)) view.Add(Button(HtmlCommands.PaperView));
             if (view.Count > 0) AddGroup(HtmlEditorTools.Source, [.. view]);
         }
-        _more = Material.IconButton("MoreHoriz", "More");
-        _more.Content = EditorToolbar.Icon("MoreHoriz");
+        _more = Sized(Material.IconButton("MoreHoriz", "More"));
+        _more.Content = Glyph("MoreHoriz");
         _more.Focusable = false;
         _more.Click += (_, _) => OpenOverflow();
         DockPanel.SetDock(_more, Dock.Right);
@@ -122,13 +176,13 @@ internal sealed class HtmlEditorToolbar : Border
         var group = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         if (_line.Children.Count > 0)
         {
-            var divider = new Border { Width = 1, Height = 24, Margin = new Thickness(5, 0, 6, 0) };
+            var divider = new Border { Width = 1, Height = _m.Divider, Margin = new Thickness(_m.DividerSpace, 0, _m.DividerSpace + 1, 0) };
             Material.Paint(divider, Border.BackgroundProperty, "OutlineVariant");
             group.Children.Add(divider);
         }
         foreach (var item in items)
         {
-            item.Margin = new Thickness(0, 0, 2, 0);
+            item.Margin = new Thickness(0, 0, _m.Gap, 0);
             group.Children.Add(item);
         }
         var ids = items.SelectMany(IdsOf).ToArray();
@@ -147,13 +201,13 @@ internal sealed class HtmlEditorToolbar : Border
     {
         if (_more is null) return;
         double actual = width ?? ActualWidth;
-        double available = Math.Max(0, actual - 16 - 40);
+        double available = Math.Max(0, actual - 2 * _m.Edge - _m.Button - 8);
         double used = 0;
         bool overflow = false;
         foreach (var (group, _, _) in _groups)
         {
             group.Visibility = Visibility.Visible;
-            group.Measure(new Size(double.PositiveInfinity, 48));
+            group.Measure(new Size(double.PositiveInfinity, _m.Bar));
             used += group.DesiredSize.Width;
             if (overflow || (used > available && actual > 0 && group != _groups[0].Group && !ReadOnlyView))
             {
@@ -170,8 +224,8 @@ internal sealed class HtmlEditorToolbar : Border
     private Button Button(string id)
     {
         var command = HtmlCommands.Get(id)!;
-        var button = Material.IconButton(command.IconKey, command.Label);
-        button.Content = EditorToolbar.Icon(command.IconKey);
+        var button = Sized(Material.IconButton(command.IconKey, command.Label));
+        button.Content = Glyph(command.IconKey);
         button.Focusable = false;
         button.Tag = id;
         button.ToolTip = command.Shortcut is null ? command.Label : $"{command.Label} ({command.Shortcut})";
@@ -185,23 +239,30 @@ internal sealed class HtmlEditorToolbar : Border
         var command = HtmlCommands.Get(id)!;
         var left = Material.Button("", "ToolbarButton");
         left.Focusable = false;
-        left.Height = 32;
-        left.Width = 30;
+        left.Height = _m.Button;
+        left.Width = _m.Button - 2;
+        left.MinWidth = 0;
+        left.MinHeight = 0;
         left.Padding = new Thickness(0);
         var glyph = new System.Windows.Controls.Grid();
-        glyph.Children.Add(EditorToolbar.Icon(icon));
+        glyph.Children.Add(Glyph(icon));
         if (swatch is not null)
-            glyph.Children.Add(new Border { Height = 3, Width = 16, Background = swatch, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, -3) });
+        {
+            double bar = _m.Compact ? 2 : 3;
+            glyph.Children.Add(new Border { Height = bar, Width = _m.Icon * 0.8, Background = swatch, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, -bar) });
+        }
         left.Content = glyph;
         left.ToolTip = command.Label;
         System.Windows.Automation.AutomationProperties.SetName(left, command.Label);
         left.Click += (_, _) => main();
         var arrow = Material.Button("", "ToolbarButton");
         arrow.Focusable = false;
-        arrow.Height = 32;
-        arrow.Width = 18;
+        arrow.Height = _m.Button;
+        arrow.Width = _m.Arrow;
+        arrow.MinWidth = 0;
+        arrow.MinHeight = 0;
         arrow.Padding = new Thickness(0);
-        arrow.Content = Material.Icon("ChevronDown", 16);
+        arrow.Content = Material.Icon("ChevronDown", _m.Compact ? _m.Icon * 0.75 : 16);
         arrow.ToolTip = command.Label + " options";
         System.Windows.Automation.AutomationProperties.SetName(arrow, command.Label + " options");
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Tag = new[] { id } };
@@ -231,6 +292,92 @@ internal sealed class HtmlEditorToolbar : Border
     private FrameworkElement FieldSplit() => Split(HtmlCommands.Field, "DataField",
         () => HtmlDialogs.FieldPicker(_owner, _buttons.Last(b => b.Id == HtmlCommands.Field).Button),
         target => HtmlDialogs.FieldPicker(_owner, target));
+
+    private static readonly (string Label, string Tag)[] BlockStyles =
+        [("Normal", "p"), ("Heading 1", "h1"), ("Heading 2", "h2"), ("Heading 3", "h3"), ("Quote", "blockquote")];
+
+    /// <summary>A compact menu button: an icon with a small chevron that opens a menu below it.</summary>
+    private Button MenuButton(string id, string icon, string name, Action<FrameworkElement> open)
+    {
+        var button = Material.Button("", "ToolbarButton");
+        button.Focusable = false;
+        button.Height = _m.Button;
+        button.Width = _m.Button + _m.Arrow - 4;
+        button.MinWidth = 0;
+        button.MinHeight = 0;
+        button.Padding = new Thickness(0);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        row.Children.Add(Glyph(icon));
+        row.Children.Add(Material.Icon("ChevronDown", _m.Icon * 0.75));
+        button.Content = row;
+        button.ToolTip = name;
+        System.Windows.Automation.AutomationProperties.SetName(button, name);
+        button.Click += (_, _) => open(button);
+        _buttons.Add((button, id));
+        return button;
+    }
+
+    private Button StyleMenuButton(bool block, bool classes)
+    {
+        string id = block ? HtmlCommands.BlockStyle : HtmlCommands.ClassStyle;
+        var button = MenuButton(id, "Styles", "Paragraph style", OpenStyleMenu);
+        button.Tag = block && classes ? new[] { HtmlCommands.BlockStyle, HtmlCommands.ClassStyle } : new[] { id };
+        return button;
+    }
+
+    private Button FontMenuButton()
+    {
+        var button = MenuButton(HtmlCommands.FontFamily, "FontSize", "Font", OpenFontMenu);
+        button.Tag = new[] { HtmlCommands.FontFamily, HtmlCommands.FontSize };
+        return button;
+    }
+
+    private HtmlFormatState CurrentState() =>
+        _owner.ViewMode == HtmlViewMode.Design ? _owner.Session.GetFormatState(_owner.Styles) : new HtmlFormatState();
+
+    private void OpenStyleMenu(FrameworkElement target)
+    {
+        var state = CurrentState();
+        var entries = ImmutableArray.CreateBuilder<MenuEntry>();
+        if (_owner.Tools.HasFlag(HtmlEditorTools.BlockStyle))
+        {
+            bool enabled = _owner.CanRun(HtmlCommands.BlockStyle);
+            foreach (var (label, tag) in BlockStyles)
+                entries.Add(new MenuCommand("block:" + tag, label, null, null, enabled, state.BlockStyle == tag));
+        }
+        IReadOnlyList<(string ClassName, string? Element)> classStyles =
+            _owner.Tools.HasFlag(HtmlEditorTools.ClassStyle) ? CssStylesheet.Parse(_owner.Css).ClassStyles() : [];
+        if (classStyles.Count > 0)
+        {
+            bool enabled = _owner.CanRun(HtmlCommands.ClassStyle);
+            if (entries.Count > 0) entries.Add(new MenuSeparator());
+            entries.Add(new MenuCommand("class:", "(no class)", null, null, enabled, state.ClassName is null));
+            foreach (var (name, element) in classStyles)
+                entries.Add(new MenuCommand("class:" + name + "|" + element, element is null ? "." + name : element + "." + name, null, null, enabled, state.ClassName == name));
+        }
+        Show(target, entries.ToImmutable());
+    }
+
+    private void OpenFontMenu(FrameworkElement target)
+    {
+        var state = CurrentState();
+        var entries = ImmutableArray.CreateBuilder<MenuEntry>();
+        bool familyEnabled = _owner.CanRun(HtmlCommands.FontFamily), sizeEnabled = _owner.CanRun(HtmlCommands.FontSize);
+        var sizes = ImmutableArray.CreateBuilder<MenuEntry>();
+        foreach (var s in _owner.FontSizes)
+        {
+            string text = s.ToString("0.##", CultureInfo.InvariantCulture);
+            sizes.Add(new MenuCommand("size:" + text, text + " pt", null, null, sizeEnabled, state.FontSizePoints is { } p && Math.Abs(p - s) < 0.05));
+        }
+        entries.Add(new MenuSubmenu("Font size", sizes.ToImmutable(), "FontSize", HtmlCommands.FontSize));
+        entries.Add(new MenuSeparator());
+        var families = _owner.FontFamilies.ToList();
+        if (state.FontFamily is { } current && !families.Contains(current, StringComparer.OrdinalIgnoreCase))
+            entries.Add(new MenuCommand("family:" + current, current + " (not in list)", null, null, familyEnabled, true));
+        foreach (var f in families)
+            entries.Add(new MenuCommand("family:" + f, f, null, null, familyEnabled, string.Equals(f, state.FontFamily, StringComparison.OrdinalIgnoreCase)));
+        Show(target, entries.ToImmutable());
+    }
 
     private ComboBox Combo(string name, double width, bool editable = false)
     {
@@ -308,13 +455,18 @@ internal sealed class HtmlEditorToolbar : Border
         return box;
     }
 
-    private static Border ReadOnlyChip()
+    private Border ReadOnlyChip()
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        var icon = EditorToolbar.Icon("Lock");
-        row.Children.Add(icon);
-        row.Children.Add(new TextBlock { Text = "Read-only", FontWeight = FontWeights.Medium, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-        var chip = new Border { Child = row, Height = 32, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(Glyph("Lock"));
+        var label = new TextBlock { Text = "Read-only", FontWeight = FontWeights.Medium, Margin = new Thickness(_m.Compact ? 3 : 6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        if (_m.Compact) label.FontSize = _m.Button >= 24 ? 12 : 10;
+        row.Children.Add(label);
+        var chip = new Border
+        {
+            Child = row, Height = _m.Button, CornerRadius = new CornerRadius(_m.Compact ? 4 : 8),
+            Padding = _m.Compact ? new Thickness(4, 0, 6, 0) : new Thickness(10, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center,
+        };
         Material.Paint(chip, BackgroundProperty, "SecondaryContainer");
         Material.Paint(chip, TextElement_Foreground, "OnSecondaryContainer");
         return chip;
@@ -353,6 +505,17 @@ internal sealed class HtmlEditorToolbar : Border
             };
             if (on) Material.Paint(button, BackgroundProperty, "SecondaryContainer");
             else button.ClearValue(BackgroundProperty);
+        }
+        // Compact menu buttons show the current values in their tooltips.
+        if (_styleMenu is not null)
+        {
+            var label = BlockStyles.FirstOrDefault(b => b.Tag == state.BlockStyle).Label ?? state.BlockStyle ?? "Normal";
+            _styleMenu.ToolTip = state.ClassName is null ? $"Paragraph style: {label}" : $"Paragraph style: {label}, class .{state.ClassName}";
+        }
+        if (_fontMenu is not null)
+        {
+            var size = state.FontSizePoints?.ToString("0.#", CultureInfo.InvariantCulture);
+            _fontMenu.ToolTip = $"Font: {state.FontFamily ?? "(mixed)"}{(size is null ? "" : ", " + size + " pt")}";
         }
         _syncing = true;
         try
@@ -446,8 +609,8 @@ internal sealed class HtmlEditorToolbar : Border
                 switch (id)
                 {
                     case HtmlCommands.BlockStyle:
-                        entries.Add(new MenuSubmenu("Paragraph style", [.. new[] { ("Normal", "p"), ("Heading 1", "h1"), ("Heading 2", "h2"), ("Heading 3", "h3"), ("Quote", "blockquote") }
-                            .Select(i => (MenuEntry)new MenuCommand("block:" + i.Item2, i.Item1, null))], "Styles", id));
+                        entries.Add(new MenuSubmenu("Paragraph style", [.. BlockStyles
+                            .Select(i => (MenuEntry)new MenuCommand("block:" + i.Tag, i.Label, null))], "Styles", id));
                         break;
                     case HtmlCommands.ClassStyle:
                         entries.Add(new MenuSubmenu("Class style", [new MenuCommand("class:", "(none)", null),

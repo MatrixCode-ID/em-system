@@ -25,6 +25,23 @@ public enum HtmlViewMode
     Source,
 }
 
+/// <summary>The size of the HTML editor toolbar. The number of a compact size is the height of its buttons in DIPs.</summary>
+public enum HtmlToolbarSize
+{
+    /// <summary>A 48-DIP bar with 32-DIP buttons, 20-DIP icons and drop-down boxes for style, font and size.</summary>
+    Standard,
+    /// <summary>A 28-DIP bar with 24-DIP buttons and 16-DIP icons. Style and font are menu buttons instead of drop-down
+    /// boxes.</summary>
+    Compact24,
+    /// <summary>A 20-DIP bar with 16-DIP buttons and 12-DIP icons, for small text fields used with a mouse. Style and font
+    /// are menu buttons.</summary>
+    Compact16,
+    /// <summary>Picks the size from the editor height: <see cref="Compact16"/> below 120 DIPs, <see cref="Compact24"/>
+    /// below 200 DIPs, otherwise <see cref="Standard"/>. A larger size returns only 30 DIPs above its threshold, so the
+    /// toolbar does not flip while an auto-sized editor grows or shrinks.</summary>
+    Auto,
+}
+
 /// <summary>
 /// A multiline WYSIWYG editor for an HTML fragment (plan decision D1–D24). <see cref="HtmlSource"/> holds the clean
 /// fragment and binds two-way; <see cref="Css"/> only styles what the editor shows. The content is rendered with the
@@ -56,6 +73,9 @@ public sealed partial class HtmlEditor : ContentControl
     /// <summary>Identifies <see cref="ShowToolbar"/>.</summary>
     public static readonly DependencyProperty ShowToolbarProperty = DependencyProperty.Register(nameof(ShowToolbar), typeof(bool),
         typeof(HtmlEditor), new PropertyMetadata(true, (d, _) => ((HtmlEditor)d).ChromeChanged()));
+    /// <summary>Identifies <see cref="ToolbarSize"/>.</summary>
+    public static readonly DependencyProperty ToolbarSizeProperty = DependencyProperty.Register(nameof(ToolbarSize), typeof(HtmlToolbarSize),
+        typeof(HtmlEditor), new PropertyMetadata(HtmlToolbarSize.Standard, (d, _) => ((HtmlEditor)d).UpdateToolbarSize(true)));
     /// <summary>Identifies <see cref="Tools"/>.</summary>
     public static readonly DependencyProperty ToolsProperty = DependencyProperty.Register(nameof(Tools), typeof(HtmlEditorTools),
         typeof(HtmlEditor), new PropertyMetadata(HtmlEditorTools.All, (d, _) => ((HtmlEditor)d).ChromeChanged()));
@@ -125,6 +145,10 @@ public sealed partial class HtmlEditor : ContentControl
             _surface?.InvalidateVisual();
         };
         Loaded += (_, _) => EnsureBuilt();
+        SizeChanged += (_, _) =>
+        {
+            if (ToolbarSize == HtmlToolbarSize.Auto) UpdateToolbarSize(false);
+        };
         Unloaded += (_, _) =>
         {
             Flush();
@@ -145,6 +169,10 @@ public sealed partial class HtmlEditor : ContentControl
     public string? DarkBaseCss { get => (string?)GetValue(DarkBaseCssProperty); set => SetValue(DarkBaseCssProperty, value); }
     /// <summary>Gets or sets whether the compact toolbar is shown. Shortcuts keep working without it.</summary>
     public bool ShowToolbar { get => (bool)GetValue(ShowToolbarProperty); set => SetValue(ShowToolbarProperty, value); }
+    /// <summary>Gets or sets the toolbar size. The compact sizes keep every tool but replace the style, font and size
+    /// drop-downs with menu buttons, so the toolbar fits a small text field. The default is
+    /// <see cref="HtmlToolbarSize.Standard"/>.</summary>
+    public HtmlToolbarSize ToolbarSize { get => (HtmlToolbarSize)GetValue(ToolbarSizeProperty); set => SetValue(ToolbarSizeProperty, value); }
     /// <summary>Gets or sets the visible tool groups. A hidden tool is also disabled: its shortcuts do nothing and
     /// pasted content of that kind is dropped or flattened.</summary>
     public HtmlEditorTools Tools { get => (HtmlEditorTools)GetValue(ToolsProperty); set => SetValue(ToolsProperty, value); }
@@ -183,6 +211,31 @@ public sealed partial class HtmlEditor : ContentControl
     internal HtmlEditorToolbar? Toolbar => _toolbar;
 
     internal IReadOnlyList<HtmlField> FieldList() => Fields?.OfType<HtmlField>().ToList() ?? [];
+
+    /// <summary>The toolbar size in use: <see cref="ToolbarSize"/>, or the size picked from the height for Auto.</summary>
+    internal HtmlToolbarSize EffectiveToolbarSize { get; private set; } = HtmlToolbarSize.Standard;
+
+    private void UpdateToolbarSize(bool rebuild)
+    {
+        var size = ToolbarSize == HtmlToolbarSize.Auto ? AutoToolbarSize(ActualHeight, EffectiveToolbarSize) : ToolbarSize;
+        if (size == EffectiveToolbarSize && !rebuild) return;
+        EffectiveToolbarSize = size;
+        _toolbar?.Rebuild();
+    }
+
+    /// <summary>Picks the Auto toolbar size for an editor height. Shrinking uses the 120/200 DIP thresholds; growing back
+    /// needs 30 DIPs more, which is larger than any change of the bar height, so an auto-sized editor cannot flip.</summary>
+    internal static HtmlToolbarSize AutoToolbarSize(double height, HtmlToolbarSize current)
+    {
+        if (height <= 0 || double.IsNaN(height)) return current;
+        static int Rank(HtmlToolbarSize s) => s switch { HtmlToolbarSize.Compact16 => 0, HtmlToolbarSize.Compact24 => 1, _ => 2 };
+        static HtmlToolbarSize Pick(double h, double small, double medium) =>
+            h < small ? HtmlToolbarSize.Compact16 : h < medium ? HtmlToolbarSize.Compact24 : HtmlToolbarSize.Standard;
+        var shrink = Pick(height, 120, 200);
+        if (Rank(shrink) <= Rank(current)) return shrink;
+        var grow = Pick(height, 150, 230);
+        return Rank(grow) > Rank(current) ? grow : current;
+    }
 
     /// <summary>Marks the current content as unchanged.</summary>
     public void AcceptChanges()
@@ -312,6 +365,7 @@ public sealed partial class HtmlEditor : ContentControl
         _layout.Children.Add(_find);
         _layout.Children.Add(_scroller);
         _frame = new Border { Child = _layout, CornerRadius = new CornerRadius(8), ClipToBounds = true, SnapsToDevicePixels = true };
+        _layout.SizeChanged += (_, _) => ClipLayout();
         Material.Paint(_frame, Border.BackgroundProperty, "SurfaceContainerLowest");
         Content = _frame;
         UpdateFrame();
@@ -325,6 +379,17 @@ public sealed partial class HtmlEditor : ContentControl
         bool focused = IsKeyboardFocusWithin && !IsReadOnly;
         _frame.BorderThickness = new Thickness(focused ? 2 : 1);
         Material.Paint(_frame, Border.BorderBrushProperty, focused ? "Primary" : "OutlineVariant");
+        ClipLayout();
+    }
+
+    /// <summary>Clips the toolbar and content to the inner rounded corners of the frame. Border does not clip its child to
+    /// the corner radius, so the square toolbar and Source view backgrounds would cover the rounded corners, most visibly
+    /// with the 2-DIP focus border.</summary>
+    private void ClipLayout()
+    {
+        if (_frame is null || _layout is null || _layout.ActualWidth <= 0 || _layout.ActualHeight <= 0) return;
+        double radius = Math.Max(0, _frame.CornerRadius.TopLeft - _frame.BorderThickness.Left);
+        _layout.Clip = new RectangleGeometry(new Rect(0, 0, _layout.ActualWidth, _layout.ActualHeight), radius, radius);
     }
 
     /// <inheritdoc/>

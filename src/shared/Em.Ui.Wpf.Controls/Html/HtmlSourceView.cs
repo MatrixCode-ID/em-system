@@ -109,6 +109,31 @@ internal sealed class HtmlSourceView : System.Windows.Controls.Grid
 
     private sealed class ColoredText(HtmlSourceView view) : FrameworkElement
     {
+        private int _retries;
+
+        /// <summary>Finds where the first character of the text would be drawn. The text box only lays out the lines in
+        /// view, so the position is measured on the first visible line and moved up by the lines scrolled out of view.</summary>
+        private static bool TryGetOrigin(TextBox box, out Point topLeft, out double lineHeight)
+        {
+            topLeft = default;
+            lineHeight = box.FontFamily.LineSpacing * box.FontSize;
+            try
+            {
+                int line = box.GetFirstVisibleLineIndex();
+                if (line < 0) return false;
+                int index = box.GetCharacterIndexFromLineIndex(line);
+                if (index < 0) return false;
+                var rect = box.GetRectFromCharacterIndex(index);
+                if (rect.IsEmpty) return false;
+                topLeft = new Point(rect.X, rect.Y - line * lineHeight);
+                return true;
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return false;
+            }
+        }
+
         protected override void OnRender(DrawingContext dc)
         {
             var box = view._box;
@@ -116,14 +141,14 @@ internal sealed class HtmlSourceView : System.Windows.Controls.Grid
             dc.DrawRectangle(R("SurfaceContainerLow"), null, new Rect(0, 0, Gutter, ActualHeight));
             var text = box.Text;
             if (text.Length == 0) return;
-            Rect first;
-            try
+            if (!TryGetOrigin(box, out var first, out double lineHeight))
             {
-                first = box.GetRectFromCharacterIndex(0);
+                // The text box has no layout yet (for example while the text is changing): draw again once it has one.
+                if (_retries++ < 5) Dispatcher.InvokeAsync(InvalidateVisual, System.Windows.Threading.DispatcherPriority.Loaded);
+                return;
             }
-            catch (ArgumentOutOfRangeException) { return; }
-            if (first.IsEmpty) return;
-            var origin = box.TranslatePoint(first.TopLeft, this);
+            _retries = 0;
+            var origin = box.TranslatePoint(first, this);
             double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
             var typeface = new Typeface(box.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
             var formatted = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, box.FontSize, R("OnSurface"), dpi);
@@ -133,7 +158,6 @@ internal sealed class HtmlSourceView : System.Windows.Controls.Grid
             dc.PushClip(new RectangleGeometry(new Rect(Gutter, 0, Math.Max(0, ActualWidth - Gutter), ActualHeight)));
             dc.DrawText(formatted, origin);
             dc.Pop();
-            double lineHeight = box.FontFamily.LineSpacing * box.FontSize;
             int lines = text.Count(c => c == '\n') + 1;
             var numberBrush = R("OnSurfaceVariant");
             for (int i = 0; i < lines; i++)

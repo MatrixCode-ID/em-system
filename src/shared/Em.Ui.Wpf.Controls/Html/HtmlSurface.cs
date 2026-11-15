@@ -367,6 +367,11 @@ internal sealed class HtmlSurface : FrameworkElement
         }
         _owner.SelectedImage = null;
         if (layout.HitTest(p.X, p.Y) is not { } pos) return;
+        if (e.ClickCount == 1 && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && TryLeaveTableByClick(layout, pos, p.Y))
+        {
+            e.Handled = true;
+            return;
+        }
         if (e.ClickCount == 2 && pos.Node is HtmlText t)
         {
             int a = pos.Offset, b = pos.Offset;
@@ -527,8 +532,48 @@ internal sealed class HtmlSurface : FrameworkElement
                 desiredX = null;
                 break;
         }
+        if (!extend && TryLeaveTable(layout, key, focus, rect, target)) return;
         if (target is not { Node: not null } t) return;
         session.Selection = extend ? new HtmlSelection(session.Selection.Anchor, t) : HtmlSelection.Caret(t);
+    }
+
+    /// <summary>Arrow keys that cannot move past the edge of a table or quote that is the first or last element (or touches
+    /// another one) start a new paragraph beside it, so the caret can always leave it.</summary>
+    private bool TryLeaveTable(HtmlLayout layout, Key key, HtmlPosition focus, HtmlRect? from, HtmlPosition? target)
+    {
+        if (key is not (Key.Up or Key.Down or Key.Left or Key.Right)) return false;
+        if (HtmlTree.Ancestor(HtmlTree.Normalize(focus).Node, HtmlSession.IsLeavableBlock) is null) return false;
+        bool after = key is Key.Down or Key.Right;
+        bool stuck;
+        if (target is not { Node: not null } t) stuck = true;
+        else if (key is Key.Left or Key.Right)
+            stuck = after ? HtmlPosition.Compare(t, focus) <= 0 : HtmlPosition.Compare(t, focus) >= 0;
+        else
+            stuck = from is not { } a || layout.CaretRect(t) is not { } b || (after ? b.Y <= a.Y + 0.5 : b.Y >= a.Y - 0.5);
+        return stuck && _owner.Session.LeaveBlock(after).Accepted;
+    }
+
+    /// <summary>A plain click above or below a table or quote that is the first or last element starts a new paragraph
+    /// there. With nested blocks, the outermost block the click is outside of is left.</summary>
+    private bool TryLeaveTableByClick(HtmlLayout layout, HtmlPosition pos, double y)
+    {
+        var node = HtmlTree.Normalize(pos).Node;
+        HtmlElement? container = null;
+        bool after = false;
+        foreach (var a in node.Ancestors().Where(HtmlSession.IsLeavableBlock))
+        {
+            var box = layout.Root.Descendants().FirstOrDefault(b => b.Element == a);
+            if (box is null) continue;
+            bool below = y > box.Bounds.Y + box.Bounds.Height, above = y < box.Bounds.Y;
+            if (!below && !above) break;
+            if (!HtmlSession.IsClosedSide(a, below)) continue;
+            container = a;
+            after = below;
+        }
+        if (container is null) return false;
+        var session = _owner.Session;
+        session.Selection = HtmlSelection.Caret(pos);
+        return session.LeaveBlock(container, after).Accepted;
     }
 
     private static bool IsWordStart(List<HtmlPosition> stops, int i)

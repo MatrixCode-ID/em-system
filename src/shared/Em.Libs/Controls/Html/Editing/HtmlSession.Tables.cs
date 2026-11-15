@@ -113,6 +113,14 @@ public sealed partial class HtmlSession
     /// <returns>The result.</returns>
     public CommandResult InsertRow(bool below) => TableEdit(below ? HtmlCommands.InsertRowBelow : HtmlCommands.InsertRowAbove, (cell, map) =>
     {
+        var newRow = InsertRowCore(cell, map, below);
+        var first = newRow.Children.OfType<HtmlElement>().FirstOrDefault();
+        if (first is not null) SetCaret(new HtmlPosition(first, 0));
+        return CommandResult.Success;
+    });
+
+    private static HtmlElement InsertRowCore(HtmlElement cell, TableMap map, bool below)
+    {
         var current = map.Of(cell);
         int r = below ? current.Row + current.RowSpan - 1 : current.Row;
         var row = map.Rows[r];
@@ -136,10 +144,91 @@ public sealed partial class HtmlSession
             col = c.Col + c.ColSpan;
         }
         row.Parent!.Insert(below ? row.Index + 1 : row.Index, newRow);
-        var first = newRow.Children.OfType<HtmlElement>().FirstOrDefault();
-        if (first is not null) SetCaret(new HtmlPosition(first, 0));
-        return CommandResult.Success;
-    });
+        return newRow;
+    }
+
+    /// <summary>Enter in a cell: an empty last row leaves the table, any other row gets a new row below it.</summary>
+    private void EnterInCell(HtmlElement cell)
+    {
+        var table = HtmlTree.Ancestor(cell, e => e.Name == "table")!;
+        var map = Map(table);
+        var current = map.Of(cell);
+        int last = map.Rows.Count - 1;
+        bool inLastRow = current.Row + current.RowSpan - 1 == last;
+        bool lastRowEmpty = map.Cells.All(c => c.Row + c.RowSpan - 1 < last || c.Row == last && c.RowSpan == 1 && IsEmptyBlock(c.Cell));
+        if (inLastRow && map.Rows.Count > 1 && lastRowEmpty)
+        {
+            map.Rows[last].Remove();
+            var parent = table.Parent!;
+            int index = table.Index + 1;
+            if (Neighbour(table, true) is HtmlElement next && HtmlTree.IsTextBlock(next) && !IsLeavableBlock(next))
+                SetCaret(FirstCaretIn(next));
+            else
+            {
+                var p = new HtmlElement("p");
+                parent.Insert(index, p);
+                SetCaret(new HtmlPosition(p, 0));
+            }
+            return;
+        }
+        var newRow = InsertRowCore(cell, map, true);
+        var after = Map(table);
+        int rowIndex = after.Rows.IndexOf(newRow);
+        var target = after.At(rowIndex, current.Col);
+        var caretCell = target is not null && target.Row == rowIndex ? target.Cell : newRow.Children.OfType<HtmlElement>().FirstOrDefault();
+        if (caretCell is not null) SetCaret(new HtmlPosition(caretCell, 0));
+    }
+
+    /// <summary>Gets the nearest sibling on one side, skipping whitespace-only text; null when there is none.</summary>
+    private static HtmlNode? Neighbour(HtmlNode node, bool after)
+    {
+        var parent = node.Parent;
+        if (parent is null) return null;
+        for (int i = node.Index + (after ? 1 : -1); i >= 0 && i < parent.Children.Count; i += after ? 1 : -1)
+        {
+            var n = parent.Children[i];
+            if (n is HtmlText t && string.IsNullOrWhiteSpace(t.Text)) continue;
+            return n;
+        }
+        return null;
+    }
+
+    /// <summary>Whether an element is a table or a quote: a container the caret can be trapped in when nothing follows or
+    /// precedes it.</summary>
+    internal static bool IsLeavableBlock(HtmlElement e) => e.Name is "table" or "blockquote";
+
+    /// <summary>Whether the caret has no place on one side of a table or quote: nothing is there, or only another table or
+    /// quote.</summary>
+    internal static bool IsClosedSide(HtmlElement container, bool after) =>
+        Neighbour(container, after) is not { } n || n is HtmlElement e && IsLeavableBlock(e);
+
+    /// <summary>Moves the caret out of the innermost table or quote at the caret that has nothing on that side, into a new
+    /// empty paragraph after or before it. It is meant for a table or quote that is the last or first element, or that
+    /// touches another one, where no caret position exists outside it. The paragraph is a normal, undoable change.</summary>
+    /// <param name="after">True to leave below the block, false to leave above it.</param>
+    /// <returns>The result; rejected when the caret is not in a table or quote that is closed on that side, or when the
+    /// content is read-only.</returns>
+    public CommandResult LeaveBlock(bool after)
+    {
+        var node = HtmlTree.Normalize(_selection.Focus).Node;
+        var container = node.Ancestors().FirstOrDefault(a => IsLeavableBlock(a) && IsClosedSide(a, after));
+        return container is null ? CommandResult.Rejected("The caret is not in a table or quote that can be left on that side.")
+            : LeaveBlock(container, after);
+    }
+
+    /// <summary>Starts a new empty paragraph beside a given table or quote that contains the caret.</summary>
+    internal CommandResult LeaveBlock(HtmlElement container, bool after)
+    {
+        if (!IsLeavableBlock(container) || !IsClosedSide(container, after))
+            return CommandResult.Rejected("The block already has content on that side.");
+        return Mutate(HtmlCommands.Paste, () =>
+        {
+            var p = new HtmlElement("p");
+            container.Parent!.Insert(after ? container.Index + 1 : container.Index, p);
+            SetCaret(new HtmlPosition(p, 0));
+            return CommandResult.Success;
+        });
+    }
 
     /// <summary>Inserts a column left or right of the current cell. Cells that span across the new column grow instead.</summary>
     /// <param name="right">True to insert on the right.</param>

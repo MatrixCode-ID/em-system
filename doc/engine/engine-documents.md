@@ -276,6 +276,16 @@ browser.
   pasted content of that kind is dropped or flattened. `ShowToolbar`, `IsReadOnly` (Copy, Find, Source view and Paper
   view stay), `ViewMode` (`Design` or `Source`), `FontFamilies`, `FontSizes`, `IndentStep` (CSS pixels) and
   `MaxImageBytes` complete the configuration.
+- `ToolbarSize` (`HtmlToolbarSize`) fits the toolbar to the field: `Standard` (48-DIP bar, 32-DIP buttons, drop-downs for
+  style, font and size), `Compact24` (28-DIP bar, 24-DIP buttons, 16-DIP icons) and `Compact16` (20-DIP bar, 16-DIP
+  buttons, 12-DIP icons, for mouse use). The compact sizes replace the drop-downs with Style and Font menu buttons whose
+  tooltips show the current values. `Auto` picks `Compact16` below 120 DIPs of editor height and `Compact24` below 200,
+  and returns to a larger size only 30 DIPs above those limits.
+- Keyboard: Enter starts a paragraph and Shift+Enter inserts a line break. In a table, Enter adds a row below the current
+  row (Shift+Enter breaks the line inside the cell), Enter in an empty last row removes it and continues below the table,
+  and Tab/Shift+Tab move between cells (Tab in the last cell adds a row). Enter in an empty last paragraph of a quote
+  leaves the quote. When a table or quote is the first or last element, Up/Left at its start, Down/Right at its end, or a
+  click above or below it starts a new paragraph there (`HtmlSession.LeaveBlock`).
 - `Fields` takes `HtmlField` items (name, caption, optional group). A chip is stored as
   `<span data-field="Name">Caption</span>`; chips with names outside the list show as invalid. `HtmlField` and
   `HtmlEditorTools` live in `Em.Libs`, so XAML names `HtmlField` with a `clr-namespace` prefix (see
