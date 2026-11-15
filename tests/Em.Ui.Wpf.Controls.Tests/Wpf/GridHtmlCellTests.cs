@@ -85,6 +85,36 @@ public sealed class GridHtmlCellTests
     }
 
     [Fact]
+    public async Task Clip_overflow_keeps_the_row_height_and_opens_the_whole_content_from_the_more_button()
+    {
+        await StandaloneEditorsTests.OnDesktop(async () =>
+        {
+            var grid = new MatrixGrid { AutoGenerateColumns = false, ItemsSource = new[] { new Order("SO-1", Long), new Order("SO-2", "<p>Short</p>") } };
+            grid.Columns.Add(new("Number", "Number", GridValueKind.Text) { Width = 100 });
+            grid.Columns.Add(new("Note", "Note", GridValueKind.Text) { Width = 260, TextFormat = GridTextFormat.Html, Overflow = GridCellOverflow.Clip });
+            var window = new Window { Content = grid, Width = 640, Height = 400, ShowInTaskbar = false };
+            window.Show();
+            try
+            {
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                var views = RowViews(grid).ToDictionary(view => ((GridRow)view.DataContext).Values["Number"].Text!);
+                Assert.All(views.Values, view => Assert.Equal(36, view.ActualHeight, 1));
+
+                var clipped = (GridRowView)views["SO-1"];
+                // The more button sits at the trailing edge of the Note cell (100 + 260 - 30 .. +24).
+                Assert.False(clipped.TryOpenMore(new Point(200, 18)));
+                Assert.Null(grid.HtmlPopup);
+                Assert.True(clipped.TryOpenMore(new Point(100 + 260 - 18, 18)));
+                Assert.NotNull(grid.HtmlPopup);
+                Assert.True(grid.HtmlPopup!.IsOpen);
+                grid.HtmlPopup.IsOpen = false;
+                Assert.False(((GridRowView)views["SO-2"]).TryOpenMore(new Point(100 + 260 - 18, 18)));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task Changing_a_column_to_html_rebuilds_the_rows_with_plain_text()
     {
         await StandaloneEditorsTests.OnDesktop(async () =>

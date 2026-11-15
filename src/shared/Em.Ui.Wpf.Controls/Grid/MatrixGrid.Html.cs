@@ -140,7 +140,8 @@ public sealed partial class MatrixGrid
         double height = RowHeight;
         foreach (var column in _displayColumns)
         {
-            if (column.TextFormat != GridTextFormat.Html || PresentationFor(column)?.Template is not null
+            if (column.TextFormat != GridTextFormat.Html || column.Overflow == GridCellOverflow.Clip
+                || PresentationFor(column)?.Template is not null
                 || HtmlFor(row, column) is not { } html)
                 continue;
             var layout = HtmlCellLayoutFor(html, HtmlContentWidth(column));
@@ -191,6 +192,46 @@ public sealed partial class MatrixGrid
         var styles = new HtmlStyleResolver(css, null, dark ? CssColorScheme.Dark : CssColorScheme.Light);
         _htmlStyles = (key, styles, dark);
         return styles;
+    }
+
+    /// <summary>Gets the popup that shows the whole content of a clipped HTML cell, while it is open.</summary>
+    internal System.Windows.Controls.Primitives.Popup? HtmlPopup { get; private set; }
+
+    /// <summary>Opens the whole content of a clipped HTML cell below the cell, scrolling when it is taller than 400 DIP.</summary>
+    internal void ShowHtmlPopup(FrameworkElement target, Rect cell, string html)
+    {
+        HtmlPopup?.SetCurrentValue(System.Windows.Controls.Primitives.Popup.IsOpenProperty, false);
+        var scroller = new System.Windows.Controls.ScrollViewer
+        {
+            Content = new HtmlCellToolTip(this, html, double.PositiveInfinity),
+            MaxHeight = HtmlCellToolTip.MaxContentHeight + 24,
+            VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled,
+            Focusable = true
+        };
+        var popup = new System.Windows.Controls.Primitives.Popup
+        {
+            Child = scroller, PlacementTarget = target, PlacementRectangle = cell,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, StaysOpen = false,
+            AllowsTransparency = true
+        };
+        GridTheme.SetMode(scroller, GridTheme.GetMode(this));
+        scroller.KeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Escape)
+                return;
+            popup.IsOpen = false;
+            e.Handled = true;
+        };
+        popup.Opened += (_, _) => scroller.Focus();
+        popup.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(HtmlPopup, popup))
+                HtmlPopup = null;
+            Focus();
+        };
+        HtmlPopup = popup;
+        popup.IsOpen = true;
     }
 
     private void InvalidateRowHeights()

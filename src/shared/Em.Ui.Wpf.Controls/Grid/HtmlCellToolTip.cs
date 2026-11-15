@@ -12,25 +12,28 @@ internal sealed class HtmlCellToolTip : Border
     internal const double MaxContentWidth = 480;
     internal const double MaxContentHeight = 400;
 
-    public HtmlCellToolTip(MatrixGrid grid, string html)
+    public HtmlCellToolTip(MatrixGrid grid, string html) : this(grid, html, MaxContentHeight) { }
+
+    /// <summary>Creates the content with a height limit; the popup of a clipped cell passes infinity and scrolls.</summary>
+    public HtmlCellToolTip(MatrixGrid grid, string html, double maxHeight)
     {
         Background = grid.GetBrush("SurfaceContainerLowest");
         BorderBrush = grid.GetBrush("OutlineVariant");
         BorderThickness = new Thickness(1);
         CornerRadius = new CornerRadius(4);
         Padding = new Thickness(10, 8, 10, 8);
-        Child = new HtmlView(grid, grid.HtmlToolTipLayout(html, MaxContentWidth));
+        Child = new HtmlView(grid, grid.HtmlToolTipLayout(html, MaxContentWidth), maxHeight);
     }
 
     /// <summary>Gets the laid-out fragment, for tests.</summary>
     internal HtmlLayout Layout => ((HtmlView)Child).Layout;
 
-    private sealed class HtmlView(MatrixGrid grid, HtmlLayout layout) : FrameworkElement
+    private sealed class HtmlView(MatrixGrid grid, HtmlLayout layout, double maxHeight) : FrameworkElement
     {
         public HtmlLayout Layout => layout;
 
         protected override Size MeasureOverride(Size availableSize) =>
-            new(Math.Max(layout.Width, layout.ExtentWidth), Math.Min(layout.Height, MaxContentHeight));
+            new(Math.Max(layout.Width, layout.ExtentWidth), Math.Min(layout.Height, maxHeight));
 
         protected override void OnRender(DrawingContext drawing)
         {

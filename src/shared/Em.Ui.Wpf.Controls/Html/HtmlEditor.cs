@@ -94,6 +94,9 @@ public sealed partial class HtmlEditor : ContentControl
     /// <summary>Identifies <see cref="IndentStep"/>.</summary>
     public static readonly DependencyProperty IndentStepProperty = DependencyProperty.Register(nameof(IndentStep), typeof(double),
         typeof(HtmlEditor), new PropertyMetadata(40.0, (d, e) => ((HtmlEditor)d).Session.IndentStep = (double)e.NewValue), v => v is double x && x > 0);
+    /// <summary>Identifies <see cref="MaxSourceLength"/>.</summary>
+    public static readonly DependencyProperty MaxSourceLengthProperty = DependencyProperty.Register(nameof(MaxSourceLength), typeof(int),
+        typeof(HtmlEditor), new PropertyMetadata(0, (d, e) => ((HtmlEditor)d).Session.MaxSourceLength = (int)e.NewValue), v => v is int x && x >= 0);
     /// <summary>Identifies <see cref="MaxImageBytes"/>.</summary>
     public static readonly DependencyProperty MaxImageBytesProperty = DependencyProperty.Register(nameof(MaxImageBytes), typeof(int),
         typeof(HtmlEditor), new PropertyMetadata(1024 * 1024, (d, e) => ((HtmlEditor)d).Session.MaxImageBytes = (int)e.NewValue), v => v is int x && x > 0);
@@ -131,6 +134,7 @@ public sealed partial class HtmlEditor : ContentControl
         // Follows the palette of the parent: a palette change (GridTheme.Mode or host brushes) restyles the view.
         SetResourceReference(PaletteSurfaceProperty, GridTheme.SurfaceKey);
         Session = new HtmlSession();
+        Session.SourceLengthExceeded += (_, _) => System.Media.SystemSounds.Beep.Play();
         Session.Changed += (_, _) => OnSessionChanged();
         Session.SelectionChanged += (_, _) => OnSelectionChanged();
         Focusable = true;
@@ -192,6 +196,14 @@ public sealed partial class HtmlEditor : ContentControl
     public double IndentStep { get => (double)GetValue(IndentStepProperty); set => SetValue(IndentStepProperty, value); }
     /// <summary>Gets or sets the largest picture accepted, in bytes.</summary>
     public int MaxImageBytes { get => (int)GetValue(MaxImageBytesProperty); set => SetValue(MaxImageBytesProperty, value); }
+    /// <summary>
+    /// Gets or sets the longest <see cref="HtmlSource"/> the user can produce, in characters, for example the size of
+    /// the database column; 0, the default, means no limit. Typing, pasting, formatting or any other edit that would
+    /// make the serialized fragment longer is not applied and the editor beeps. Deleting, undo and redo keep working,
+    /// and a longer value from the binding is still shown as it is. The length counts the HTML markup, not only the
+    /// visible text. Changes made in Source view are rejected as a whole when they exceed the limit.
+    /// </summary>
+    public int MaxSourceLength { get => (int)GetValue(MaxSourceLengthProperty); set => SetValue(MaxSourceLengthProperty, value); }
     /// <summary>Gets or sets the font families of the font drop-down. A font outside the list in loaded content is
     /// kept and shown in italics.</summary>
     public IEnumerable<string> FontFamilies { get => (IEnumerable<string>)GetValue(FontFamiliesProperty); set => SetValue(FontFamiliesProperty, value); }
@@ -371,6 +383,7 @@ public sealed partial class HtmlEditor : ContentControl
         Session.Tools = Tools;
         Session.IndentStep = IndentStep;
         Session.MaxImageBytes = MaxImageBytes;
+        Session.MaxSourceLength = MaxSourceLength;
         _surface = new HtmlSurface(this);
         _scroller = new ScrollViewer
         {

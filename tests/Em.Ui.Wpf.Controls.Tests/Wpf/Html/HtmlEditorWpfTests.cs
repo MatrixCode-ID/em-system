@@ -204,6 +204,21 @@ public sealed class HtmlEditorWpfTests
     });
 
     [Fact]
+    public Task Max_source_length_stops_typing_at_the_limit_and_keeps_longer_bound_values() => SheetToolbarTests.OnSta(() =>
+    {
+        var editor = Create("<p>ab</p>");
+        editor.MaxSourceLength = 12;
+        editor.Session.Selection = HtmlSelection.Caret(At(editor, "ab", 2));
+        Assert.True(editor.Session.InsertText("cde").Accepted);   // <p>abcde</p> = 12
+        Assert.False(editor.Session.InsertText("f").Accepted);
+        editor.Flush();
+        Assert.Equal("<p>abcde</p>", editor.HtmlSource);
+        editor.HtmlSource = "<p>" + new string('x', 30) + "</p>";
+        Assert.Equal(editor.HtmlSource, editor.Session.Html);
+        Assert.Throws<ArgumentException>(() => editor.MaxSourceLength = -1);
+    });
+
+    [Fact]
     public Task Source_mode_edits_the_fragment_as_one_undo_step() => SheetToolbarTests.OnSta(() =>
     {
         var editor = Create("<h1>T</h1><p>a</p>");

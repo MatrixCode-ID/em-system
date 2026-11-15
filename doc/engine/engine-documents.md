@@ -207,7 +207,9 @@ DocumentGrid.MenuDefinitions.Add(new GridMenuDefinition {
   tooltip. Old values without tags are shown as plain text with their line breaks. With `ItemsSource`, sorting,
   filtering, grouping, the finder, copy, `GetDisplayText` and exports use the plain text; a custom provider receives
   the raw HTML and sorts or filters with `Em.Controls.Html.IO.GridHtmlText.ToPlainText`. HTML cells never open an
-  in-place editor; edit them with `HtmlEditor` in a form or dialog.
+  in-place editor; edit them with `HtmlEditor` in a form or dialog. `Overflow = GridCellOverflow.Clip` keeps the
+  standard row height instead: a clipped cell shows a more button (⋯) that opens the whole content in a popup, and
+  the tooltip shows it too.
 
   ```csharp
   grid.Columns.Add(new GridColumn("cConditionRemark", "Special Condition", GridValueKind.Text)
@@ -320,6 +322,10 @@ host's reports:
   </Style>
 </Application.Resources>
 ```
+
+`MaxSourceLength` caps `HtmlSource` in characters, markup included (set it to the column size, e.g. `2000` for
+`nvarchar(2000)`): edits that would exceed it are not applied and the editor beeps, while deleting, undo and longer
+stored values keep working.
 
 The editor follows the palette of its window: under `UseDocuments()` it switches to the dark base CSS with the Em theme
 and, when `LightBaseCss`/`DarkBaseCss` keep their defaults, uses the theme colours. Neither the base CSS nor `Css` is

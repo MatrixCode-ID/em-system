@@ -270,6 +270,11 @@ internal sealed class GridRowView : Canvas
         if (Owner is not { } grid || Row is not { } row || (row.Group is null && point.Y >= _dataHeight) ||
             grid.ColumnAt(point.X) is not { } column)
             return;
+        if (TryOpenMore(point))
+        {
+            e.Handled = true;
+            return;
+        }
         grid.Focus();
         grid.SelectCell(new CellAddress(row.Key, column.Key),
             (Keyboard.Modifiers & ModifierKeys.Control) != 0, (Keyboard.Modifiers & ModifierKeys.Shift) != 0);
@@ -399,8 +404,38 @@ internal sealed class GridRowView : Canvas
         {
             drawing.Pop();
         }
+        if (MoreButton(grid, column, html, x, width) is { } more)
+        {
+            // The more button of a clipped cell opens the whole content (GridCellOverflow.Clip).
+            drawing.DrawRoundedRectangle(Brush("SurfaceContainerHigh"), new Pen(Brush("OutlineVariant"), 1), more, 4, 4);
+            var dots = new FormattedText("⋯", CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                new Typeface(grid.FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 14,
+                Brush("OnSurfaceVariant"), VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            drawing.DrawText(dots, new Point(more.X + (more.Width - dots.Width) / 2, more.Y + (more.Height - dots.Height) / 2));
+        }
         if (activeMatch)
             drawing.DrawRectangle(null, new Pen(Brush("Primary"), 2), new Rect(x + 2, 2, width - 4, rowHeight - 4));
+    }
+
+    /// <summary>Gets the more button of a clipped cell in a <see cref="GridCellOverflow.Clip"/> column, or null.</summary>
+    private Rect? MoreButton(MatrixGrid grid, GridColumn column, string html, double x, double width) =>
+        column.Overflow == GridCellOverflow.Clip && width >= 48 && IsHtmlClipped(grid, column, html)
+            ? new Rect(x + width - 30, (Math.Min(_dataHeight, MatrixGrid.RowHeight) - 22) / 2, 24, 22)
+            : null;
+
+    /// <summary>Opens the whole content of the clipped HTML cell under a point when the point is on its more button.</summary>
+    internal bool TryOpenMore(Point point)
+    {
+        if (Owner is not { } grid || Row is not { Group: null } row || grid.ColumnAt(point.X) is not { } column
+            || grid.PresentationFor(column) is { Template: not null } or { DisplayText: not null }
+            || grid.HtmlFor(row, column) is not { } html)
+            return false;
+        double left = grid.VisualColumnLeft(column), width = MatrixGrid.WidthFor(column);
+        if (MoreButton(grid, column, html, left, width) is not { } more || !more.Contains(point))
+            return false;
+        grid.SelectCell(new CellAddress(row.Key, column.Key));
+        grid.ShowHtmlPopup(this, new Rect(left, 0, width, _dataHeight), html);
+        return true;
     }
 
     private void DrawGroup(DrawingContext drawing, MatrixGrid grid, GridRow row, GroupRowInfo group)

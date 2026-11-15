@@ -28,6 +28,16 @@ public enum GridTextFormat
     Html
 }
 
+/// <summary>How a cell shows content that needs more room than one row line.</summary>
+public enum GridCellOverflow
+{
+    /// <summary>The row grows to fit the content, up to the grid's maximum row height.</summary>
+    AutoHeight,
+    /// <summary>The row keeps its standard height; a clipped cell shows a more button that opens the whole content, and
+    /// its tooltip shows the whole content too.</summary>
+    Clip
+}
+
 /// <summary>Describes one grid column: the row field it reads, its caption, value kind and presentation options.</summary>
 /// <param name="Key">The field key used to read and update values in a row.</param>
 /// <param name="Header">The caption shown in the column header.</param>
@@ -77,6 +87,12 @@ public sealed record GridColumn(string Key, string Header, GridValueKind Kind)
     /// text for display text, copy, sorting, filtering, searching and exports.
     /// </summary>
     public GridTextFormat TextFormat { get; init; }
+    /// <summary>
+    /// Gets how cells of an <see cref="GridTextFormat.Html"/> column show content taller than one line. The default,
+    /// <see cref="GridCellOverflow.AutoHeight"/>, grows the row; <see cref="GridCellOverflow.Clip"/> keeps the standard
+    /// row height and offers the whole content through a more button and the tooltip.
+    /// </summary>
+    public GridCellOverflow Overflow { get; init; }
     /// <summary>Gets the number format written to spreadsheet exports, or null to derive one from the value kind.</summary>
     public string? SpreadsheetFormat { get; init; }
 

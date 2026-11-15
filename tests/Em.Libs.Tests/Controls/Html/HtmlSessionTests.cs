@@ -331,4 +331,33 @@ public sealed class HtmlSessionTests
         Caret(s, "c");
         Assert.True(s.GetFormatState().InTable);
     }
+
+    [Fact]
+    public void Max_source_length_rejects_edits_that_lengthen_the_fragment_past_the_limit()
+    {
+        var s = new HtmlSession("<p>abc</p>") { MaxSourceLength = 14 };
+        int beeps = 0;
+        s.SourceLengthExceeded += (_, _) => beeps++;
+        s.Selection = HtmlSelection.Caret(At(s, "abc", 3));
+        Assert.True(s.InsertText("de").Accepted);   // <p>abcde</p> = 12
+        Assert.True(s.InsertText("fg").Accepted);   // 14, at the limit
+        var rejected = s.InsertText("h");
+        Assert.False(rejected.Accepted);
+        Assert.Equal("<p>abcdefg</p>", s.Html);
+        Assert.Equal(1, beeps);
+        Select(s, "abc");
+        Assert.False(s.ToggleBold().Accepted);       // formatting that adds markup is rejected too
+        Assert.Equal("<p>abcdefg</p>", s.Html);
+        Assert.True(s.DeleteSelection().Accepted);   // deleting stays allowed
+        Assert.True(s.Undo().Accepted);
+        Assert.Equal("<p>abcdefg</p>", s.Html);
+
+        s.Load("<p>" + new string('x', 40) + "</p>");  // longer stored content is shown as it is
+        Assert.Equal(47, s.Html.Length);
+        s.Selection = HtmlSelection.Caret(At(s, "x", 40));
+        Assert.False(s.InsertText("y").Accepted);
+        Assert.True(s.DeleteBackward().Accepted);
+        s.MaxSourceLength = 0;
+        Assert.True(s.InsertText("yy").Accepted);
+    }
 }

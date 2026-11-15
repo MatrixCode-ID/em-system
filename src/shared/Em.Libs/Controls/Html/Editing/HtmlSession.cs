@@ -64,6 +64,21 @@ public sealed partial class HtmlSession
         set => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value), "The indent step must be greater than zero.");
     } = 40;
 
+    /// <summary>
+    /// Gets or sets the longest <see cref="Html"/> an edit may produce, in characters; 0, the default, means no limit.
+    /// An edit that makes the fragment longer than the limit is rejected and undone, and
+    /// <see cref="SourceLengthExceeded"/> is raised. Edits that do not lengthen the fragment, undo and redo stay
+    /// allowed, and <see cref="Load"/> keeps longer content as it is.
+    /// </summary>
+    public int MaxSourceLength
+    {
+        get;
+        set => field = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value), "The maximum length cannot be negative.");
+    }
+
+    /// <summary>Raised when an edit is rejected because the fragment would exceed <see cref="MaxSourceLength"/>.</summary>
+    public event EventHandler? SourceLengthExceeded;
+
     /// <summary>Gets or sets the largest picture accepted, in bytes.</summary>
     public int MaxImageBytes { get; set; } = 1024 * 1024;
 
@@ -197,7 +212,14 @@ public sealed partial class HtmlSession
             Restore(before);
             return result;
         }
-        if (Html == before.Html)
+        var html = Html;
+        if (MaxSourceLength > 0 && html.Length > MaxSourceLength && html.Length > before.Html.Length)
+        {
+            Restore(before);
+            SourceLengthExceeded?.Invoke(this, EventArgs.Empty);
+            return CommandResult.Rejected($"The content cannot be longer than {MaxSourceLength} characters.");
+        }
+        if (html == before.Html)
         {
             _coalesce = coalesceKey;
             SelectionChanged?.Invoke(this, EventArgs.Empty);
