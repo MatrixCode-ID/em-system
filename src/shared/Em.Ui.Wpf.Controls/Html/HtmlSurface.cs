@@ -341,7 +341,18 @@ internal sealed class HtmlSurface : FrameworkElement
                 }
                 desiredX = null;
                 break;
-            case Key.Up or Key.Down or Key.PageUp or Key.PageDown when rect is { } r:
+            case Key.Up or Key.Down when rect is { } r:
+            {
+                desiredX ??= r.X;
+                // Step to the next line box rather than probing a few pixels away: paragraph margins and line heights
+                // taller than the caret would otherwise keep the probe on the caret's own line.
+                if (AdjacentLine(layout, r, key == Key.Down) is { } line)
+                    target = layout.HitTest(desiredX.Value, line.Bounds.Y + line.Bounds.Height / 2);
+                else
+                    target = key == Key.Up ? stops.FirstOrDefault() : stops.LastOrDefault();
+                break;
+            }
+            case Key.PageUp or Key.PageDown when rect is { } r:
             {
                 desiredX ??= r.X;
                 double page = Scroller?.ViewportHeight ?? 300;
@@ -368,6 +379,35 @@ internal sealed class HtmlSurface : FrameworkElement
         if (!extend && TryLeaveTable(layout, key, focus, rect, target)) return;
         if (target is not { Node: not null } t) return;
         session.Selection = extend ? new HtmlSelection(session.Selection.Anchor, t) : HtmlSelection.Caret(t);
+    }
+
+    /// <summary>Finds the line box directly above or below the caret: the caret's own line is the one its middle falls in
+    /// (nearest horizontally when several do), and the adjacent line is the closest one entirely above or below it.</summary>
+    private static HtmlLine? AdjacentLine(HtmlLayout layout, HtmlRect caret, bool down)
+    {
+        double cy = caret.Y + caret.Height / 2;
+        static double Dx(HtmlRect b, double x) => x < b.X ? b.X - x : x > b.Right ? x - b.Right : 0;
+        HtmlLine? current = null;
+        foreach (var line in layout.Lines)
+            if (cy >= line.Bounds.Y && cy < line.Bounds.Bottom && (current is null || Dx(line.Bounds, caret.X) < Dx(current.Bounds, caret.X)))
+                current = line;
+        double top = current?.Bounds.Y ?? caret.Y, bottom = current?.Bounds.Bottom ?? caret.Bottom;
+        HtmlLine? best = null;
+        double bestEdge = 0, bestDx = 0;
+        foreach (var line in layout.Lines)
+        {
+            if (line == current) continue;
+            var b = line.Bounds;
+            if (down ? b.Y < bottom - 0.5 : b.Bottom > top + 0.5) continue;
+            double edge = down ? b.Y : -b.Bottom, dx = Dx(b, caret.X);
+            if (best is null || edge < bestEdge - 0.5 || Math.Abs(edge - bestEdge) <= 0.5 && dx < bestDx)
+            {
+                best = line;
+                bestEdge = edge;
+                bestDx = dx;
+            }
+        }
+        return best;
     }
 
     /// <summary>Arrow keys that cannot move past the edge of a table or quote that is the first or last element (or touches

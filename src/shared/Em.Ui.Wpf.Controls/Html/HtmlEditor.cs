@@ -308,6 +308,8 @@ public sealed partial class HtmlEditor : ContentControl
     {
         HasChanges = Session.HasChanges;
         SelectedImage = SelectedImage?.Parent is null ? null : SelectedImage;
+        // Edits rename elements and change attributes in place, so computed styles cached per element go stale.
+        _styles?.Invalidate();
         _surface?.Relayout();
         _push.Stop();
         _push.Start();
