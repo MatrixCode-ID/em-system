@@ -88,9 +88,16 @@ public sealed record GridColumn(string Key, string Header, GridValueKind Kind)
     /// </summary>
     public GridTextFormat TextFormat { get; init; }
     /// <summary>
-    /// Gets how cells of an <see cref="GridTextFormat.Html"/> column show content taller than one line. The default,
-    /// <see cref="GridCellOverflow.AutoHeight"/>, grows the row; <see cref="GridCellOverflow.Clip"/> keeps the standard
-    /// row height and offers the whole content through a more button and the tooltip.
+    /// Gets whether plain text wraps at the column width and keeps its line breaks, so long or multi-line text grows
+    /// the row as <see cref="Overflow"/> allows. The default is false: plain text shows one line and ends with an
+    /// ellipsis when it does not fit. <see cref="GridTextFormat.Html"/> columns always wrap.
+    /// </summary>
+    public bool TextWrapping { get; init; }
+    /// <summary>
+    /// Gets how cells of an <see cref="GridTextFormat.Html"/> column, or of a <see cref="TextWrapping"/> column, show
+    /// content taller than one line. The default, <see cref="GridCellOverflow.AutoHeight"/>, grows the row;
+    /// <see cref="GridCellOverflow.Clip"/> keeps the standard row height and offers the whole content through a more
+    /// button and the tooltip.
     /// </summary>
     public GridCellOverflow Overflow { get; init; }
     /// <summary>Gets the number format written to spreadsheet exports, or null to derive one from the value kind.</summary>

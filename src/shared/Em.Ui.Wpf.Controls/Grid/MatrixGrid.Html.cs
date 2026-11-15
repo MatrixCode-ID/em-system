@@ -140,12 +140,16 @@ public sealed partial class MatrixGrid
         double height = RowHeight;
         foreach (var column in _displayColumns)
         {
-            if (column.TextFormat != GridTextFormat.Html || column.Overflow == GridCellOverflow.Clip
-                || PresentationFor(column)?.Template is not null
-                || HtmlFor(row, column) is not { } html)
+            var presentation = PresentationFor(column);
+            if (column.Overflow == GridCellOverflow.Clip || presentation?.Template is not null)
                 continue;
-            var layout = HtmlCellLayoutFor(html, HtmlContentWidth(column));
-            height = Math.Max(height, Math.Ceiling(HtmlContentHeight(layout) + 2 * HtmlCellPaddingY));
+            if (presentation?.DisplayText is null && HtmlFor(row, column) is { } html)
+            {
+                var layout = HtmlCellLayoutFor(html, HtmlContentWidth(column));
+                height = Math.Max(height, Math.Ceiling(HtmlContentHeight(layout) + 2 * HtmlCellPaddingY));
+            }
+            else if (column.TextWrapping && Display(row, column) is { Length: > 0 } text)
+                height = Math.Max(height, Math.Ceiling(WrappedCellText(text, column, Brushes.Black).Height + 2 * HtmlCellPaddingY));
         }
         return Math.Min(height, RowMaxHeight);
     }
@@ -166,6 +170,17 @@ public sealed partial class MatrixGrid
         }
         return bottom > 0 ? bottom : layout.Height;
     }
+
+    /// <summary>Builds the text of a plain cell at the column's content width; it wraps unless the caller limits the
+    /// line count.</summary>
+    internal FormattedText WrappedCellText(string text, GridColumn column, Brush foreground) =>
+        new(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+            GridRowView.CellFontSize, foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip)
+        {
+            MaxTextWidth = Math.Max(1, WidthFor(column) - 2 * GridRowView.CellPadding),
+            TextAlignment = TextAlignmentFor(column)
+        };
 
     internal static double HtmlContentWidth(GridColumn column) => Math.Max(16, WidthFor(column) - 2 * GridRowView.CellPadding);
 

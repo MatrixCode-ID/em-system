@@ -57,6 +57,11 @@ public sealed class GridHtmlCellTests
                 grid.RowMaxHeight = 60;
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                 Assert.Equal(60, RowViews(grid).Max(view => view.ActualHeight), 1);
+                // An auto-height cell cut by RowMaxHeight offers the whole content through the more button too.
+                var capped = (GridRowView)RowViews(grid).Single(view => ((GridRow)view.DataContext).Values["Number"].Text == "SO-2");
+                Assert.True(capped.TryOpenMore(new Point(100 + 260 - 18, 18)));
+                Assert.NotNull(grid.HtmlPopup);
+                grid.HtmlPopup!.IsOpen = false;
             }
             finally { window.Close(); }
         });
@@ -109,6 +114,41 @@ public sealed class GridHtmlCellTests
                 Assert.True(grid.HtmlPopup!.IsOpen);
                 grid.HtmlPopup.IsOpen = false;
                 Assert.False(((GridRowView)views["SO-2"]).TryOpenMore(new Point(100 + 260 - 18, 18)));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
+    public async Task Plain_text_shows_one_line_unless_the_column_wraps_and_wrapped_rows_grow()
+    {
+        await StandaloneEditorsTests.OnDesktop(async () =>
+        {
+            const string text = "3399 REG. ONGKIR\nPRABUMULIH KM 12\nKIRIM ONGKOS DITANGGUNG PEMBELI";
+            var grid = new MatrixGrid { AutoGenerateColumns = false, ItemsSource = new[] { new Order("SO-1", text), new Order("SO-2", "Short") } };
+            grid.Columns.Add(new("Number", "Number", GridValueKind.Text) { Width = 100 });
+            grid.Columns.Add(new("Note", "Note", GridValueKind.Text) { Width = 200 });
+            var window = new Window { Content = grid, Width = 640, Height = 400, ShowInTaskbar = false };
+            window.Show();
+            try
+            {
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                // A plain column keeps one line per row.
+                Assert.All(RowViews(grid), view => Assert.Equal(36, view.ActualHeight, 1));
+
+                grid.Columns[1] = grid.Columns[1] with { TextWrapping = true };
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                var heights = RowViews(grid).ToDictionary(view => ((GridRow)view.DataContext).Values["Number"].Text!, view => view.ActualHeight);
+                Assert.True(heights["SO-1"] > 60, $"Wrapped row was {heights["SO-1"]}.");
+                Assert.Equal(36, heights["SO-2"], 1);
+
+                grid.Columns[1] = grid.Columns[1] with { Overflow = GridCellOverflow.Clip };
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                var clipped = (GridRowView)RowViews(grid).Single(view => ((GridRow)view.DataContext).Values["Number"].Text == "SO-1");
+                Assert.Equal(36, clipped.ActualHeight, 1);
+                Assert.True(clipped.TryOpenMore(new Point(100 + 200 - 18, 18)));
+                Assert.NotNull(grid.HtmlPopup);
+                grid.HtmlPopup!.IsOpen = false;
             }
             finally { window.Close(); }
         });

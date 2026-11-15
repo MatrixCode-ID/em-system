@@ -210,6 +210,8 @@ DocumentGrid.MenuDefinitions.Add(new GridMenuDefinition {
   in-place editor; edit them with `HtmlEditor` in a form or dialog. `Overflow = GridCellOverflow.Clip` keeps the
   standard row height instead: a clipped cell shows a more button (⋯) that opens the whole content in a popup, and
   the tooltip shows it too.
+- Plain text cells show one line with an ellipsis. `GridColumn.TextWrapping = true` wraps a text column at its width,
+  keeps line breaks and grows rows the same way (also honouring `Overflow` and `RowMaxHeight`).
 
   ```csharp
   grid.Columns.Add(new GridColumn("cConditionRemark", "Special Condition", GridValueKind.Text)

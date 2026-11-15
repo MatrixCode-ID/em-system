@@ -44,10 +44,10 @@ internal sealed class GridRowView : Canvas
             e.Handled = true;
             return;
         }
-        // A tooltip of the host wins; otherwise a clipped HTML cell shows its whole content rendered.
+        // A tooltip of the host wins; otherwise a clipped HTML or wrapped text cell shows its whole content rendered.
         object? content = grid.PresentationFor(column)?.ToolTip is { } tip
             ? tip(grid.CellInfo(row, column))
-            : grid.PresentationFor(column)?.DisplayText is null && grid.HtmlFor(row, column) is { } html && IsHtmlClipped(grid, column, html)
+            : ClippedContent(grid, row, column) is { } html
                 ? new HtmlCellToolTip(grid, html)
                 : null;
         if (content is null)
@@ -57,6 +57,22 @@ internal sealed class GridRowView : Canvas
         }
         ToolTip = content;
     }
+
+    /// <summary>Gets the whole content of a clipped cell as HTML: the HTML of an HTML cell, or the text of a
+    /// <see cref="GridColumn.TextWrapping"/> cell as paragraphs; null when the cell shows all of its content.</summary>
+    private string? ClippedContent(MatrixGrid grid, GridRow row, GridColumn column)
+    {
+        var presentation = grid.PresentationFor(column);
+        if (presentation?.Template is not null)
+            return null;
+        if (presentation?.DisplayText is null && grid.HtmlFor(row, column) is { } html)
+            return IsHtmlClipped(grid, column, html) ? html : null;
+        return column.TextWrapping && grid.Display(row, column) is { Length: > 0 } text && IsTextClipped(grid, column, text)
+            ? Em.Controls.Html.IO.HtmlPlainText.FromPlainText(text) : null;
+    }
+
+    private bool IsTextClipped(MatrixGrid grid, GridColumn column, string text) =>
+        grid.WrappedCellText(text, column, System.Windows.Media.Brushes.Black).Height + MatrixGrid.HtmlCellPaddingY > _dataHeight - 1;
 
     private bool IsHtmlClipped(MatrixGrid grid, GridColumn column, string html)
     {
@@ -357,15 +373,30 @@ internal sealed class GridRowView : Canvas
             return;
         var foreground = !selected && info is not null && presentation?.Foreground?.Invoke(info) is { } custom
             ? custom : Brush(selected ? "OnSecondaryContainer" : "OnSurface");
-        var text = new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            new Typeface(grid.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
-            CellFontSize, foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip)
+        var text = grid.WrappedCellText(value, column, foreground);
+        text.Trimming = TextTrimming.CharacterEllipsis;
+        double y;
+        bool clipped = false;
+        if (column.TextWrapping)
         {
-            MaxTextWidth = Math.Max(1, width - 2 * CellPadding),
-            Trimming = TextTrimming.CharacterEllipsis,
-            TextAlignment = MatrixGrid.TextAlignmentFor(column)
-        };
-        double y = (rowHeight - text.Height) / 2;
+            // Wrapped text shows the whole lines that fit; the rest ends with an ellipsis and opens from the more button.
+            double padding = MatrixGrid.HtmlCellPaddingY;
+            if (text.Height + 2 * padding <= rowHeight)
+                y = (rowHeight - text.Height) / 2;
+            else
+            {
+                y = padding;
+                clipped = text.Height + padding > rowHeight - 1;
+                if (clipped)
+                    text.MaxTextHeight = Math.Max(rowHeight - padding - 1, CellFontSize * 1.4);
+            }
+        }
+        else
+        {
+            // One line with an ellipsis, as a standard cell; wrapping would cut lines at the row edges.
+            text.MaxLineCount = 1;
+            y = (rowHeight - text.Height) / 2;
+        }
         var origin = new Point(x + CellPadding, y);
         var outline = activeMatch ? new Pen(Brush("Primary"), 2) : null;
         foreach (var (start, length) in grid.HighlightSpans(row.Key, column.Key, value))
@@ -376,6 +407,8 @@ internal sealed class GridRowView : Canvas
             text.SetForegroundBrush(Brush(activeMatch ? "OnPrimaryContainer" : "OnTertiaryContainer"), start, length);
         }
         drawing.DrawText(text, origin);
+        if (clipped && MoreButton(x, width) is { } more)
+            DrawMoreButton(drawing, grid, more);
     }
 
     private void DrawHtmlCell(DrawingContext drawing, MatrixGrid grid, GridRow row, GridColumn column, string html,
@@ -397,42 +430,57 @@ internal sealed class GridRowView : Canvas
                 drawing.DrawRectangle(Brush(activeMatch ? "PrimaryContainer" : "TertiaryContainer"), null, inner);
                 drawing.Pop();
             }
+            // Content taller than the cell shows whole lines only; a half-cut line would look like a rendering fault.
+            // The rest stays available through the more button and the tooltip.
+            var visible = inner;
+            if (top + content > inner.Bottom)
+            {
+                double bottom = 0;
+                foreach (var line in layout.Lines)
+                    if (top + line.Bounds.Bottom <= inner.Bottom)
+                        bottom = Math.Max(bottom, top + line.Bounds.Bottom);
+                if (bottom > inner.Top)
+                    visible = new Rect(inner.X, inner.Y, inner.Width, Math.Min(inner.Height, bottom + 1 - inner.Y));
+            }
+            drawing.PushClip(new RectangleGeometry(visible));
             drawing.PushTransform(new TranslateTransform(x + CellPadding, top));
             new Em.Ui.Wpf.Controls.HtmlPainter(Brush).DrawBox(drawing, layout.Root);
+            drawing.Pop();
             drawing.Pop();
         }
         finally
         {
             drawing.Pop();
         }
-        if (MoreButton(grid, column, html, x, width) is { } more)
-        {
-            // The more button of a clipped cell opens the whole content (GridCellOverflow.Clip).
-            drawing.DrawRoundedRectangle(Brush("SurfaceContainerHigh"), new Pen(Brush("OutlineVariant"), 1), more, 4, 4);
-            var dots = new FormattedText("⋯", CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                new Typeface(grid.FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 14,
-                Brush("OnSurfaceVariant"), VisualTreeHelper.GetDpi(this).PixelsPerDip);
-            drawing.DrawText(dots, new Point(more.X + (more.Width - dots.Width) / 2, more.Y + (more.Height - dots.Height) / 2));
-        }
+        if (IsHtmlClipped(grid, column, html) && MoreButton(x, width) is { } more)
+            DrawMoreButton(drawing, grid, more);
         if (activeMatch)
             drawing.DrawRectangle(null, new Pen(Brush("Primary"), 2), new Rect(x + 2, 2, width - 4, rowHeight - 4));
     }
 
-    /// <summary>Gets the more button of a clipped cell in a <see cref="GridCellOverflow.Clip"/> column, or null.</summary>
-    private Rect? MoreButton(MatrixGrid grid, GridColumn column, string html, double x, double width) =>
-        column.Overflow == GridCellOverflow.Clip && width >= 48 && IsHtmlClipped(grid, column, html)
-            ? new Rect(x + width - 30, (Math.Min(_dataHeight, MatrixGrid.RowHeight) - 22) / 2, 24, 22)
-            : null;
+    /// <summary>Draws the more button (⋯) that opens the whole content of a clipped cell: a
+    /// <see cref="GridCellOverflow.Clip"/> cell, or an auto-height cell cut by <see cref="MatrixGrid.RowMaxHeight"/>.</summary>
+    private void DrawMoreButton(DrawingContext drawing, MatrixGrid grid, Rect more)
+    {
+        drawing.DrawRoundedRectangle(Brush("SurfaceContainerHigh"), new Pen(Brush("OutlineVariant"), 1), more, 4, 4);
+        var dots = new FormattedText("⋯", CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(grid.FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 14,
+            Brush("OnSurfaceVariant"), VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        drawing.DrawText(dots, new Point(more.X + (more.Width - dots.Width) / 2, more.Y + (more.Height - dots.Height) / 2));
+    }
 
-    /// <summary>Opens the whole content of the clipped HTML cell under a point when the point is on its more button.</summary>
+    /// <summary>Gets where the more button of a clipped cell sits, or null when the cell is too narrow for it.</summary>
+    private Rect? MoreButton(double x, double width) =>
+        width >= 48 ? new Rect(x + width - 30, (Math.Min(_dataHeight, MatrixGrid.RowHeight) - 22) / 2, 24, 22) : null;
+
+    /// <summary>Opens the whole content of the clipped cell under a point when the point is on its more button.</summary>
     internal bool TryOpenMore(Point point)
     {
         if (Owner is not { } grid || Row is not { Group: null } row || grid.ColumnAt(point.X) is not { } column
-            || grid.PresentationFor(column) is { Template: not null } or { DisplayText: not null }
-            || grid.HtmlFor(row, column) is not { } html)
+            || ClippedContent(grid, row, column) is not { } html)
             return false;
         double left = grid.VisualColumnLeft(column), width = MatrixGrid.WidthFor(column);
-        if (MoreButton(grid, column, html, left, width) is not { } more || !more.Contains(point))
+        if (MoreButton(left, width) is not { } more || !more.Contains(point))
             return false;
         grid.SelectCell(new CellAddress(row.Key, column.Key));
         grid.ShowHtmlPopup(this, new Rect(left, 0, width, _dataHeight), html);
