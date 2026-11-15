@@ -62,7 +62,8 @@ internal sealed class GridRowView : Canvas
     {
         double width = MatrixGrid.HtmlContentWidth(column);
         var layout = grid.HtmlCellLayoutFor(html, width);
-        return MatrixGrid.HtmlContentHeight(layout) + 2 * MatrixGrid.HtmlCellPaddingY > _dataHeight + 0.5 || layout.ExtentWidth > width + 0.5;
+        // Content taller than the row starts at the top padding, so it is clipped only when it passes the cell's bottom edge.
+        return MatrixGrid.HtmlContentHeight(layout) + MatrixGrid.HtmlCellPaddingY > _dataHeight - 1 || layout.ExtentWidth > width + 1;
     }
 
     public MatrixGrid? Owner

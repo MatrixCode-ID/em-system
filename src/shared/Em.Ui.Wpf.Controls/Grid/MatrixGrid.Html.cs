@@ -175,13 +175,16 @@ public sealed partial class MatrixGrid
             ? new CssColor(brush.Color.R, brush.Color.G, brush.Color.B, brush.Color.A) : CssColor.Black;
         var text = Color("OnSurface");
         var canvas = Color("SurfaceContainerLowest");
-        string family = FontFamily?.Source ?? "Segoe UI";
+        // The layout measures installed fonts only, so embedded (pack URI) families such as the bundled Roboto are skipped.
+        var families = (FontFamily?.Source ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(name => !name.Contains("://", StringComparison.Ordinal) && !name.StartsWith('#')).Select(name => name.Replace("\"", string.Empty));
+        string family = string.Join(", ", families.Append("Segoe UI").Distinct(StringComparer.OrdinalIgnoreCase).Select(name => $"\"{name}\""));
         string key = $"{text}|{canvas}|{family}";
         if (_htmlStyles is { } current && current.Key == key)
             return current.Styles;
         var colors = new HtmlBaseColors(text, canvas, Color("Primary"), Color("OutlineVariant"), Color("SurfaceContainerHigh"),
             Color("SecondaryContainer"), Color("OnSecondaryContainer"));
-        string font = $"font-family: \"{family.Replace("\"", string.Empty)}\", \"Segoe UI\", Arial, sans-serif; font-size: {GridRowView.CellFontSize}px";
+        string font = $"font-family: {family}, Arial, sans-serif; font-size: {GridRowView.CellFontSize}px";
         string css = HtmlBaseCss.Create(colors, font) + """
 
             p { margin-top: 0; margin-bottom: 4px }
