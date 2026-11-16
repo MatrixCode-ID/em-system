@@ -417,6 +417,28 @@ Both controls take immutable snapshots from `Em.Libs` and draw them; the host re
   Dragging a leaf bar or its finish edge, or Ctrl(+Shift)+Left/Right, raises `DateEditCommand` with a validated
   `GantDateEdit`; apply it with `Project.TryApply(edit, out var next)` and assign `next`. `SetExpanded`,
   `BringTaskIntoView` and `RequestDates` serve the host.
+- **Gant outline columns, today line and totals**: `Columns` takes a list of `GantColumn` (header, preferred width,
+  `Func<GantRow, string?>` text, `GantColumnAlignment`) shown after the name column; `GantColumn.Start`, `Finish`
+  (inclusive last day, `GantColumn.InclusiveFinish`), `Duration` and `Progress` cover common cases. `NameHeader` and
+  `NameColumnWidth` (default "Task", 260) set the name column. The outline grows with its columns but leaves the timeline
+  at least 30% of the body; the name column shrinks first, then trailing columns are clipped. `OutlineWidth` and
+  `RowViewportHeight` report the current geometry, e.g. to fit `DayWidth` to the schedule. `TodayDate` (a host-supplied
+  `DateOnly?`) draws a dashed "Today" line. `ShowTotalSummary` adds a footer row where each column's `Summary` function
+  receives `GantProject.LeafRows` (all leaves, collapsed or not); `TotalSummaryCaption` labels it.
+
+```csharp
+gant.Columns =
+[
+    new GantColumn("Qty", 64, row => Quantity(row.Task.Id), GantColumnAlignment.Right)
+    {
+        Summary = rows => rows.Sum(row => Quantity(row.Task.Id)).ToString("N0")
+    },
+    GantColumn.Start(format: "dd MMM yy"),
+    GantColumn.Finish("Due", "dd MMM yy")
+];
+gant.TodayDate = DateOnly.FromDateTime(DateTime.Today);
+gant.ShowTotalSummary = true;
+```
 - **Export**: `ChartGantDocuments.ChartPoints`, `GantTasks` and `GantDependencies` (`Em.Controls.Grid.Export`) return
   table documents for the CSV and other tabular writers, with every point and every task regardless of view.
 
@@ -497,5 +519,8 @@ The controls inherit MatrixGrid's known limitations; see `docs/KnownLimitations.
 - `MatrixChart` has one plot and a numeric value axis (no secondary or logarithmic axes, stacking or data editing);
   `MatrixGant` uses a calendar-day ruler without work calendars, constraints, critical path or link editing. Neither
   has image export or a printable layout yet.
+- `MatrixGant` outline columns are fixed-width read-only text: no resizing, sorting, filtering, in-cell editing or
+  templates, and no horizontal scroll in the outline (columns beyond the width limit are clipped). The total summary is
+  one footer row over all leaf rows, without group summaries, and the today line does not refresh itself.
 - `Em.Controls` and the other new root namespaces hide same-named types for code inside the `Em` namespace (see
   [Layers](#layers)).

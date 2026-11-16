@@ -18,6 +18,7 @@ public sealed partial class MatrixGant : Control
     private const double RowHeight = 32;
     private const double HeaderHeight = 38;
     private const double ScrollBarSize = 18;
+    private const double MinNameWidth = 60;
     private readonly HashSet<string> collapsed = new(StringComparer.Ordinal);
     private ImmutableArray<GantRow> rows = [];
     private DateOnly origin;
@@ -29,6 +30,7 @@ public sealed partial class MatrixGant : Control
     private bool updatingBars;
     private DragState? drag;
     private GantDateEdit? preview;
+    private string?[]? summaryTexts;
 
     static MatrixGant() => DefaultStyleKeyProperty.OverrideMetadata(typeof(MatrixGant), new FrameworkPropertyMetadata(typeof(MatrixGant)));
 
@@ -49,6 +51,69 @@ public sealed partial class MatrixGant : Control
     /// <summary>Identifies the <see cref="DateEditCommand"/> dependency property.</summary>
     public static readonly DependencyProperty DateEditCommandProperty = DependencyProperty.Register(nameof(DateEditCommand),
         typeof(ICommand), typeof(MatrixGant));
+
+    /// <summary>Identifies the <see cref="Columns"/> dependency property.</summary>
+    public static readonly DependencyProperty ColumnsProperty = DependencyProperty.Register(nameof(Columns),
+        typeof(IReadOnlyList<GantColumn>), typeof(MatrixGant), new FrameworkPropertyMetadata(null, LayoutChanged));
+
+    /// <summary>Identifies the <see cref="NameHeader"/> dependency property.</summary>
+    public static readonly DependencyProperty NameHeaderProperty = DependencyProperty.Register(nameof(NameHeader),
+        typeof(string), typeof(MatrixGant), new FrameworkPropertyMetadata("Task", FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Identifies the <see cref="NameColumnWidth"/> dependency property.</summary>
+    public static readonly DependencyProperty NameColumnWidthProperty = DependencyProperty.Register(nameof(NameColumnWidth),
+        typeof(double), typeof(MatrixGant), new FrameworkPropertyMetadata(260.0, LayoutChanged),
+        value => value is double width && width is >= MinNameWidth and <= 2000);
+
+    /// <summary>Identifies the <see cref="TodayDate"/> dependency property.</summary>
+    public static readonly DependencyProperty TodayDateProperty = DependencyProperty.Register(nameof(TodayDate),
+        typeof(DateOnly?), typeof(MatrixGant), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Identifies the <see cref="ShowTotalSummary"/> dependency property.</summary>
+    public static readonly DependencyProperty ShowTotalSummaryProperty = DependencyProperty.Register(nameof(ShowTotalSummary),
+        typeof(bool), typeof(MatrixGant), new FrameworkPropertyMetadata(false, LayoutChanged));
+
+    /// <summary>Identifies the <see cref="TotalSummaryCaption"/> dependency property.</summary>
+    public static readonly DependencyProperty TotalSummaryCaptionProperty = DependencyProperty.Register(nameof(TotalSummaryCaption),
+        typeof(string), typeof(MatrixGant), new FrameworkPropertyMetadata("Total", FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>
+    /// Gets or sets additional read-only outline columns shown after the task name column, in order.
+    /// Null or empty keeps the single name column. Replace the list to change columns; the control does not observe mutations.
+    /// </summary>
+    public IReadOnlyList<GantColumn>? Columns { get => (IReadOnlyList<GantColumn>?)GetValue(ColumnsProperty); set => SetValue(ColumnsProperty, value); }
+
+    /// <summary>Gets or sets the header caption of the task name column. The default is "Task".</summary>
+    public string? NameHeader { get => (string?)GetValue(NameHeaderProperty); set => SetValue(NameHeaderProperty, value); }
+
+    /// <summary>
+    /// Gets or sets the preferred width of the task name column, from 60 to 2000 DIPs; the default is 260.
+    /// The outline width is this width plus the widths of <see cref="Columns"/>, limited so the timeline keeps
+    /// at least 30% of the body (57% without additional columns). When limited, the name column shrinks first
+    /// down to 60 DIPs and trailing columns are clipped.
+    /// </summary>
+    public double NameColumnWidth { get => (double)GetValue(NameColumnWidthProperty); set => SetValue(NameColumnWidthProperty, value); }
+
+    /// <summary>
+    /// Gets or sets the date marked by the today line, drawn through the middle of that day with a "Today" label in the ruler.
+    /// Null hides the line. The control never reads the system clock; the host supplies the date.
+    /// </summary>
+    public DateOnly? TodayDate { get => (DateOnly?)GetValue(TodayDateProperty); set => SetValue(TodayDateProperty, value); }
+
+    /// <summary>
+    /// Gets or sets whether a fixed total summary row is shown below the rows. Each column with a
+    /// <see cref="GantColumn.Summary"/> shows its result over <see cref="GantProject.LeafRows"/>.
+    /// </summary>
+    public bool ShowTotalSummary { get => (bool)GetValue(ShowTotalSummaryProperty); set => SetValue(ShowTotalSummaryProperty, value); }
+
+    /// <summary>Gets or sets the caption drawn in the name cell of the total summary row. The default is "Total".</summary>
+    public string? TotalSummaryCaption { get => (string?)GetValue(TotalSummaryCaptionProperty); set => SetValue(TotalSummaryCaptionProperty, value); }
+
+    /// <summary>Gets the current width in DIPs of the outline pane (name column plus additional columns) left of the timeline.</summary>
+    public double OutlineWidth => ListWidth;
+
+    /// <summary>Gets the height in DIPs of the visible row viewport, excluding the header, the summary row and the scroll bar.</summary>
+    public double RowViewportHeight => BodyHeight;
 
     /// <summary>Gets or sets the immutable source project. The owner replaces it after a successful edit.</summary>
     public GantProject? Project { get => (GantProject?)GetValue(ProjectProperty); set => SetValue(ProjectProperty, value); }
@@ -99,8 +164,33 @@ public sealed partial class MatrixGant : Control
     }
 
     private double BodyWidth => Math.Max(0, ActualWidth - ScrollBarSize);
-    private double BodyHeight => Math.Max(0, ActualHeight - ScrollBarSize - HeaderHeight);
-    private double ListWidth => Math.Min(260, BodyWidth * .43);
+    private double BodyHeight => Math.Max(0, ActualHeight - ScrollBarSize - HeaderHeight - FooterHeight);
+    private double FooterHeight => ShowTotalSummary ? RowHeight : 0;
+    private IReadOnlyList<GantColumn> ExtraColumns => Columns ?? [];
+    private double ColumnsWidth
+    {
+        get
+        {
+            double total = 0;
+            foreach (var column in ExtraColumns)
+                total += ColumnWidth(column);
+            return total;
+        }
+    }
+
+    private double ListWidth
+    {
+        get
+        {
+            double columns = ColumnsWidth;
+            return columns <= 0 ? Math.Min(NameColumnWidth, BodyWidth * .43) :
+                Math.Max(0, Math.Min(NameColumnWidth + columns, BodyWidth * .7));
+        }
+    }
+
+    // The name column shrinks first; trailing columns are clipped once it reaches its minimum.
+    private double NameWidth => Math.Max(Math.Min(NameColumnWidth, MinNameWidth), ListWidth - ColumnsWidth);
+    private static double ColumnWidth(GantColumn? column) => column is null ? 0 : Math.Max(GantColumn.MinWidth, column.Width);
     private double TimelineWidth => Math.Max(0, BodyWidth - ListWidth);
     private GantTimeline Ruler => new(origin, DayWidth);
 
@@ -171,6 +261,7 @@ public sealed partial class MatrixGant : Control
             }
             if (verticalBar is { } v)
             {
+                v.Margin = new Thickness(0, 0, 0, FooterHeight);
                 v.Maximum = maxY;
                 v.ViewportSize = v.LargeChange = BodyHeight;
                 v.SmallChange = RowHeight;
@@ -189,6 +280,13 @@ public sealed partial class MatrixGant : Control
     {
         if (!updatingBars)
             SetScroll(horizontalBar?.Value ?? horizontal, verticalBar?.Value ?? vertical);
+    }
+
+    private static void LayoutChanged(DependencyObject owner, DependencyPropertyChangedEventArgs e)
+    {
+        var gant = (MatrixGant)owner;
+        gant.summaryTexts = null;
+        gant.SetScroll(gant.horizontal, gant.vertical);
     }
 
     private static void ScaleChanged(DependencyObject owner, DependencyPropertyChangedEventArgs e)
@@ -217,6 +315,7 @@ public sealed partial class MatrixGant : Control
             gant.collapsed.Clear();
             gant.origin = gant.finish = new DateOnly(2000, 1, 1);
         }
+        gant.summaryTexts = null;
         // Preserve the currently visible calendar date across updates of an existing project.
         gant.horizontal = e.OldValue is null ? 0 : gant.horizontal + (oldOrigin.DayNumber - gant.origin.DayNumber) * gant.DayWidth;
         gant.RefreshRows();

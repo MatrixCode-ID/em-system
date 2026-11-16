@@ -60,6 +60,7 @@ public sealed class GantProject
     private readonly ImmutableArray<int> subtreeEnds;
     private readonly bool[] summaries;
     private readonly Dictionary<string, ImmutableArray<GantLink>> incoming;
+    private ImmutableArray<GantRow> leaves;
 
     /// <summary>Validates tasks and links and prepares deterministic depth-first display order.</summary>
     public GantProject(IEnumerable<GantTask> tasks, IEnumerable<GantLink>? links = null)
@@ -112,6 +113,9 @@ public sealed class GantProject
 
     /// <summary>Gets all flattened rows in tree order, ignoring expansion state.</summary>
     public ImmutableArray<GantRow> Rows => hierarchy;
+
+    /// <summary>Gets the rows without children in tree order, ignoring expansion state. Total summaries use these rows.</summary>
+    public ImmutableArray<GantRow> LeafRows => leaves.IsDefault ? leaves = [.. hierarchy.Where(row => !row.IsSummary)] : leaves;
 
     /// <summary>Builds visible rows. Collapsed branches retain their derived summary spans.</summary>
     public ImmutableArray<GantRow> GetVisibleRows(IReadOnlySet<string>? collapsed = null)

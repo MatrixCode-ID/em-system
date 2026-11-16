@@ -21,7 +21,17 @@ public sealed partial class MatrixGant
         double bottom = HeaderHeight + BodyHeight;
         double split = ListWidth;
         context.DrawRectangle(Role("SurfaceContainerLow"), null, new Rect(0, 0, BodyWidth, HeaderHeight));
-        context.DrawText(Text("Task", Math.Max(1, split - 20), bold: true), new Point(12, 11));
+        context.PushClip(new RectangleGeometry(new Rect(0, 0, split, HeaderHeight)));
+        context.DrawText(Text(NameHeader ?? string.Empty, Math.Max(1, NameWidth - 20), bold: true), new Point(12, 11));
+        double columnLeft = NameWidth;
+        foreach (var column in ExtraColumns)
+        {
+            double width = ColumnWidth(column);
+            if (column is not null && columnLeft < split)
+                DrawCell(context, column.Header, column.Alignment, columnLeft, 0, width, HeaderHeight, bold: true);
+            columnLeft += width;
+        }
+        context.Pop();
         context.DrawLine(grid, new Point(0, HeaderHeight), new Point(BodyWidth, HeaderHeight));
         var (first, end) = VisibleRange();
         var rowsClip = new Rect(0, HeaderHeight, BodyWidth, BodyHeight);
@@ -46,15 +56,136 @@ public sealed partial class MatrixGant
         DrawLinks(context, first, end);
         for (int row = first; row < end; row++)
             DrawTask(context, rows[row], RowTop(row) + RowHeight / 2);
+        DrawTodayLine(context);
         context.Pop();
+        DrawTodayLabel(context);
 
         context.PushClip(new RectangleGeometry(new Rect(0, HeaderHeight, split, BodyHeight)));
         for (int row = first; row < end; row++)
+        {
             DrawName(context, rows[row], RowTop(row));
+            DrawColumnCells(context, rows[row], RowTop(row));
+        }
         context.Pop();
-        context.DrawLine(grid, new Point(split, 0), new Point(split, bottom));
+        DrawColumnSeparators(context, grid, bottom);
+        DrawSummary(context, grid, bottom);
+        double frameBottom = bottom + FooterHeight;
+        context.DrawLine(grid, new Point(split, 0), new Point(split, frameBottom));
         if (IsKeyboardFocused)
-            context.DrawRectangle(null, new Pen(Role("Primary"), 1), new Rect(.5, .5, BodyWidth - 1, bottom - 1));
+            context.DrawRectangle(null, new Pen(Role("Primary"), 1), new Rect(.5, .5, BodyWidth - 1, frameBottom - 1));
+    }
+
+    private void DrawCell(DrawingContext context, string? value, GantColumnAlignment alignment, double left, double top,
+        double width, double height, bool bold = false)
+    {
+        if (string.IsNullOrEmpty(value) || width <= 16)
+            return;
+        var text = Text(value, width - 16, bold);
+        double x = alignment switch
+        {
+            GantColumnAlignment.Right => left + width - 8 - text.WidthIncludingTrailingWhitespace,
+            GantColumnAlignment.Center => left + (width - text.WidthIncludingTrailingWhitespace) / 2,
+            _ => left + 8
+        };
+        context.DrawText(text, new Point(Math.Max(left + 8, x), top + (height - text.Height) / 2));
+    }
+
+    private void DrawColumnCells(DrawingContext context, GantRow row, double top)
+    {
+        double left = NameWidth, split = ListWidth;
+        foreach (var column in ExtraColumns)
+        {
+            double width = ColumnWidth(column);
+            if (left >= split)
+                break;
+            if (column is not null)
+                DrawCell(context, column.GetText(row), column.Alignment, left, top, width, RowHeight, row.IsSummary);
+            left += width;
+        }
+    }
+
+    private void DrawColumnSeparators(DrawingContext context, Pen grid, double bottom)
+    {
+        double left = NameWidth, split = ListWidth, end = bottom + FooterHeight;
+        foreach (var column in ExtraColumns)
+        {
+            if (left >= split)
+                break;
+            context.DrawLine(grid, new Point(left, 0), new Point(left, end));
+            left += ColumnWidth(column);
+        }
+    }
+
+    private string?[] SummaryTexts()
+    {
+        if (summaryTexts is { } cached)
+            return cached;
+        var columns = ExtraColumns;
+        var texts = new string?[columns.Count];
+        if (Project is { } project)
+        {
+            var leaves = project.LeafRows;
+            for (int i = 0; i < texts.Length; i++)
+                texts[i] = columns[i]?.GetSummary(leaves);
+        }
+        return summaryTexts = texts;
+    }
+
+    private void DrawSummary(DrawingContext context, Pen grid, double bottom)
+    {
+        if (FooterHeight <= 0)
+            return;
+        double split = ListWidth;
+        var area = new Rect(0, bottom, BodyWidth, FooterHeight);
+        context.DrawRectangle(Role("SurfaceContainerLow"), null, area);
+        context.DrawLine(grid, new Point(0, bottom), new Point(BodyWidth, bottom));
+        context.DrawLine(grid, new Point(0, area.Bottom), new Point(BodyWidth, area.Bottom));
+        context.PushClip(new RectangleGeometry(new Rect(0, bottom, split, FooterHeight)));
+        DrawCell(context, TotalSummaryCaption, GantColumnAlignment.Left, 4, bottom, NameWidth - 4, FooterHeight, bold: true);
+        var texts = SummaryTexts();
+        var columns = ExtraColumns;
+        double left = NameWidth;
+        for (int i = 0; i < columns.Count && i < texts.Length && left < split; i++)
+        {
+            double width = ColumnWidth(columns[i]);
+            if (columns[i] is { } column)
+                DrawCell(context, texts[i], column.Alignment, left, bottom, width, FooterHeight, bold: true);
+            left += width;
+        }
+        context.Pop();
+    }
+
+    private double TodayPosition(DateOnly today) => Position(today) + DayWidth / 2;
+
+    private void DrawTodayLine(DrawingContext context)
+    {
+        if (TodayDate is not { } today || rows.IsEmpty)
+            return;
+        double x = TodayPosition(today);
+        if (x < ListWidth || x > BodyWidth)
+            return;
+        var pen = new Pen(Role("Error"), 1.5) { DashStyle = new DashStyle([4, 3], 0) };
+        context.DrawLine(pen, new Point(x, HeaderHeight), new Point(x, HeaderHeight + BodyHeight));
+    }
+
+    private void DrawTodayLabel(DrawingContext context)
+    {
+        if (TodayDate is not { } today || rows.IsEmpty)
+            return;
+        double x = TodayPosition(today);
+        double split = ListWidth;
+        if (x < split || x > BodyWidth)
+            return;
+        var label = Text("Today", 80, bold: true);
+        label.SetForegroundBrush(Role("Error"));
+        double width = label.WidthIncludingTrailingWhitespace + 12, height = label.Height + 2;
+        double left = Math.Clamp(x - width / 2, split + 1, Math.Max(split + 1, BodyWidth - width - 1));
+        var chip = new Rect(left, HeaderHeight - height - 2, width, height);
+        context.PushClip(new RectangleGeometry(new Rect(split, 0, TimelineWidth, HeaderHeight)));
+        context.DrawRoundedRectangle(Role("SurfaceContainerLowest"), new Pen(Role("Error"), 1), chip, height / 2, height / 2);
+        context.DrawText(label, new Point(left + 6, chip.Top + 1));
+        context.DrawLine(new Pen(Role("Error"), 1.5), new Point(x, chip.Bottom), new Point(x, HeaderHeight));
+        context.Pop();
     }
 
     private (int First, int End) VisibleRange() => GantTimeline.VisibleRowRange(rows.Length, vertical, BodyHeight, RowHeight);
@@ -86,7 +217,7 @@ public sealed partial class MatrixGant
         }
     }
 
-    private double NameIndent(GantRow row) => Math.Min(12 + row.Depth * 16d, Math.Max(12, ListWidth - 64));
+    private double NameIndent(GantRow row) => Math.Min(12 + row.Depth * 16d, Math.Max(12, NameWidth - 64));
 
     private void DrawName(DrawingContext context, GantRow row, double top)
     {
@@ -106,7 +237,7 @@ public sealed partial class MatrixGant
                 context.DrawLine(pen, new Point(x + 4, y + 2), new Point(x + 8, y - 2));
             }
         }
-        var name = Text(row.Task.Name, ListWidth - x - 26, row.IsSummary);
+        var name = Text(row.Task.Name, NameWidth - x - 26, row.IsSummary);
         context.DrawText(name, new Point(x + 17, top + (RowHeight - name.Height) / 2));
     }
 

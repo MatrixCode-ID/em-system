@@ -44,6 +44,56 @@ public sealed class GantControlTests
         Assert.Equal(nameof(MatrixGant), UIElementAutomationPeer.CreatePeerForElement(gant)?.GetClassName());
     });
 
+    [Fact]
+    public Task Outline_columns_widen_the_outline_and_summary_row_reserves_space() => SheetToolbarTests.OnSta(() =>
+    {
+        _ = Application.ResourceAssembly;
+        var styles = new ResourceDictionary { Source = new Uri("/Em.Ui.Wpf.Controls;component/Themes/Generic.xaml", UriKind.Relative) };
+        var source = new Source();
+        var gant = new MatrixGant { Style = (Style)styles[typeof(MatrixGant)], Project = source.Project };
+        Layout(gant, 1018, 340);
+        var horizontal = Assert.IsType<ScrollBar>(gant.Template.FindName("PART_Horizontal", gant));
+        var vertical = Assert.IsType<ScrollBar>(gant.Template.FindName("PART_Vertical", gant));
+        Assert.Equal(260, gant.OutlineWidth);
+        double rowsHeight = gant.RowViewportHeight;
+
+        gant.NameColumnWidth = 200;
+        gant.Columns = [new GantColumn("Pairs", 70, row => row.Depth.ToString(), GantColumnAlignment.Right),
+            GantColumn.Start(), GantColumn.Finish("Due")];
+        Assert.Equal(200 + 70 + 92 + 92, gant.OutlineWidth);
+        Assert.Equal(gant.OutlineWidth, horizontal.Margin.Left);
+
+        Layout(gant, 418, 340);
+        Assert.Equal(400 * .7, gant.OutlineWidth, 6);
+        Assert.Equal(gant.OutlineWidth, horizontal.Margin.Left, 6);
+
+        gant.ShowTotalSummary = true;
+        Assert.Equal(rowsHeight - 32, gant.RowViewportHeight);
+        Assert.Equal(32, vertical.Margin.Bottom);
+        gant.TodayDate = Source.Start.AddDays(3);
+        gant.Columns = [GantColumn.Duration() with { Summary = rows => rows.Count.ToString() }];
+        Layout(gant, 1018, 340);
+        Assert.Equal(200 + 72, gant.OutlineWidth);
+        // Draw the columns, the today line and the summary row once.
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(1018, 340, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(gant);
+        Assert.True(gant.BringTaskIntoView("leaf20"));
+        Assert.Equal(vertical.Maximum, vertical.Value);
+
+        gant.Columns = null;
+        gant.ShowTotalSummary = false;
+        Assert.Equal(200, gant.OutlineWidth);
+        Assert.Equal(rowsHeight, gant.RowViewportHeight);
+    });
+
+    private static void Layout(MatrixGant gant, double width, double height)
+    {
+        gant.Measure(new Size(width, height));
+        gant.Arrange(new Rect(0, 0, width, height));
+        gant.ApplyTemplate();
+        gant.UpdateLayout();
+    }
+
     private sealed class Source
     {
         internal static readonly DateOnly Start = new(2026, 11, 17);
