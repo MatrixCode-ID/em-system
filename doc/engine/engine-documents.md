@@ -196,6 +196,7 @@ DocumentGrid.MenuDefinitions.Add(new GridMenuDefinition {
   definition, also after `RestoreLayout`. `SearchWhenHidden = true` lets the finder search a hidden column.
   `SummaryFormat` formats the column's summaries (other than Count). `NumericSettings.AllowDecimals = false` accepts
   whole numbers only.
+- `CellValueChanged` fires after an in-place edit was saved to the row object (or provider), before the view refreshes; `GridCellValueChangedEventArgs` carries the cell address, the column, the row object and the committed value. Use it to recalculate dependent values or command states.
 - `BeginningEdit` fires before an in-place editor opens; set `Cancel` to keep one row's cell read-only (for example a
   value that does not apply to that row) while the column stays editable.
 - `ExportToFileAsync(path, formatId, options)` exports the view to a file without any dialog (`formatId` is `xlsx`,
@@ -238,14 +239,31 @@ workbook or document built in code.
 `Source`: the extension of `fileName` picks the format, the stream is read in the background behind the waiter and is
 not closed, and `OpenError`, `OpenWarnings` and `OpenCompleted` report the result. `OpenExtensions` lists what an editor
 opens; the static `MatrixSheet.SupportedExtensions`/`CanOpen` (`.xlsx`, `.csv`) and
-`MatrixWriter.SupportedExtensions`/`CanOpen` (`.docx`) tell a host which editor fits a file before creating one.
+`MatrixWriter.SupportedExtensions`/`CanOpen` (`.docx`, `.rtf`) tell a host which editor fits a file before creating one.
+
+### RTF content {#rtf}
+
+A host that stores rich text as RTF (for example a text column written by an older RTF editor) binds it to
+`MatrixWriter.RtfText`:
+
+```xml
+<emc:MatrixWriter RtfText="{Binding Content}" Mode="{Binding EditorMode}" ToolbarStyle="Compact" AllowOpen="False" />
+```
+
+A new value loads the document and clears the undo history and `HasChanges`; null or empty text loads an empty
+document. Edits are written back after 300 ms without changes and when the editor loses keyboard focus; call
+`FlushRtfText()` before saving the bound value. `RtfWarnings` lists content that was skipped. `Mode = Viewer` makes the
+content read-only. On a server, `WriteFiles.ReadRtf`/`OpenRtf` and `WriteRtf`/`SaveRtf` (namespace
+`Em.Controls.Write.IO`) convert between RTF and `WriteDocument`. RTF keeps direct formatting only: style sheets become
+direct formatting, lists are single-level, and footnotes, comments, objects, shapes, WMF/EMF pictures and nested tables
+are skipped.
 
 ### Editing a stored document {#save-to-stream}
 
 `SaveAsync(stream, fileName)` is the counterpart of `OpenAsync`, for a host that uses `MatrixSheet` or `MatrixWriter`
 as the editor of a document it keeps itself, such as a file in object storage. The extension of `fileName` picks the
 format from `SaveExtensions` (`MatrixSheet.SaveFormats`: `.xlsx`, `.csv` for the active sheet, `.pdf`;
-`MatrixWriter.SaveFormats`: `.docx`, `.pdf`). An open in-place cell edit is committed first, commands are held behind
+`MatrixWriter.SaveFormats`: `.docx`, `.rtf`, `.pdf`). An open in-place cell edit is committed first, commands are held behind
 the waiter while the document is written, and the stream is flushed but not closed and need not seek. Invalid arguments
 throw at once; write errors are thrown from the returned task.
 

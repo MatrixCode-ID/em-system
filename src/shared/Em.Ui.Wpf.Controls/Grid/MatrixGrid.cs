@@ -537,6 +537,9 @@ public sealed partial class MatrixGrid : Control
 
             var next = _pendingNavigation;
             DetachEditor();
+            if (CellValueChanged is { } changed && GetColumn(edit.Address.ColumnKey) is { } editedColumn)
+                changed(this, new GridCellValueChangedEventArgs(edit.Address, editedColumn,
+                    Provider is null ? _objects.ItemFor(edit.Address.Row) : null, value));
             if (Provider is null && ItemsSource is not null && _objects.GetValueType(edit.Address) is not null)
                 RebuildSource();
             else

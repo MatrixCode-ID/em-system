@@ -29,6 +29,8 @@ public sealed class GridControlTests
             {
                 Editor = new NumericSettings { Minimum = 1, Maximum = 10 }
             });
+            GridCellValueChangedEventArgs? changed = null;
+            grid.CellValueChanged += (_, args) => changed = args;
             var window = new Window { Content = grid, Width = 440, Height = 260, ShowInTaskbar = false };
             GridTheme.SetMode(window, GridThemeMode.Light);
             window.Show();
@@ -52,9 +54,14 @@ public sealed class GridControlTests
                 Assert.Equal(2, second.Count);
                 Assert.NotNull(grid.EditingCell);
                 input.Text = "7";
+                Assert.Null(changed);
                 Assert.True(grid.CommitEdit());
                 Assert.Equal(7, second.Count);
                 Assert.Null(grid.EditingCell);
+                Assert.NotNull(changed);
+                Assert.Same(second, changed.Item);
+                Assert.Equal("Count", changed.Column.Key);
+                Assert.Equal(new CellAddress(blue, "Count"), changed.Address);
 
                 grid.Query = grid.Query with
                 {

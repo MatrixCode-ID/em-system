@@ -127,8 +127,8 @@ public sealed partial class MatrixWriter : EditorControl
         Refresh();
     }
 
-    /// <summary>Gets the file extensions, including the leading dot, that a writer opens: DOCX documents.</summary>
-    public static IReadOnlyList<string> SupportedExtensions { get; } = [".docx"];
+    /// <summary>Gets the file extensions, including the leading dot, that a writer opens: DOCX and RTF documents.</summary>
+    public static IReadOnlyList<string> SupportedExtensions { get; } = [".docx", ".rtf"];
 
     /// <summary>Checks whether a writer can open a file, judged by the extension of its name.</summary>
     /// <param name="fileName">The file name or path.</param>
@@ -139,25 +139,30 @@ public sealed partial class MatrixWriter : EditorControl
     /// <inheritdoc/>
     public override IReadOnlyList<string> OpenExtensions => SupportedExtensions;
 
-    /// <summary>Gets the file extensions, including the leading dot, that a writer writes: DOCX documents and PDF.</summary>
-    public static IReadOnlyList<string> SaveFormats { get; } = [".docx", ".pdf"];
+    /// <summary>Gets the file extensions, including the leading dot, that a writer writes: DOCX and RTF documents and PDF.</summary>
+    public static IReadOnlyList<string> SaveFormats { get; } = [".docx", ".rtf", ".pdf"];
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> SaveExtensions => SaveFormats;
 
     /// <inheritdoc/>
-    protected override bool IsDocumentFormat(string extension) => extension.Equals(".docx", StringComparison.OrdinalIgnoreCase);
+    protected override bool IsDocumentFormat(string extension) =>
+        extension.Equals(".docx", StringComparison.OrdinalIgnoreCase) || extension.Equals(".rtf", StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc/>
     protected override Task WriteDocumentAsync(string fileName, Stream stream, CancellationToken cancellation)
     {
         // The document is immutable, so it is written on a background thread while the waiter shows.
         var document = Session.Document;
-        bool pdf = Path.GetExtension(fileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase);
+        string extension = Path.GetExtension(fileName);
+        bool pdf = extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase);
+        bool rtf = extension.Equals(".rtf", StringComparison.OrdinalIgnoreCase);
         return Task.Run(async () =>
         {
             if (pdf)
                 await WriteFiles.SavePdfAsync(document, stream, WpfFontProvider.Instance, cancellation);
+            else if (rtf)
+                WriteFiles.SaveRtf(document, stream, cancellation);
             else
                 WriteFiles.SaveDocx(document, stream, cancellation);
         }, cancellation);
@@ -166,7 +171,9 @@ public sealed partial class MatrixWriter : EditorControl
     /// <inheritdoc/>
     protected override (object Document, IReadOnlyList<string> Warnings) ReadFile(string path, Stream stream, CancellationToken cancellation)
     {
-        var opened = WriteFiles.OpenDocx(stream, cancellation);
+        var opened = Path.GetExtension(path).Equals(".rtf", StringComparison.OrdinalIgnoreCase)
+            ? WriteFiles.OpenRtf(stream, cancellation)
+            : WriteFiles.OpenDocx(stream, cancellation);
         var first = new WritePaginator(WpfFontProvider.Instance).Pages(opened.Document, cancellation: cancellation).FirstOrDefault();
         return ((opened.Document, first), opened.Warnings);
     }
@@ -176,6 +183,8 @@ public sealed partial class MatrixWriter : EditorControl
     {
         var (model, first) = ((WriteDocument, WritePage?))document;
         InstallOffscreenPage(model, first);
+        if (UsesRtfText)
+            PushRtfText();
     }
 
     internal void InstallOffscreenPage(WriteDocument model, WritePage? first)
@@ -252,6 +261,7 @@ public sealed partial class MatrixWriter : EditorControl
         revealCaret = true;
         StartLayout();
         RaiseDocumentChanged();
+        ScheduleRtfPush();
     }
 
     private void SelectionChanged(object? sender, EventArgs args)
@@ -377,6 +387,7 @@ public sealed partial class MatrixWriter : EditorControl
     public override void Dispose()
     {
         disposed = true;
+        rtfTimer?.Stop();
         Detach();
         Suspend();
         base.Dispose();

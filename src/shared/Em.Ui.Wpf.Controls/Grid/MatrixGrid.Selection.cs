@@ -24,6 +24,23 @@ public sealed class GridBeginningEditEventArgs(GridRow row, GridColumn column, o
     public bool Cancel { get; set; }
 }
 
+/// <summary>Event data for <see cref="MatrixGrid.CellValueChanged"/>.</summary>
+/// <param name="address">The edited cell.</param>
+/// <param name="column">The column of the cell.</param>
+/// <param name="item">The row object: the source object for <see cref="MatrixGrid.ItemsSource"/>, or null for a provider.</param>
+/// <param name="value">The value the editor committed.</param>
+public sealed class GridCellValueChangedEventArgs(CellAddress address, GridColumn column, object? item, object? value) : EventArgs
+{
+    /// <summary>Gets the edited cell.</summary>
+    public CellAddress Address { get; } = address;
+    /// <summary>Gets the column of the cell.</summary>
+    public GridColumn Column { get; } = column;
+    /// <summary>Gets the row object, or null when the grid shows a provider.</summary>
+    public object? Item { get; } = item;
+    /// <summary>Gets the value the editor committed.</summary>
+    public object? Value { get; } = value;
+}
+
 /// <summary>How many rows the user can select in a <see cref="MatrixGrid"/>.</summary>
 public enum GridSelectionMode
 {
@@ -62,6 +79,12 @@ public sealed partial class MatrixGrid
     /// <see cref="GridBeginningEditEventArgs.Cancel"/> to keep the cell read-only for that row.
     /// </summary>
     public event EventHandler<GridBeginningEditEventArgs>? BeginningEdit;
+
+    /// <summary>
+    /// Occurs after an in-place edit was saved to the row object or the provider, before the view refreshes. Use it to
+    /// recalculate dependent values or to enable commands; the row object already holds the new value.
+    /// </summary>
+    public event EventHandler<GridCellValueChangedEventArgs>? CellValueChanged;
 
     private bool _syncingSelection;
     private object? _pendingSelectedItem;
