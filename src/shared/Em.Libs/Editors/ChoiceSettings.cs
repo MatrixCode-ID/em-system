@@ -13,6 +13,11 @@ public abstract record ChoiceSettings : EditorSettings
 {
     /// <summary>Gets the selectable options.</summary>
     public ImmutableArray<EditorOption> Options { get; init; } = [];
+    /// <summary>
+    /// Gets whether the editor shows its clear (×) button. The button only appears when <see cref="EditorSettings.AllowNull"/>
+    /// is also set, because clearing stores null. The default is true; set false to keep a nullable value without the button.
+    /// </summary>
+    public bool ShowClearButton { get; init; } = true;
 
     /// <summary>Formats a value as the label of its option, or with the base formatting when no option holds it.</summary>
     /// <param name="value">The value to format.</param>

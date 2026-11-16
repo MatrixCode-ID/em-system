@@ -48,7 +48,7 @@ public sealed class ComboEditor : ValueEditor
                 Commit();
         };
         InputElement = _combo;
-        return Settings.AllowNull ? WithButtons(_combo,
+        return Settings.AllowNull && Options.ShowClearButton ? WithButtons(_combo,
             CreateButton("×", "Clear selection", (_, _) => Clear(), "Close")) : _combo;
     }
 

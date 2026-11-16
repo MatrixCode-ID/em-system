@@ -89,9 +89,11 @@ public sealed class LookupEditor : ValueEditor
             _search.Focus();
         };
         _popup.Closed += (_, _) => CancelSearch();
-        var panel = WithButtons(_input,
-            CreateButton("▾", "Open lookup", (_, _) => TogglePopup(), "ChevronDown"),
-            CreateButton("×", "Clear selection", (_, _) => { _selected = null; Clear(); }, "Close"));
+        // The clear button stores null, so it is only offered when the settings accept null, as in the combo editor.
+        var buttons = new List<FrameworkElement> { CreateButton("▾", "Open lookup", (_, _) => TogglePopup(), "ChevronDown") };
+        if (Settings.AllowNull && Options.ShowClearButton)
+            buttons.Add(CreateButton("×", "Clear selection", (_, _) => { _selected = null; Clear(); }, "Close"));
+        var panel = WithButtons(_input, [.. buttons]);
         DockPanel.SetDock(_popup, Dock.Right);
         panel.Children.Insert(0, _popup);
         Unloaded += OnUnloaded;
