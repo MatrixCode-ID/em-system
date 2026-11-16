@@ -103,6 +103,35 @@ internal sealed class ChartSeriesIndex
         int Pixel(double x) => (int)(Math.Clamp(range.Fraction(x), 0, 1) * (pixels - 1));
     }
 
+    // Finds the sample with a value whose argument is nearest to x within the range; ties prefer the lower argument.
+    internal ChartSample? Nearest(double x, ChartRange range)
+    {
+        int split = Bound(x, upper: false);
+        ChartSample? best = null;
+        for (int i = split - 1; i >= 0 && points[i].X >= range.Min; i--)
+            if (points[i].Point.Y is not null && points[i].X <= range.Max)
+            {
+                best = points[i];
+                break;
+            }
+        for (int i = split; i < points.Length && points[i].X <= range.Max; i++)
+            if (points[i].Point.Y is not null && points[i].X >= range.Min)
+            {
+                if (best is not { } lower || points[i].X - x < x - lower.X)
+                    best = points[i];
+                break;
+            }
+        return best;
+    }
+
+    // Appends every sample with a value at exactly the argument x, in source order.
+    internal void CollectAt(double x, List<ChartSample> output)
+    {
+        for (int i = Bound(x, upper: false); i < points.Length && points[i].X == x; i++)
+            if (points[i].Point.Y is not null)
+                output.Add(points[i]);
+    }
+
     private int Bound(double x, bool upper)
     {
         int left = 0, right = points.Length;

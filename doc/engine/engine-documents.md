@@ -414,10 +414,18 @@ Both controls take immutable snapshots from `Em.Libs` and draw them; the host re
   `ChartViewport` to keep the view and clear it when the data changes to another domain.
 - **Stacked columns and value labels**: give `Column` series the same `StackGroup` (an `init` property) to stack them per
   argument in series order; positive and negative values stack on separate sides, in both orientations, and each group
-  takes one side-by-side column position. Extent, dense sampling, hit testing, selection and the tooltip follow the stacks.
+  takes one side-by-side column position. Extent, dense sampling, hit testing and selection follow the stacks.
   `ShowValueLabels` with an optional numeric `ValueLabelFormat` (e.g. `N0`) labels a series: above markers, beyond or
   inside unstacked columns, centred inside stacked segments when they fit. `MatrixChart.ShowStackTotals` and
   `StackTotalFormat` add the net total of each stack. Overlapping labels and labels on very dense series are skipped.
+- **Crosshair label** (`ShowCrosshairLabel`, on by default): hovering the plot snaps to the nearest visible argument with
+  a value and shows a themed label beside the pointer, like the DevExpress crosshair: the argument as header, then one
+  row per series with a value there (series color swatch, `Title : value` in `ValueLabelFormat` or `G10`, current
+  culture). Series without a value at that argument are omitted; with `ShowStackTotals` a `Total` row per stack group
+  is added. The crosshair argument line snaps to the same argument and marker points there get a highlight ring. Set
+  `ShowCrosshairLabel="False"` to turn it off. `ChartData.FindCrosshair` and `MatrixChart.GetCrosshairAt` return the same
+  content (`ChartCrosshair`) for other renderers and tests. The label is opened by the control itself, so a host
+  `ToolTip` on the chart is not needed and should not be set.
 
 ```csharp
 var series = departments.Select(dept => new ChartSeries(dept.Code, dept.Name, ChartSeriesKind.Column, dept.Points)

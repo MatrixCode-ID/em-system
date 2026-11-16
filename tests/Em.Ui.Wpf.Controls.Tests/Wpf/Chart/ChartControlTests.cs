@@ -62,6 +62,15 @@ public sealed class ChartControlTests
         var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(640, 400, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
         bitmap.Render(chart);
         Assert.Throws<ArgumentException>(() => chart.StackTotalFormat = "D2");
+
+        // Hovering anywhere over the Tuesday band lists every series there with the stack total.
+        var tuesday = projection.Project(1.3, 0.5);
+        var crosshair = chart.GetCrosshairAt(new Point(tuesday.X, tuesday.Y));
+        Assert.NotNull(crosshair);
+        Assert.Equal("Tue", crosshair.Header);
+        Assert.Equal(new[] { "a", "b", "t" }, crosshair.Items.Select(i => i.Series.Id).ToArray());
+        Assert.Equal(-1, crosshair.StackTotals.Single().Total);
+        Assert.Null(chart.GetCrosshairAt(new Point(2, 2)));
     });
 
     private sealed class Source

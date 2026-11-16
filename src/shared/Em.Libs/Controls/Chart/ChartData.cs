@@ -276,6 +276,74 @@ public sealed class ChartData
         return indexes[seriesIndex].Sample(visibleArguments, pixels, kind is ChartSeriesKind.Line or ChartSeriesKind.Area);
     }
 
+    /// <summary>
+    /// Snaps an argument to the nearest visible argument where any series has a value, and collects the value of every
+    /// series there for a crosshair label.
+    /// </summary>
+    /// <param name="argument">The argument under the pointer, for example from <see cref="ChartProjection.Unproject"/>.</param>
+    /// <param name="visibleArguments">The visible argument range. Arguments outside it are neither hit nor snapped to.</param>
+    /// <param name="provider">The format provider of the header and values. Null uses the current culture.</param>
+    /// <returns>The crosshair label content, or null when the argument is outside the range or no visible point has a value.</returns>
+    /// <remarks>
+    /// Values use the series <see cref="ChartSeries.ValueLabelFormat"/>, or <c>G10</c> when it is null. Each stacked
+    /// item shows its own value, not its accumulated end; <see cref="ChartCrosshair.StackTotals"/> carries the totals.
+    /// </remarks>
+    public ChartCrosshair? FindCrosshair(double argument, ChartRange visibleArguments, IFormatProvider? provider = null)
+    {
+        if (!double.IsFinite(argument) || argument < visibleArguments.Min || argument > visibleArguments.Max)
+            return null;
+        double? snapped = null;
+        foreach (var index in indexes)
+            if (index.Nearest(argument, visibleArguments) is { } sample &&
+                (snapped is not { } best || Math.Abs(sample.X - argument) < Math.Abs(best - argument)))
+                snapped = sample.X;
+        if (snapped is not { } x)
+            return null;
+
+        provider ??= CultureInfo.CurrentCulture;
+        var items = ImmutableArray.CreateBuilder<ChartCrosshairItem>();
+        var buffer = new List<ChartSample>();
+        for (int i = 0; i < indexes.Length; i++)
+        {
+            buffer.Clear();
+            indexes[i].CollectAt(x, buffer);
+            var series = Series[i];
+            foreach (var sample in buffer)
+                items.Add(new(i, series, sample, sample.Point.Y!.Value.ToString(series.ValueLabelFormat ?? "G10", provider)));
+        }
+
+        var totals = ImmutableArray.CreateBuilder<ChartStackTotal>();
+        foreach (string group in StackGroups)
+        {
+            bool listed = false;
+            foreach (var item in items)
+                listed |= item.Series.StackGroup == group;
+            if (listed && TryGetStackTotal(group, x, out var total))
+                totals.Add(total);
+        }
+        return new ChartCrosshair(x, FormatArgument(x, provider), items.ToImmutable(), totals.ToImmutable());
+    }
+
+    /// <summary>
+    /// Formats a resolved argument at full precision: the category label, the UTC date (with time of day when it is not
+    /// midnight), or the number.
+    /// </summary>
+    /// <param name="x">The resolved argument.</param>
+    /// <param name="provider">The format provider. Null uses the current culture.</param>
+    public string FormatArgument(double x, IFormatProvider? provider = null)
+    {
+        provider ??= CultureInfo.CurrentCulture;
+        if (ArgumentKind == ChartAxisKind.Category)
+            return x >= 0 && x < Categories.Length && x == Math.Floor(x) ? Categories[(int)x] : x.ToString("G10", provider);
+        if (ArgumentKind == ChartAxisKind.Time)
+        {
+            long seconds = (long)Math.Clamp(Math.Floor(x), -62135596800, 253402300799);
+            var time = DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime;
+            return time.ToString(time.TimeOfDay == TimeSpan.Zero ? "d" : "g", provider);
+        }
+        return x.ToString("G10", provider);
+    }
+
     private static int Bound(ChartStackTotal[] totals, double x, bool upper)
     {
         int left = 0, right = totals.Length;

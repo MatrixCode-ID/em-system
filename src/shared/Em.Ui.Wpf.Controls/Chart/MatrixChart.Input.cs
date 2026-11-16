@@ -1,6 +1,10 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using Em.Controls.Chart;
 
 namespace Em.Ui.Wpf.Controls;
@@ -37,6 +41,7 @@ public sealed partial class MatrixChart
         Focus();
         if (e.ChangedButton == MouseButton.Middle && CaptureMouse())
         {
+            HideCrosshairLabel();
             panStart = position;
             panViewport = plot.Viewport;
             e.Handled = true;
@@ -61,19 +66,7 @@ public sealed partial class MatrixChart
                 plot.Rotated ? -dx / plot.Width : dy / plot.Height, data.Extent));
         }
         crosshair = position;
-        var hit = FindPoint(position);
-        string? details = null;
-        if (hit is { } point && Data is { } current && TryGetProjection(out var frame))
-        {
-            details = $"{point.Series.Title}: {FormatArgument(current, point.Sample.X, frame.Viewport.X.Span)}, {point.Sample.Point.Y?.ToString("G6", CultureInfo.CurrentCulture)}";
-            if (point.Series.StackGroup is { } group && current.TryGetStackTotal(group, point.Sample.X, out var total))
-                details += $" (stack total {total.Total.ToString("G6", CultureInfo.CurrentCulture)})";
-        }
-        if (details != cursorLabel)
-        {
-            cursorLabel = details;
-            ToolTip = details;
-        }
+        UpdateCrosshairLabel(position);
         InvalidateVisual();
     }
 
@@ -101,8 +94,7 @@ public sealed partial class MatrixChart
     {
         base.OnMouseLeave(e);
         crosshair = null;
-        cursorLabel = null;
-        ToolTip = null;
+        HideCrosshairLabel();
         InvalidateVisual();
     }
 
@@ -111,7 +103,10 @@ public sealed partial class MatrixChart
     {
         base.OnMouseWheel(e);
         if (e.Delta != 0 && ZoomAt(e.GetPosition(this), Math.Pow(1.25, e.Delta / 120d)))
+        {
+            UpdateCrosshairLabel(e.GetPosition(this));
             e.Handled = true;
+        }
     }
 
     /// <summary>Provides keyboard zoom, pan, reset, and point selection.</summary>
@@ -158,6 +153,98 @@ public sealed partial class MatrixChart
         else
             return;
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// Returns the crosshair label content for a control-local position: the nearest visible argument with a value and
+    /// the value of every series there. Returns null outside the plot or when no visible point has a value.
+    /// </summary>
+    public ChartCrosshair? GetCrosshairAt(Point position)
+    {
+        if (Data is not { } data || !TryGetProjection(out var plot) || !Plot(plot).Contains(position))
+            return null;
+        var (x, _) = plot.Unproject(position.X, position.Y);
+        return data.FindCrosshair(x, plot.Viewport.X, CultureInfo.CurrentCulture);
+    }
+
+    // The label is a manually opened ToolTip: WPF's ToolTipService only inspects an element when the pointer enters it,
+    // so a ToolTip property assigned while hovering inside the plot would never open.
+    private void UpdateCrosshairLabel(Point position)
+    {
+        var info = ShowCrosshairLabel && panStart is null && IsVisible ? GetCrosshairAt(position) : null;
+        if (info is null)
+        {
+            HideCrosshairLabel();
+            return;
+        }
+        var popup = crosshairPopup ??= new ToolTip
+        {
+            Placement = PlacementMode.Relative,
+            PlacementTarget = this,
+            IsHitTestVisible = false,
+            Focusable = false
+        };
+        // Data changes close the label, so an unchanged argument means unchanged content.
+        if (crosshairInfo is not { } shown || shown.X != info.X)
+        {
+            var lines = info.ToLines(ShowStackTotals, StackTotalFormat, CultureInfo.CurrentCulture);
+            cursorLabel = string.Join("; ", lines);
+            popup.Content = CrosshairContent(info);
+            popup.Background = Role("SurfaceContainerHigh");
+            popup.Foreground = Role("OnSurface");
+            popup.BorderBrush = Role("OutlineVariant");
+            popup.FontFamily = FontFamily;
+            popup.FontSize = FontSize;
+            crosshairInfo = info;
+            InvalidateVisual();
+        }
+        // Keep the label beside the pointer, on the side with more room, so the pointer never enters it.
+        double width = popup.IsOpen ? popup.ActualWidth : 0;
+        popup.HorizontalOffset = position.X > ActualWidth / 2 && width > 0 ? position.X - width - 16 : position.X + 16;
+        popup.VerticalOffset = position.Y + 16;
+        if (!popup.IsOpen)
+            popup.IsOpen = true;
+    }
+
+    private void HideCrosshairLabel()
+    {
+        if (crosshairPopup is { IsOpen: true } popup)
+            popup.IsOpen = false;
+        if (crosshairInfo is not null)
+        {
+            crosshairInfo = null;
+            InvalidateVisual();
+        }
+        cursorLabel = null;
+    }
+
+    private StackPanel CrosshairContent(ChartCrosshair info)
+    {
+        var panel = new StackPanel { Margin = new Thickness(2) };
+        panel.Children.Add(new TextBlock { Text = info.Header, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
+        foreach (var item in info.Items)
+        {
+            var brush = SeriesBrush(item.SeriesIndex);
+            UIElement swatch = item.Series.Kind is ChartSeriesKind.Line
+                ? new Rectangle { Width = 12, Height = 2, Fill = brush }
+                : new Rectangle { Width = 12, Height = 10, Fill = brush, RadiusX = 2, RadiusY = 2 };
+            panel.Children.Add(Row(swatch, item.Text, FontWeights.Normal));
+        }
+        if (ShowStackTotals)
+            foreach (var total in info.StackTotals)
+                panel.Children.Add(Row(new Rectangle { Width = 12, Height = 10 },
+                    ChartCrosshair.FormatTotal(total, StackTotalFormat, CultureInfo.CurrentCulture, info.StackTotals.Length > 1), FontWeights.SemiBold));
+        return panel;
+
+        static StackPanel Row(UIElement swatch, string text, FontWeight weight)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+            ((FrameworkElement)swatch).Margin = new Thickness(0, 0, 8, 0);
+            ((FrameworkElement)swatch).VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(swatch);
+            row.Children.Add(new TextBlock { Text = text, FontWeight = weight, VerticalAlignment = VerticalAlignment.Center });
+            return row;
+        }
     }
 
     private (ChartSeries Series, ChartSample Sample)? FindPoint(Point position)

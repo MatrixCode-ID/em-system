@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Em.Controls.Chart;
 using Em.Ui.Wpf.Controls;
@@ -19,8 +20,21 @@ public sealed partial class MatrixChart : Control
     private int framePixels;
     private ImmutableArray<ChartSample>[] frame = [];
     private string? cursorLabel;
+    private ToolTip? crosshairPopup;
+    private ChartCrosshair? crosshairInfo;
 
     static MatrixChart() => DefaultStyleKeyProperty.OverrideMetadata(typeof(MatrixChart), new FrameworkPropertyMetadata(typeof(MatrixChart)));
+
+    /// <summary>Creates a chart and closes its crosshair label when the chart is unloaded or hidden.</summary>
+    public MatrixChart()
+    {
+        Unloaded += (_, _) => HideCrosshairLabel();
+        IsVisibleChanged += (_, e) =>
+        {
+            if (!(bool)e.NewValue)
+                HideCrosshairLabel();
+        };
+    }
 
     /// <summary>Identifies the <see cref="Data"/> dependency property.</summary>
     public static readonly DependencyProperty DataProperty = DependencyProperty.Register(nameof(Data),
@@ -44,6 +58,10 @@ public sealed partial class MatrixChart : Control
     /// <summary>Identifies the <see cref="ShowCrosshair"/> dependency property.</summary>
     public static readonly DependencyProperty ShowCrosshairProperty = DependencyProperty.Register(nameof(ShowCrosshair),
         typeof(bool), typeof(MatrixChart), new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Identifies the <see cref="ShowCrosshairLabel"/> dependency property.</summary>
+    public static readonly DependencyProperty ShowCrosshairLabelProperty = DependencyProperty.Register(nameof(ShowCrosshairLabel),
+        typeof(bool), typeof(MatrixChart), new FrameworkPropertyMetadata(true, OnShowCrosshairLabelChanged));
 
     /// <summary>Identifies the <see cref="ShowStackTotals"/> dependency property.</summary>
     public static readonly DependencyProperty ShowStackTotalsProperty = DependencyProperty.Register(nameof(ShowStackTotals),
@@ -69,7 +87,17 @@ public sealed partial class MatrixChart : Control
     /// <summary>Gets or sets whether the pointer position displays a crosshair while inside the plot.</summary>
     public bool ShowCrosshair { get => (bool)GetValue(ShowCrosshairProperty); set => SetValue(ShowCrosshairProperty, value); }
 
-    /// <summary>Gets or sets whether the net total of each stack group is drawn beyond the outer end of its stack.</summary>
+    /// <summary>
+    /// Gets or sets whether hovering the plot shows a crosshair label. The label snaps to the nearest argument with a
+    /// value and lists that argument and the value of every series there, with each series color. When
+    /// <see cref="ShowStackTotals"/> is set the label also lists the total of each stack group.
+    /// </summary>
+    public bool ShowCrosshairLabel { get => (bool)GetValue(ShowCrosshairLabelProperty); set => SetValue(ShowCrosshairLabelProperty, value); }
+
+    /// <summary>
+    /// Gets or sets whether the net total of each stack group is drawn beyond the outer end of its stack and listed in
+    /// the crosshair label.
+    /// </summary>
     public bool ShowStackTotals { get => (bool)GetValue(ShowStackTotalsProperty); set => SetValue(ShowStackTotalsProperty, value); }
 
     /// <summary>Gets or sets the numeric format string of stack total labels. Null uses <c>G4</c>.</summary>
@@ -132,9 +160,23 @@ public sealed partial class MatrixChart : Control
         if (ShowCrosshair && crosshair is { } pointer && plot.Contains(pointer))
         {
             var pen = new Pen(Role("Outline"), 1) { DashStyle = DashStyles.Dash };
-            drawingContext.DrawLine(pen, new Point(plot.Left, pointer.Y), new Point(plot.Right, pointer.Y));
-            drawingContext.DrawLine(pen, new Point(pointer.X, plot.Top), new Point(pointer.X, plot.Bottom));
+            // The argument line snaps to the argument listed in the crosshair label.
+            var snapped = crosshairInfo is { } info ? ToPoint(projection, info.X, projection.Viewport.Y.Min) : pointer;
+            if (projection.Rotated)
+            {
+                drawingContext.DrawLine(pen, new Point(plot.Left, snapped.Y), new Point(plot.Right, snapped.Y));
+                drawingContext.DrawLine(pen, new Point(pointer.X, plot.Top), new Point(pointer.X, plot.Bottom));
+            }
+            else
+            {
+                drawingContext.DrawLine(pen, new Point(plot.Left, pointer.Y), new Point(plot.Right, pointer.Y));
+                drawingContext.DrawLine(pen, new Point(snapped.X, plot.Top), new Point(snapped.X, plot.Bottom));
+            }
         }
+        if (crosshairInfo is { } hover)
+            foreach (var item in hover.Items)
+                if (item.Series.Kind != ChartSeriesKind.Column && item.Sample.StackedValue is { } value)
+                    drawingContext.DrawEllipse(Background, new Pen(SeriesBrush(item.SeriesIndex), 2), ToPoint(projection, item.Sample.X, value), 4, 4);
         drawingContext.Pop();
         DrawLegend(drawingContext, data, plot);
         if (IsKeyboardFocused)
@@ -150,9 +192,14 @@ public sealed partial class MatrixChart : Control
     {
         var chart = (MatrixChart)target;
         chart.frameData = null;
-        chart.cursorLabel = null;
-        chart.ToolTip = null;
+        chart.HideCrosshairLabel();
         chart.InvalidateVisual();
+    }
+
+    private static void OnShowCrosshairLabelChanged(DependencyObject target, DependencyPropertyChangedEventArgs e)
+    {
+        if (!(bool)e.NewValue)
+            ((MatrixChart)target).HideCrosshairLabel();
     }
 
     private ImmutableArray<ChartSample>[] GetFrame(ChartData data, ChartProjection projection)
