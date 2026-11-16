@@ -412,6 +412,20 @@ Both controls take immutable snapshots from `Em.Libs` and draw them; the host re
   plot; `IsRotated` draws horizontal bars and `ShowCrosshair` the hover crosshair. Wheel zooms, middle drag pans, a left
   click selects a point; `ZoomAt`, `SelectAt`, `ResetViewport` and `TryGetProjection` serve the host. Bind a nullable
   `ChartViewport` to keep the view and clear it when the data changes to another domain.
+- **Stacked columns and value labels**: give `Column` series the same `StackGroup` (an `init` property) to stack them per
+  argument in series order; positive and negative values stack on separate sides, in both orientations, and each group
+  takes one side-by-side column position. Extent, dense sampling, hit testing, selection and the tooltip follow the stacks.
+  `ShowValueLabels` with an optional numeric `ValueLabelFormat` (e.g. `N0`) labels a series: above markers, beyond or
+  inside unstacked columns, centred inside stacked segments when they fit. `MatrixChart.ShowStackTotals` and
+  `StackTotalFormat` add the net total of each stack. Overlapping labels and labels on very dense series are skipped.
+
+```csharp
+var series = departments.Select(dept => new ChartSeries(dept.Code, dept.Name, ChartSeriesKind.Column, dept.Points)
+    { StackGroup = "load" }).ToList();
+series.Add(new ChartSeries("total", "Total per day", ChartSeriesKind.Line, totals)
+    { ShowValueLabels = true, ValueLabelFormat = "N0" });
+chart.Data = new ChartData(ChartAxisKind.Category, series);
+```
 - **Gant** (`Em.Controls.Gant`): build `GantProject` from `GantTask`s (unique id, optional `ParentId` for the tree,
   `DateOnly` start and exclusive finish, progress 0..1) and optional `GantLink`s. Summary rows span their leaf tasks.
   Dragging a leaf bar or its finish edge, or Ctrl(+Shift)+Left/Right, raises `DateEditCommand` with a validated
@@ -440,7 +454,8 @@ gant.TodayDate = DateOnly.FromDateTime(DateTime.Today);
 gant.ShowTotalSummary = true;
 ```
 - **Export**: `ChartGantDocuments.ChartPoints`, `GantTasks` and `GantDependencies` (`Em.Controls.Grid.Export`) return
-  table documents for the CSV and other tabular writers, with every point and every task regardless of view.
+  table documents for the CSV and other tabular writers, with every point and every task regardless of view. When any
+  chart series is stacked, the chart table ends with a `StackGroup` column.
 
 The full API and limits are in MatrixGrid's `docs/chart-gant/PublicAPI.md` and `KnownLimitations.md` (not copied here).
 The controls draw with the same `MatrixGrid.Brush.*` palette, so `UseDocuments()` themes them too.
@@ -516,7 +531,8 @@ The controls inherit MatrixGrid's known limitations; see `docs/KnownLimitations.
   apps, carries it. `Em.Ui.Wpf.Controls` embeds a second copy as a WPF resource for on-screen text.
 - No GUI or visual check of the controls inside an Em host has been run yet, including `HtmlEditor`, `MatrixChart`
   and `MatrixGant`.
-- `MatrixChart` has one plot and a numeric value axis (no secondary or logarithmic axes, stacking or data editing);
+- `MatrixChart` has one plot and a numeric value axis (no secondary or logarithmic axes, 100% or line/area stacking,
+  label connectors or data editing; stacking applies to columns and bars only);
   `MatrixGant` uses a calendar-day ruler without work calendars, constraints, critical path or link editing. Neither
   has image export or a printable layout yet.
 - `MatrixGant` outline columns are fixed-width read-only text: no resizing, sorting, filtering, in-cell editing or

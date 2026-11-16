@@ -20,7 +20,11 @@ public static class ChartGantDocuments
             ChartAxisKind.Category => "Category",
             _ => "UtcSeconds"
         };
-        return Table("Chart points", ["SeriesId", "Series", "PointId", argument, "Value"], Rows);
+        bool stacked = !data.StackGroups.IsEmpty;
+        ImmutableArray<string> headers = stacked
+            ? ["SeriesId", "Series", "PointId", argument, "Value", "StackGroup"]
+            : ["SeriesId", "Series", "PointId", argument, "Value"];
+        return Table("Chart points", headers, Rows);
 
         async IAsyncEnumerable<DocumentRow> Rows([EnumeratorCancellation] CancellationToken cancellationToken)
         {
@@ -28,9 +32,10 @@ public static class ChartGantDocuments
                 foreach (var point in series.Points)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    yield return new([DocumentCell.Text(series.Id), DocumentCell.Text(series.Title), DocumentCell.Text(point.Id),
+                    ImmutableArray<DocumentCell> cells = [DocumentCell.Text(series.Id), DocumentCell.Text(series.Title), DocumentCell.Text(point.Id),
                         DocumentCell.Text(data.ArgumentKind == ChartAxisKind.Category ? point.Category : Invariant(point.X)),
-                        DocumentCell.Text(point.Y is { } value ? Invariant(value) : null)]);
+                        DocumentCell.Text(point.Y is { } value ? Invariant(value) : null)];
+                    yield return new(stacked ? cells.Add(DocumentCell.Text(series.StackGroup)) : cells);
                 }
             await Task.CompletedTask.ConfigureAwait(false);
         }

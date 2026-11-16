@@ -25,13 +25,13 @@ internal sealed class ChartSeriesIndex
             int low = start, high = start;
             for (int i = start; i < start + BlockSize; i++)
             {
-                if (points[i].Point.Y is not { } current)
+                if (points[i].StackedValue is not { } current)
                 {
                     low = high = -1;
                     break;
                 }
-                if (current < points[low].Point.Y) low = i;
-                if (current > points[high].Point.Y) high = i;
+                if (current < points[low].StackedValue) low = i;
+                if (current > points[high].StackedValue) high = i;
             }
             blocks[block] = (low, high);
         }
@@ -67,17 +67,17 @@ internal sealed class ChartSeriesIndex
             }
             int bin = Pixel(points[i].X);
             int start = i, low = i, high = i;
-            double min = points[i].Point.Y!.Value, max = min;
+            double min = points[i].StackedValue!.Value, max = min;
             i++;
-            while (i < end && points[i].Point.Y is { } value && Pixel(points[i].X) == bin)
+            while (i < end && points[i].StackedValue is { } value && Pixel(points[i].X) == bin)
             {
                 int block = i / BlockSize;
                 if (i % BlockSize == 0 && i <= end - BlockSize && blocks[block] is (>= 0, >= 0) &&
                     Pixel(points[i + BlockSize - 1].X) == bin)
                 {
                     var (blockLow, blockHigh) = blocks[block];
-                    if (points[blockLow].Point.Y!.Value < min) { low = blockLow; min = points[low].Point.Y!.Value; }
-                    if (points[blockHigh].Point.Y!.Value > max) { high = blockHigh; max = points[high].Point.Y!.Value; }
+                    if (points[blockLow].StackedValue!.Value < min) { low = blockLow; min = points[low].StackedValue!.Value; }
+                    if (points[blockHigh].StackedValue!.Value > max) { high = blockHigh; max = points[high].StackedValue!.Value; }
                     i += BlockSize;
                     continue;
                 }

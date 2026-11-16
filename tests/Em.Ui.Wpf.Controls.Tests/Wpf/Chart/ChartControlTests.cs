@@ -35,6 +35,35 @@ public sealed class ChartControlTests
         Assert.Equal(nameof(MatrixChart), UIElementAutomationPeer.CreatePeerForElement(chart)?.GetClassName());
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Stacked_columns_hit_their_segments_and_render_value_labels(bool rotated) => SheetToolbarTests.OnSta(() =>
+    {
+        _ = Application.ResourceAssembly;
+        var styles = new ResourceDictionary { Source = new Uri("/Em.Ui.Wpf.Controls;component/Themes/Generic.xaml", UriKind.Relative) };
+        var data = new ChartData(ChartAxisKind.Category,
+        [
+            new("a", "A", ChartSeriesKind.Column, [new("1", 0, 4, "Mon"), new("2", 0, 2, "Tue")]) { StackGroup = "load", ShowValueLabels = true },
+            new("b", "B", ChartSeriesKind.Column, [new("1", 0, 6, "Mon"), new("2", 0, -3, "Tue")]) { StackGroup = "load", ShowValueLabels = true },
+            new("t", "Total", ChartSeriesKind.Line, [new("1", 0, 10, "Mon"), new("2", 0, -1, "Tue")]) { ShowValueLabels = true, ValueLabelFormat = "N0" }
+        ]);
+        var chart = new MatrixChart { IsRotated = rotated, Data = data, ShowStackTotals = true, StackTotalFormat = "N1", ShowCrosshair = false,
+            Style = (Style)styles[typeof(MatrixChart)] };
+        chart.Measure(new Size(640, 400));
+        chart.Arrange(new Rect(0, 0, 640, 400));
+        Assert.True(chart.TryGetProjection(out var projection));
+        var upper = projection.Project(0, 7);
+        Assert.True(chart.SelectAt(new Point(upper.X, upper.Y)));
+        Assert.Equal(new ChartSelection("b", "1"), chart.SelectedPoint);
+        var lower = projection.Project(0, 2);
+        Assert.True(chart.SelectAt(new Point(lower.X, lower.Y)));
+        Assert.Equal(new ChartSelection("a", "1"), chart.SelectedPoint);
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(640, 400, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(chart);
+        Assert.Throws<ArgumentException>(() => chart.StackTotalFormat = "D2");
+    });
+
     private sealed class Source
     {
         public ChartData Data { get; } = new(ChartAxisKind.Numeric,

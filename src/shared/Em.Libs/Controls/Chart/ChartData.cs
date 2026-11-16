@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 
 namespace Em.Controls.Chart;
 
@@ -43,7 +44,36 @@ public readonly record struct ChartPoint(string Id, double X, double? Y, string?
 /// <param name="Title">The legend title.</param>
 /// <param name="Kind">The visual style.</param>
 /// <param name="Points">The immutable series-local points.</param>
-public sealed record ChartSeries(string Id, string Title, ChartSeriesKind Kind, ImmutableArray<ChartPoint> Points);
+public sealed record ChartSeries(string Id, string Title, ChartSeriesKind Kind, ImmutableArray<ChartPoint> Points)
+{
+    /// <summary>
+    /// Gets the stack identity of a <see cref="ChartSeriesKind.Column"/> series. Column series with the same group are
+    /// stacked at equal arguments in series order, positive values away from zero on the positive side and negative
+    /// values on the negative side. Null draws the series as its own side-by-side column. Other kinds must leave it null.
+    /// </summary>
+    public string? StackGroup { get; init; }
+
+    /// <summary>Gets whether renderers draw the value of each visible point next to its marker or inside its column.</summary>
+    public bool ShowValueLabels { get; init; }
+
+    /// <summary>Gets the numeric format string for value labels, for example <c>N0</c>. Null uses <c>G4</c>.</summary>
+    public string? ValueLabelFormat { get; init; }
+
+    /// <summary>Formats a value with <see cref="ValueLabelFormat"/> in the supplied culture, or the current culture.</summary>
+    public string FormatValue(double value, IFormatProvider? provider = null) =>
+        value.ToString(ValueLabelFormat ?? "G4", provider ?? CultureInfo.CurrentCulture);
+}
+
+/// <summary>The accumulated values of one stack group at one argument.</summary>
+/// <param name="Group">The stack group.</param>
+/// <param name="X">The resolved argument.</param>
+/// <param name="Positive">The sum of positive values, which is the outer end of the positive stack.</param>
+/// <param name="Negative">The sum of negative values, which is the outer end of the negative stack.</param>
+public readonly record struct ChartStackTotal(string Group, double X, double Positive, double Negative)
+{
+    /// <summary>Gets the net total of all stacked values.</summary>
+    public double Total => Positive + Negative;
+}
 
 /// <summary>Uniquely identifies a selected point in the chart.</summary>
 /// <param name="SeriesId">The owning series identity.</param>
@@ -53,12 +83,21 @@ public readonly record struct ChartSelection(string SeriesId, string PointId);
 /// <summary>A sample with its argument resolved to a numeric chart coordinate.</summary>
 /// <param name="X">The resolved argument.</param>
 /// <param name="Point">The original source point.</param>
-public readonly record struct ChartSample(double X, ChartPoint Point);
+public readonly record struct ChartSample(double X, ChartPoint Point)
+{
+    /// <summary>Gets the value where a stacked column segment starts. Unstacked samples start at zero.</summary>
+    public double StackBase { get; init; }
+
+    /// <summary>Gets the drawn value coordinate, <see cref="StackBase"/> plus the point value, or null for a missing value.</summary>
+    public double? StackedValue => Point.Y is { } y ? StackBase + y : null;
+}
 
 /// <summary>Validated, preindexed chart data shared by renderers.</summary>
 public sealed class ChartData
 {
     private readonly ImmutableArray<ChartSeriesIndex> indexes;
+    private readonly ImmutableArray<int> columnSlots;
+    private readonly Dictionary<string, ChartStackTotal[]> stackTotals = new(StringComparer.Ordinal);
 
     /// <summary>Prepares sorted argument indices and computes the full plot extent.</summary>
     public ChartData(ChartAxisKind argumentKind, IEnumerable<ChartSeries> series)
@@ -75,6 +114,10 @@ public sealed class ChartData
         double minX = double.PositiveInfinity, maxX = double.NegativeInfinity;
         double minY = double.PositiveInfinity, maxY = double.NegativeInfinity;
         bool columns = false;
+        var stacks = new Dictionary<string, (int Slot, Dictionary<double, (double Positive, double Negative)> Sums)>(StringComparer.Ordinal);
+        var groups = ImmutableArray.CreateBuilder<string>();
+        var slots = ImmutableArray.CreateBuilder<int>(Series.Length);
+        int slotCount = 0;
 
         foreach (var item in Series)
         {
@@ -82,6 +125,30 @@ public sealed class ChartData
             if (string.IsNullOrWhiteSpace(item.Id) || !ids.Add(item.Id) || item.Title is null ||
                 !Enum.IsDefined(item.Kind) || item.Points.IsDefault)
                 throw new ArgumentException("Each series needs a unique identity, title, kind and initialized points.", nameof(series));
+            if (item.StackGroup is { } group && (string.IsNullOrWhiteSpace(group) || item.Kind != ChartSeriesKind.Column))
+                throw new ArgumentException($"Series {item.Id} can use a nonempty stack group only as a column series.", nameof(series));
+            if (item.ValueLabelFormat is { } format)
+            {
+                try { _ = 1.5.ToString(format, CultureInfo.InvariantCulture); }
+                catch (FormatException exception)
+                {
+                    throw new ArgumentException($"Series {item.Id} has an invalid value label format.", nameof(series), exception);
+                }
+            }
+            Dictionary<double, (double Positive, double Negative)>? stack = null;
+            if (item.StackGroup is { } stackGroup)
+            {
+                if (!stacks.TryGetValue(stackGroup, out var entry))
+                {
+                    entry = (slotCount++, []);
+                    stacks.Add(stackGroup, entry);
+                    groups.Add(stackGroup);
+                }
+                stack = entry.Sums;
+                slots.Add(entry.Slot);
+            }
+            else
+                slots.Add(item.Kind == ChartSeriesKind.Column ? slotCount++ : -1);
 
             var points = new ChartSample[item.Points.Length];
             var pointIds = new HashSet<string>(StringComparer.Ordinal);
@@ -94,10 +161,19 @@ public sealed class ChartData
                 if (!Valid(x) || argumentKind == ChartAxisKind.Time && (x < -62135596800 || x >= 253402300800) ||
                     point.Y is { } y && !Valid(y))
                     throw new ArgumentException($"Invalid coordinate for point {point.Id}.", nameof(series));
-                points[i] = new(x, point);
+                double stackBase = 0;
+                if (stack is not null && point.Y is { } stacked)
+                {
+                    var sums = stack.GetValueOrDefault(x);
+                    stackBase = stacked >= 0 ? sums.Positive : sums.Negative;
+                    if (!Valid(stackBase + stacked))
+                        throw new ArgumentException($"The stacked value of point {point.Id} is out of range.", nameof(series));
+                    stack[x] = stacked >= 0 ? sums with { Positive = stackBase + stacked } : sums with { Negative = stackBase + stacked };
+                }
+                points[i] = new(x, point) { StackBase = stackBase };
                 minX = Math.Min(minX, x);
                 maxX = Math.Max(maxX, x);
-                if (point.Y is { } value)
+                if (points[i].StackedValue is { } value)
                 {
                     minY = Math.Min(minY, value);
                     maxY = Math.Max(maxY, value);
@@ -115,6 +191,12 @@ public sealed class ChartData
 
         Categories = names.ToImmutable();
         indexes = prepared.MoveToImmutable();
+        columnSlots = slots.MoveToImmutable();
+        ColumnSlotCount = slotCount;
+        StackGroups = groups.ToImmutable();
+        foreach (var (group, entry) in stacks)
+            stackTotals[group] = entry.Sums.OrderBy(pair => pair.Key)
+                .Select(pair => new ChartStackTotal(group, pair.Key, pair.Value.Positive, pair.Value.Negative)).ToArray();
         double xPadding = columns && argumentKind != ChartAxisKind.Category && minX < maxX ? (maxX - minX) * 0.04 : 0;
         if (argumentKind == ChartAxisKind.Time && minX == maxX)
         {
@@ -153,12 +235,59 @@ public sealed class ChartData
     /// <summary>Gets the initial viewport that shows all supplied data.</summary>
     public ChartViewport Extent { get; }
 
+    /// <summary>Gets the stack groups in first-appearance order.</summary>
+    public ImmutableArray<string> StackGroups { get; }
+
+    /// <summary>Gets the number of side-by-side column positions per argument. Each stack group uses one position.</summary>
+    public int ColumnSlotCount { get; }
+
+    /// <summary>Gets the side-by-side column position of a series, or -1 when the series is not a column series.</summary>
+    public int GetColumnSlot(int seriesIndex) => columnSlots[seriesIndex];
+
+    /// <summary>Returns the accumulated values of a stack group for arguments within the range, in argument order.</summary>
+    public ReadOnlySpan<ChartStackTotal> GetStackTotals(string group, ChartRange arguments)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        if (!stackTotals.TryGetValue(group, out var totals))
+            return [];
+        int first = Bound(totals, arguments.Min, upper: false), end = Bound(totals, arguments.Max, upper: true);
+        return totals.AsSpan(first, end - first);
+    }
+
+    /// <summary>Finds the accumulated values of a stack group at an exact resolved argument.</summary>
+    public bool TryGetStackTotal(string group, double x, out ChartStackTotal total)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        total = default;
+        if (!stackTotals.TryGetValue(group, out var totals))
+            return false;
+        int index = Bound(totals, x, upper: false);
+        if (index >= totals.Length || totals[index].X != x)
+            return false;
+        total = totals[index];
+        return true;
+    }
+
     /// <summary>Collects samples for the visible argument range at the supplied logical pixel budget.</summary>
     public ImmutableArray<ChartSample> GetSamples(int seriesIndex, ChartRange visibleArguments, int pixels)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pixels);
         var kind = Series[seriesIndex].Kind;
         return indexes[seriesIndex].Sample(visibleArguments, pixels, kind is ChartSeriesKind.Line or ChartSeriesKind.Area);
+    }
+
+    private static int Bound(ChartStackTotal[] totals, double x, bool upper)
+    {
+        int left = 0, right = totals.Length;
+        while (left < right)
+        {
+            int middle = left + (right - left) / 2;
+            if (totals[middle].X < x || upper && totals[middle].X == x)
+                left = middle + 1;
+            else
+                right = middle;
+        }
+        return left;
     }
 
     private static bool Valid(double value) => double.IsFinite(value) && Math.Abs(value) <= 1e300;

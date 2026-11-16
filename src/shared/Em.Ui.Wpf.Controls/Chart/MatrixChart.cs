@@ -45,6 +45,15 @@ public sealed partial class MatrixChart : Control
     public static readonly DependencyProperty ShowCrosshairProperty = DependencyProperty.Register(nameof(ShowCrosshair),
         typeof(bool), typeof(MatrixChart), new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>Identifies the <see cref="ShowStackTotals"/> dependency property.</summary>
+    public static readonly DependencyProperty ShowStackTotalsProperty = DependencyProperty.Register(nameof(ShowStackTotals),
+        typeof(bool), typeof(MatrixChart), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Identifies the <see cref="StackTotalFormat"/> dependency property.</summary>
+    public static readonly DependencyProperty StackTotalFormatProperty = DependencyProperty.Register(nameof(StackTotalFormat),
+        typeof(string), typeof(MatrixChart), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender),
+        value => value is null || IsNumericFormat((string)value));
+
     /// <summary>Gets or sets the immutable data snapshot.</summary>
     public ChartData? Data { get => (ChartData?)GetValue(DataProperty); set => SetValue(DataProperty, value); }
 
@@ -59,6 +68,12 @@ public sealed partial class MatrixChart : Control
 
     /// <summary>Gets or sets whether the pointer position displays a crosshair while inside the plot.</summary>
     public bool ShowCrosshair { get => (bool)GetValue(ShowCrosshairProperty); set => SetValue(ShowCrosshairProperty, value); }
+
+    /// <summary>Gets or sets whether the net total of each stack group is drawn beyond the outer end of its stack.</summary>
+    public bool ShowStackTotals { get => (bool)GetValue(ShowStackTotalsProperty); set => SetValue(ShowStackTotalsProperty, value); }
+
+    /// <summary>Gets or sets the numeric format string of stack total labels. Null uses <c>G4</c>.</summary>
+    public string? StackTotalFormat { get => (string?)GetValue(StackTotalFormatProperty); set => SetValue(StackTotalFormatProperty, value); }
 
     /// <summary>Resets the view to the data extent and preserves the viewport binding.</summary>
     public void ResetViewport() => SetCurrentValue(ViewportProperty, null);
@@ -94,27 +109,26 @@ public sealed partial class MatrixChart : Control
         DrawAxes(drawingContext, data, projection, plot);
         var samples = GetFrame(data, projection);
         drawingContext.PushClip(new RectangleGeometry(plot));
-        int columnCount = data.Series.Count(series => series.Kind == ChartSeriesKind.Column);
-        int columnIndex = 0;
         for (int i = 0; i < data.Series.Length; i++)
         {
             var series = data.Series[i];
             var brush = SeriesBrush(i);
             if (series.Kind == ChartSeriesKind.Column)
-                DrawColumns(drawingContext, samples[i], projection, brush, columnIndex++, columnCount);
+                DrawColumns(drawingContext, samples[i], projection, brush, data.GetColumnSlot(i), data.ColumnSlotCount);
             else if (series.Kind == ChartSeriesKind.Scatter)
                 DrawScatter(drawingContext, samples[i], projection, brush);
             else
                 DrawConnected(drawingContext, samples[i], projection, brush, series.Kind == ChartSeriesKind.Area);
             if (SelectedPoint is { } selected && selected.SeriesId == series.Id)
                 foreach (var sample in samples[i])
-                    if (sample.Point.Id == selected.PointId && sample.Point.Y is { } y)
+                    if (sample.Point.Id == selected.PointId && sample.StackedValue is { } y)
                     {
                         drawingContext.DrawEllipse(Background, new Pen(brush, 2), ToPoint(projection, sample.X, y), 5, 5);
                         break;
                     }
         }
 
+        DrawValueLabels(drawingContext, data, projection, plot, samples);
         if (ShowCrosshair && crosshair is { } pointer && plot.Contains(pointer))
         {
             var pen = new Pen(Role("Outline"), 1) { DashStyle = DashStyles.Dash };
@@ -161,6 +175,19 @@ public sealed partial class MatrixChart : Control
         var p = projection.Project(x, y);
         // Keep clipped off-screen segments within WPF's stable geometry range.
         return new(Math.Clamp(p.X, -1e6, 1e6), Math.Clamp(p.Y, -1e6, 1e6));
+    }
+
+    private static bool IsNumericFormat(string format)
+    {
+        try
+        {
+            _ = 1.5.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     private static Rect Plot(ChartProjection p) => new(p.Left, p.Top, p.Width, p.Height);

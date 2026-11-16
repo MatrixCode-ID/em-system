@@ -22,6 +22,18 @@ public sealed class ChartGantExportTests
     }
 
     [Fact]
+    public async Task Chart_export_appends_the_stack_group_when_any_series_is_stacked()
+    {
+        var data = new ChartData(ChartAxisKind.Numeric,
+            [new("a", "A", ChartSeriesKind.Column, [new("1", 2, 3)]) { StackGroup = "load" },
+             new("b", "B", ChartSeriesKind.Line, [new("1", 2, 4)])]);
+        var csv = await Write(ChartGantDocuments.ChartPoints(data));
+        Assert.StartsWith("SeriesId,Series,PointId,X,Value,StackGroup\r\n", csv);
+        Assert.Contains("a,A,1,2,3,load\r\n", csv);
+        Assert.EndsWith("b,B,1,2,4,\r\n", csv);
+    }
+
+    [Fact]
     public async Task Gant_export_writes_summary_spans_and_typed_dependencies()
     {
         var date = new DateOnly(2026, 11, 17);

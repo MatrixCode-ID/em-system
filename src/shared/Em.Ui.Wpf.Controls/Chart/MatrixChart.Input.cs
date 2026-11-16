@@ -62,9 +62,13 @@ public sealed partial class MatrixChart
         }
         crosshair = position;
         var hit = FindPoint(position);
-        var details = hit is { } point && Data is { } current && TryGetProjection(out var frame)
-            ? $"{point.Series.Title}: {FormatArgument(current, point.Sample.X, frame.Viewport.X.Span)}, {point.Sample.Point.Y?.ToString("G6", CultureInfo.CurrentCulture)}"
-            : null;
+        string? details = null;
+        if (hit is { } point && Data is { } current && TryGetProjection(out var frame))
+        {
+            details = $"{point.Series.Title}: {FormatArgument(current, point.Sample.X, frame.Viewport.X.Span)}, {point.Sample.Point.Y?.ToString("G6", CultureInfo.CurrentCulture)}";
+            if (point.Series.StackGroup is { } group && current.TryGetStackTotal(group, point.Sample.X, out var total))
+                details += $" (stack total {total.Total.ToString("G6", CultureInfo.CurrentCulture)})";
+        }
         if (details != cursorLabel)
         {
             cursorLabel = details;
@@ -137,7 +141,7 @@ public sealed partial class MatrixChart
             for (int i = 0; i < samples.Length && next is null; i++)
                 foreach (var sample in samples[i])
                 {
-                    if (sample.Point.Y is not { } y || sample.X < plot.Viewport.X.Min || sample.X > plot.Viewport.X.Max ||
+                    if (sample.StackedValue is not { } y || sample.X < plot.Viewport.X.Min || sample.X > plot.Viewport.X.Max ||
                         y < plot.Viewport.Y.Min || y > plot.Viewport.Y.Max)
                         continue;
                     var candidate = new ChartSelection(data.Series[i].Id, sample.Point.Id);
@@ -163,16 +167,14 @@ public sealed partial class MatrixChart
         var samples = GetFrame(data, plot);
         (ChartSeries, ChartSample)? hit = null;
         double best = 100;
-        int columns = data.Series.Count(series => series.Kind == ChartSeriesKind.Column);
-        int columnIndex = columns;
         for (int i = samples.Length - 1; i >= 0; i--)
         {
             var series = data.Series[i];
             bool column = series.Kind == ChartSeriesKind.Column;
-            var (offset, width) = column ? ColumnSpacing(samples[i].Length, plot, --columnIndex, columns) : (0d, 0d);
+            var (offset, width) = column ? ColumnSpacing(samples[i].Length, plot, data.GetColumnSlot(i), data.ColumnSlotCount) : (0d, 0d);
             foreach (var sample in samples[i])
             {
-                if (sample.Point.Y is not { } y)
+                if (sample.StackedValue is not { } y)
                     continue;
                 if (column && ColumnBounds(plot, sample, offset, width).Contains(position))
                     return (series, sample);
