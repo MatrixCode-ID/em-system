@@ -101,6 +101,49 @@ public sealed class GridControlTests
         target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(target)!,
             Environment.TickCount, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
 
+    [Fact]
+    public async Task Dotted_column_keys_read_and_edit_nested_properties()
+    {
+        await StandaloneEditorsTests.OnDesktop(async () =>
+        {
+            var rows = new ObservableCollection<Holder> { new() { Inner = new Entry { Name = "Pine", Count = 3 } }, new() };
+            var grid = new MatrixGrid { ItemsSource = rows, AutoGenerateColumns = false };
+            grid.Columns.Add(new("Label", "Label", GridValueKind.Text));
+            grid.Columns.Add(new("Inner.Count", "Count", GridValueKind.Number) { Editor = new NumericSettings { Minimum = 0, Maximum = 10 } });
+            var window = new Window { Content = grid, Width = 440, Height = 260, ShowInTaskbar = false };
+            window.Show();
+            try
+            {
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                var pine = grid.GetRowKey(rows[0])!.Value;
+                Assert.Equal("3", grid.GetDisplayText(pine, "Inner.Count"));
+                Assert.Equal("", grid.GetDisplayText(grid.GetRowKey(rows[1])!.Value, "Inner.Count") ?? "");
+
+                grid.Columns.Add(new("Inner.Name", "Name", GridValueKind.Text));
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Assert.Equal("Pine", grid.GetDisplayText(grid.GetRowKey(rows[0])!.Value, "Inner.Name"));
+
+                grid.SelectCell(new(grid.GetRowKey(rows[0])!.Value, "Inner.Count"));
+                Assert.True(grid.BeginEdit());
+                var editor = Assert.IsType<Em.Ui.Wpf.Controls.SpinEditor>(Find<Em.Ui.Wpf.Controls.SpinEditor>(grid));
+                var input = Assert.IsType<TextBox>(Find<TextBox>(editor));
+                input.Text = "8";
+                Assert.True(grid.CommitEdit());
+                Assert.Equal(8, rows[0].Inner!.Count);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    public sealed class Holder
+    {
+        public string Label { get; set; } = "row";
+        public Entry? Inner { get; set; }
+    }
+
     public sealed class Entry
     {
         public string Name { get; set; } = "";

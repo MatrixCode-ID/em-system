@@ -79,7 +79,8 @@ public sealed partial class MatrixGrid
     /// <summary>Rebuilds the in-memory rows when the set of HTML columns changed after they were read.</summary>
     private void CheckHtmlColumns()
     {
-        if (Provider is null && IsLoaded && !HtmlColumnKeys(CandidateColumns).SetEquals(_htmlKeys))
+        if (Provider is null && IsLoaded && (!HtmlColumnKeys(CandidateColumns).SetEquals(_htmlKeys) ||
+                Columns.Any(column => column.Key.Contains('.', StringComparison.Ordinal) && !_nestedKeys.Contains(column.Key))))
             ScheduleRebuild();
     }
 

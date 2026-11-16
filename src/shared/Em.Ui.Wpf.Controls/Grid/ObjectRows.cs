@@ -17,8 +17,10 @@ internal sealed class ObjectRows
     public IEnumerable<INotifyPropertyChanged> ObservedObjects =>
         _objects.Values.Select(entry => entry.Item).OfType<INotifyPropertyChanged>();
 
-    public (GridRow[] Rows, GridColumn[] Columns) Snapshot(IEnumerable? source)
+    public (GridRow[] Rows, GridColumn[] Columns) Snapshot(IEnumerable? source, IReadOnlyList<string>? paths = null)
     {
+        // Column keys with a dot ("Customer.Name") read a property of a property of the row object.
+        var nested = paths?.Where(path => path.Contains('.', StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToArray() ?? [];
         _objects.Clear();
         var rows = new List<GridRow>();
         var columns = new Dictionary<string, GridColumn>(StringComparer.Ordinal);
@@ -47,17 +49,27 @@ internal sealed class ObjectRows
                     {
                         var browsable = properties.Cast<PropertyDescriptor>().Where(property => property.IsBrowsable)
                             .DistinctBy(property => property.Name, StringComparer.Ordinal).ToArray();
-                        shape = (GridRowSchema.Create(browsable.Select(property => property.Name)), browsable);
+                        shape = (GridRowSchema.Create(browsable.Select(property => property.Name)
+                            .Concat(nested.Where(path => browsable.All(property => property.Name != path)))), browsable);
                         shapes[properties] = shape;
                     }
-                    var values = new GridValue[shape.Properties.Length];
-                    for (int ordinal = 0; ordinal < values.Length; ordinal++)
+                    var values = new GridValue[shape.Schema.Count];
+                    for (int ordinal = 0; ordinal < shape.Properties.Length; ordinal++)
                     {
                         var property = shape.Properties[ordinal];
                         var value = ToValue(property.GetValue(item));
                         values[ordinal] = value;
                         columns.TryAdd(property.Name, new GridColumn(property.Name, property.DisplayName,
                             InferKind(property.PropertyType, value.Kind)) { IsReadOnly = property.IsReadOnly });
+                    }
+                    for (int ordinal = shape.Properties.Length; ordinal < values.Length; ordinal++)
+                    {
+                        string path = shape.Schema.Keys[ordinal];
+                        var (_, leaf, value) = Resolve(item, path);
+                        values[ordinal] = ToValue(value);
+                        if (leaf is not null)
+                            columns.TryAdd(path, new GridColumn(path, leaf.DisplayName, InferKind(leaf.PropertyType, values[ordinal].Kind))
+                                { IsReadOnly = leaf.IsReadOnly });
                     }
                     _objects[key] = (item, properties);
                     rows.Add(new GridRow(key, GridRowValues.Wrap(shape.Schema, values)));
@@ -69,17 +81,42 @@ internal sealed class ObjectRows
 
     public Type? GetValueType(CellAddress address) =>
         _objects.TryGetValue(address.Row, out var entry)
-            ? entry.Properties.Find(address.ColumnKey, false)?.PropertyType
+            ? entry.Properties.Find(address.ColumnKey, false)?.PropertyType ??
+              (address.ColumnKey.Contains('.', StringComparison.Ordinal) ? Resolve(entry.Item, address.ColumnKey).Leaf?.PropertyType : null)
             : null;
+
+    /// <summary>Walks a dotted property path; returns the object that holds the last property, that property and its value.</summary>
+    private static (object? Owner, PropertyDescriptor? Leaf, object? Value) Resolve(object item, string path)
+    {
+        object? owner = item;
+        PropertyDescriptor? leaf = null;
+        object? value = null;
+        var parts = path.Split('.');
+        for (int index = 0; index < parts.Length; index++)
+        {
+            if (owner is null)
+                return (null, leaf, null);
+            leaf = TypeDescriptor.GetProperties(owner).Find(parts[index], false);
+            if (leaf is null)
+                return (null, null, null);
+            value = leaf.GetValue(owner);
+            if (index < parts.Length - 1)
+                owner = value;
+        }
+        return (owner, leaf, value);
+    }
 
     public bool TrySet(CellAddress address, object? value)
     {
         if (!_objects.TryGetValue(address.Row, out var entry))
             return false;
         var property = entry.Properties.Find(address.ColumnKey, false);
-        if (property is null || property.IsReadOnly)
+        object? owner = entry.Item;
+        if (property is null && address.ColumnKey.Contains('.', StringComparison.Ordinal))
+            (owner, property, _) = Resolve(entry.Item, address.ColumnKey);
+        if (property is null || property.IsReadOnly || owner is null)
             throw new InvalidOperationException("This property is read-only.");
-        property.SetValue(entry.Item, value);
+        property.SetValue(owner, value);
         return true;
     }
 

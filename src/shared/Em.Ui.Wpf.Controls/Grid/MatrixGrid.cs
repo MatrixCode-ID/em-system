@@ -513,6 +513,9 @@ public sealed partial class MatrixGrid : Control
             scroll.ScrollToHorizontalOffset(left + WidthFor(column) - scroll.ViewportWidth);
     }
 
+    // Dotted column keys read when the rows were last taken from ItemsSource; a new one rebuilds the rows.
+    private HashSet<string> _nestedKeys = new(StringComparer.Ordinal);
+
     private async void ApplyEdit(object? value)
     {
         if (_edit is not { Status: EditStatus.Active } edit || _editCancellation is not { } cancellation)
@@ -660,7 +663,9 @@ public sealed partial class MatrixGrid : Control
         {
             if (Provider is null)
             {
-                var snapshot = _objects.Snapshot(ItemsSource);
+                var paths = Columns.Select(column => column.Key).Where(key => key.Contains('.', StringComparison.Ordinal)).ToArray();
+                _nestedKeys = [.. paths];
+                var snapshot = _objects.Snapshot(ItemsSource, paths);
                 _generatedColumns = snapshot.Columns;
                 _local = new InMemoryGridDataProvider(ConvertHtmlRows(snapshot.Rows));
                 _subscribedCollection = ItemsSource as INotifyCollectionChanged;

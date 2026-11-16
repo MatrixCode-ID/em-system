@@ -196,6 +196,7 @@ DocumentGrid.MenuDefinitions.Add(new GridMenuDefinition {
   definition, also after `RestoreLayout`. `SearchWhenHidden = true` lets the finder search a hidden column.
   `SummaryFormat` formats the column's summaries (other than Count). `NumericSettings.AllowDecimals = false` accepts
   whole numbers only.
+- With `ItemsSource`, a column key that contains a dot (`Customer.Name`) reads that property path of the row object (null on the way gives an empty cell) and an in-place edit writes the last property. Nested `INotifyPropertyChanged` objects are not observed.
 - `CellValueChanged` fires after an in-place edit was saved to the row object (or provider), before the view refreshes; `GridCellValueChangedEventArgs` carries the cell address, the column, the row object and the committed value. Use it to recalculate dependent values or command states.
 - `BeginningEdit` fires before an in-place editor opens; set `Cancel` to keep one row's cell read-only (for example a
   value that does not apply to that row) while the column stays editable.
