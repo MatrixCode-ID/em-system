@@ -28,6 +28,10 @@ saudara `..\MatrixGrid`, yang **tetap master dan dikembangkan paralel**. Ringkas
 10. Lisensi pihak ketiga di `THIRD-PARTY-NOTICES.md` dan `licenses/`, ikut dipaketkan ke `EmSys.Libs` dan
     `EmSys.Ui.Wpf.Controls`; header `Ported from ...` dipertahankan.
 11. XML doc Inggris untuk member public/protected ditulis di MatrixGrid lalu ikut tersalin; CS1591 tidak disuppress.
+12. Permintaan pengguna 2026-11-17: **MatrixChart** dan **MatrixGant** ikut cara yang sama tanpa plan baru. Kode netral
+    di `Em.Libs/Controls/Chart` dan `Controls/Gant` (`Em.Controls.Chart`, `Em.Controls.Gant`), WPF di folder `Chart`
+    dan `Gant` `Em.Ui.Wpf.Controls` (namespace dan URI xmlns yang sama). Nama kelas dan ejaan `Gant*` tidak diganti.
+    Smoke FlaUI `ChartGantDesktopSmokeTests` tidak disalin. Panduan: `doc/engine/engine-documents.md#chart-gant`.
 
 **Jangan menyunting berkas hasil sync di em-system** (folder `Controls`, `Editors`, `Editing`, `Documents`
 di `Em.Libs`, folder control di `Em.Ui.Wpf.Controls`, tes hasil salinan, `licenses/`). Perubahan dikerjakan

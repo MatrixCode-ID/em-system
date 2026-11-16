@@ -123,6 +123,14 @@
       "to": "src/shared/Em.Libs/Controls/Html"
     },
     {
+      "from": "src/MatrixGrid/Chart",
+      "to": "src/shared/Em.Libs/Controls/Chart"
+    },
+    {
+      "from": "src/MatrixGrid/Gant",
+      "to": "src/shared/Em.Libs/Controls/Gant"
+    },
+    {
       "from": "src/MatrixGrid/Wpf/Grid",
       "to": "src/shared/Em.Ui.Wpf.Controls/Grid"
     },
@@ -157,6 +165,22 @@
     {
       "from": "src/MatrixGrid/Wpf/Html",
       "to": "src/shared/Em.Ui.Wpf.Controls/Html"
+    },
+    {
+      "from": "src/MatrixGrid/Wpf/Chart",
+      "to": "src/shared/Em.Ui.Wpf.Controls/Chart"
+    },
+    {
+      "from": "src/MatrixGrid/Wpf/Gant",
+      "to": "src/shared/Em.Ui.Wpf.Controls/Gant"
+    },
+    {
+      "from": "tests/MatrixGrid.Tests/Chart",
+      "to": "tests/Em.Libs.Tests/Controls/Chart"
+    },
+    {
+      "from": "tests/MatrixGrid.Tests/Gant",
+      "to": "tests/Em.Libs.Tests/Controls/Gant"
     },
     {
       "from": "tests/MatrixGrid.Tests/Data",
@@ -232,6 +256,12 @@
     "MatrixGrid.Write.Layout": "Em.Controls.Write.Layout",
     "MatrixGrid.Write.Model": "Em.Controls.Write.Model",
     "MatrixGrid.Html": "Em.Controls.Html",
+    "MatrixGrid.Chart": "Em.Controls.Chart",
+    "MatrixGrid.Gant": "Em.Controls.Gant",
+    "MatrixGrid.Wpf.Chart": "Em.Ui.Wpf.Controls",
+    "MatrixGrid.Wpf.Gant": "Em.Ui.Wpf.Controls",
+    "MatrixGrid.Tests.Chart": "Em.Libs.Tests.Controls.Chart",
+    "MatrixGrid.Tests.Gant": "Em.Libs.Tests.Controls.Gant",
     "MatrixGrid.Wpf.Grid": "Em.Ui.Wpf.Controls",
     "MatrixGrid.Wpf.Editors": "Em.Ui.Wpf.Controls",
     "MatrixGrid.Wpf.Editing": "Em.Ui.Wpf.Controls",
@@ -261,6 +291,10 @@
       "to": "/Em.Ui.Wpf.Controls;component/"
     },
     {
+      "from": "/MatrixGrid;component/Themes/",
+      "to": "/Em.Ui.Wpf.Controls;component/Themes/"
+    },
+    {
       "from": "/MatrixGrid;component/Documents/",
       "to": "/Em.Ui.Wpf.Controls;component/Documents/"
     },
@@ -284,6 +318,7 @@
     "src/MatrixGrid/Data/GeneratedOrderProvider.cs",
     "src/MatrixGrid/Wpf/Themes/NamespaceMappings.cs",
     "tests/MatrixGrid.Tests/Wpf/DemoSmokeTests.cs",
+    "tests/MatrixGrid.Tests/Wpf/ChartGantDesktopSmokeTests.cs",
     "tests/MatrixGrid.Tests/Architecture/AssemblyBoundaryTests.cs",
     "tests/MatrixGrid.Tests/Architecture/NamespaceBoundaryTests.cs",
     "samples/**",

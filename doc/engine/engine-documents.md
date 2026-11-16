@@ -8,8 +8,8 @@ made by a sync script, plus a few files of its own (see [Sync](#sync)).
 
 | Layer | Project / package | Contents |
 | --- | --- | --- |
-| Renderer-neutral | `Em.Libs` / `EmSys.Libs` (`net10.0`) | Grid query, data providers, export, menus model, editor settings, document model, layout, fonts, PDF/XLSX/DOCX/CSV writers, `SheetSession`, `WriteSession` and their file formats, the HTML editor engine (`Em.Controls.Html`) |
-| WPF | `Em.Ui.Wpf.Controls` / `EmSys.Ui.Wpf.Controls` (`net10.0-windows`) | `MatrixGrid`, `MatrixSheet`, `MatrixWriter`, `HtmlEditor`, value editors, menus, print preview, themes, `UseDocuments()` |
+| Renderer-neutral | `Em.Libs` / `EmSys.Libs` (`net10.0`) | Grid query, data providers, export, menus model, editor settings, document model, layout, fonts, PDF/XLSX/DOCX/CSV writers, `SheetSession`, `WriteSession` and their file formats, the HTML editor engine (`Em.Controls.Html`), chart and Gantt snapshots (`Em.Controls.Chart`, `Em.Controls.Gant`) |
+| WPF | `Em.Ui.Wpf.Controls` / `EmSys.Ui.Wpf.Controls` (`net10.0-windows`) | `MatrixGrid`, `MatrixSheet`, `MatrixWriter`, `HtmlEditor`, `MatrixChart`, `MatrixGant`, value editors, menus, print preview, themes, `UseDocuments()` |
 
 A server needs only `EmSys.Libs`: `SheetSession` and `WriteSession` are the API for building formatted documents
 (styles, tables, headers and footers, fields), so they live in the neutral layer. `Em.Libs` references no UI
@@ -39,9 +39,13 @@ two test projects (`src/shared/Em.Libs/Properties/DocumentsAccess.cs`).
 | `Wpf/Grid`, `Editors`, `Editing`, `Menus`, `Printing`, `Sheet`, `Themes` | `Em.Ui.Wpf.Controls/...` (same folder names) | `Em.Ui.Wpf.Controls` (one namespace) |
 | `Wpf/Write` | `Em.Ui.Wpf.Controls/Writer` | `Em.Ui.Wpf.Controls` |
 | `Wpf/Html` | `Em.Ui.Wpf.Controls/Html` | `Em.Ui.Wpf.Controls` |
+| `Chart` | `Em.Libs/Controls/Chart` | `Em.Controls.Chart` |
+| `Gant` | `Em.Libs/Controls/Gant` | `Em.Controls.Gant` |
+| `Wpf/Chart`, `Wpf/Gant` | `Em.Ui.Wpf.Controls/Chart`, `/Gant` | `Em.Ui.Wpf.Controls` |
 
 Control names: MatrixGrid's `GridControl` is `MatrixGrid` here and `MatrixWrite` is `MatrixWriter`; `MatrixSheet`
-keeps its name. Other type names are unchanged. Resource keys such as `MatrixGrid.Brush.Primary` and `Material.*` are
+keeps its name, and so do `MatrixChart` and `MatrixGant` (MatrixGrid spells the Gantt types `Gant*`; Em keeps that
+spelling). Other type names are unchanged. Resource keys such as `MatrixGrid.Brush.Primary` and `Material.*` are
 not renamed.
 
 Namespace history (user decisions of 2026-11-14): the grid model was first `Em.Grid`, which hid the WPF and MAUI
@@ -387,6 +391,38 @@ original bytes unchanged. `DocumentViewers.KindOf` and `SupportedExtensions` tel
 else (`DocumentViewKind.None`) should still be offered as a download. The title is the entry key: include the document
 identifier so two attachments with the same name open in their own tabs.
 
+### MatrixChart and MatrixGant {#chart-gant}
+
+Both controls take immutable snapshots from `Em.Libs` and draw them; the host replaces the snapshot to change the data.
+
+```xml
+<Grid xmlns:emc="https://MatrixCode/wpf/controls">
+  <Grid.RowDefinitions>
+    <RowDefinition />
+    <RowDefinition />
+  </Grid.RowDefinitions>
+  <emc:MatrixChart Data="{Binding Chart}" Viewport="{Binding Viewport}" SelectedPoint="{Binding SelectedPoint}" />
+  <emc:MatrixGant Grid.Row="1" Project="{Binding Project}" DayWidth="{Binding DayWidth, Mode=TwoWay}"
+                  SelectedTaskId="{Binding SelectedTaskId}" DateEditCommand="{Binding EditDates}" />
+</Grid>
+```
+
+- **Chart** (`Em.Controls.Chart`): build `ChartData` from a `ChartAxisKind` (numeric, category or UTC time) and
+  `ChartSeries` of `ChartPoint`s; a null value leaves a gap. `Line`, `Area`, `Column` and `Scatter` series share one
+  plot; `IsRotated` draws horizontal bars and `ShowCrosshair` the hover crosshair. Wheel zooms, middle drag pans, a left
+  click selects a point; `ZoomAt`, `SelectAt`, `ResetViewport` and `TryGetProjection` serve the host. Bind a nullable
+  `ChartViewport` to keep the view and clear it when the data changes to another domain.
+- **Gant** (`Em.Controls.Gant`): build `GantProject` from `GantTask`s (unique id, optional `ParentId` for the tree,
+  `DateOnly` start and exclusive finish, progress 0..1) and optional `GantLink`s. Summary rows span their leaf tasks.
+  Dragging a leaf bar or its finish edge, or Ctrl(+Shift)+Left/Right, raises `DateEditCommand` with a validated
+  `GantDateEdit`; apply it with `Project.TryApply(edit, out var next)` and assign `next`. `SetExpanded`,
+  `BringTaskIntoView` and `RequestDates` serve the host.
+- **Export**: `ChartGantDocuments.ChartPoints`, `GantTasks` and `GantDependencies` (`Em.Controls.Grid.Export`) return
+  table documents for the CSV and other tabular writers, with every point and every task regardless of view.
+
+The full API and limits are in MatrixGrid's `docs/chart-gant/PublicAPI.md` and `KnownLimitations.md` (not copied here).
+The controls draw with the same `MatrixGrid.Brush.*` palette, so `UseDocuments()` themes them too.
+
 ### Print preview
 
 `PrintPreviewWindow` takes a function that builds a `Document` for a page setup, plus the export formats. The grid and
@@ -432,7 +468,7 @@ there, then copied:
 
 `scripts/sync-matrixgrid/map.json` drives the copy: folder maps (code, tests, `licenses/`), full-name namespace maps,
 the two control renames (also applied to file names), string rewrites (pack URIs, `InternalsVisibleTo`, the old xmlns
-URI), exclusions (demo, benchmarks, the FlaUI demo smoke test, MatrixGrid's own architecture tests and xmlns file, project
+URI), exclusions (demo, benchmarks, the FlaUI desktop smoke tests, MatrixGrid's own architecture tests and xmlns file, project
 files) and the files Em owns. The script copies only files tracked by Git in MatrixGrid, converts the tests from xUnit
 v2 to v3, and deletes a copied file whose source is gone, but only inside mapped folders and never an owned file.
 
@@ -456,6 +492,10 @@ The controls inherit MatrixGrid's known limitations; see `docs/KnownLimitations.
 
 - The bundled Noto Sans font (about 570 KB) is embedded in `Em.Libs`, so every consumer of `EmSys.Libs`, including MAUI
   apps, carries it. `Em.Ui.Wpf.Controls` embeds a second copy as a WPF resource for on-screen text.
-- No GUI or visual check of the controls inside an Em host has been run yet, including `HtmlEditor`.
+- No GUI or visual check of the controls inside an Em host has been run yet, including `HtmlEditor`, `MatrixChart`
+  and `MatrixGant`.
+- `MatrixChart` has one plot and a numeric value axis (no secondary or logarithmic axes, stacking or data editing);
+  `MatrixGant` uses a calendar-day ruler without work calendars, constraints, critical path or link editing. Neither
+  has image export or a printable layout yet.
 - `Em.Controls` and the other new root namespaces hide same-named types for code inside the `Em` namespace (see
   [Layers](#layers)).
