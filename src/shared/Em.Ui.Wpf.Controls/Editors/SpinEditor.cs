@@ -3,13 +3,15 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Em.Editors;
+using Em.Ui.Wpf.Controls;
 
 namespace Em.Ui.Wpf.Controls;
 
-/// <summary>A numeric editor with spin buttons. Values default to nullable decimal.</summary>
+/// <summary>A numeric editor with spin buttons, shown as minus and plus or as stacked up and down chevrons (see <see cref="NumericSettings.SpinButtons"/>). Values default to nullable decimal.</summary>
 public sealed class SpinEditor : ValueEditor
 {
-    private const double ButtonSize = 24;
+    private const double ButtonSize = 18;
+    private const double StackedButtonWidth = 18;
     private TextBox _input = null!;
     private NumericSettings Options => (NumericSettings)Settings;
 
@@ -33,10 +35,39 @@ public sealed class SpinEditor : ValueEditor
                 e.Handled = true;
             }
         };
-        var increase = CreateButton("+", "Increase value", (_, _) => Step(1), "Plus", ButtonSize);
-        increase.Margin = new Thickness(0, 0, 4, 0);
-        return WithButtons(_input,
-            CreateButton("−", "Decrease value", (_, _) => Step(-1), "Minus", ButtonSize), increase);
+        if (Options.SpinButtons == SpinButtonStyle.PlusMinus)
+        {
+            var minus = CreateSmallButton("Minus", "Decrease value", -1);
+            var plus = CreateSmallButton("Plus", "Increase value", 1);
+            plus.Margin = new Thickness(0, 0, 3, 0);
+            return WithButtons(_input, minus, plus);
+        }
+        var spin = new System.Windows.Controls.Grid { Width = StackedButtonWidth, Margin = new Thickness(0, 2, 4, 2) };
+        spin.RowDefinitions.Add(new RowDefinition());
+        spin.RowDefinitions.Add(new RowDefinition());
+        var increase = CreateSpinButton("ChevronUp", "Increase value", 1);
+        var decrease = CreateSpinButton("ChevronDown", "Decrease value", -1);
+        System.Windows.Controls.Grid.SetRow(decrease, 1);
+        spin.Children.Add(increase);
+        spin.Children.Add(decrease);
+        return WithButtons(_input, spin);
+    }
+
+    private Button CreateSmallButton(string icon, string name, int direction)
+    {
+        var button = CreateButton(name, name, (_, _) => Step(direction), icon, ButtonSize);
+        button.Content = new Viewbox { Width = 12, Height = 12, Child = Material.Icon(icon, 20) };
+        return button;
+    }
+
+    private Button CreateSpinButton(string icon, string name, int direction)
+    {
+        var button = CreateButton(name, name, (_, _) => Step(direction), icon, StackedButtonWidth);
+        button.Width = StackedButtonWidth;
+        button.Height = double.NaN;
+        button.MinHeight = 0;
+        button.Content = new Viewbox { Width = 12, Height = 12, Child = Material.Icon(icon, 20) };
+        return button;
     }
 
     /// <inheritdoc/>
@@ -46,12 +77,12 @@ public sealed class SpinEditor : ValueEditor
         {
             if (_input is null)
                 return 0;
-            // Widest of the current text, the formatted value and a five-digit sample, plus input padding, frame and both buttons.
+            // Widest of the current text, the formatted value and a five-digit sample, plus input padding, frame and the spin buttons.
             string text = new[] { _input.Text, Settings.Format(Value) ?? "", "00000" }.MaxBy(item => item.Length)!;
             var typeface = new Typeface(_input.FontFamily, _input.FontStyle, _input.FontWeight, _input.FontStretch);
             double textWidth = new FormattedText(text, Settings.Culture, FlowDirection, typeface, _input.FontSize,
                 Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip).WidthIncludingTrailingWhitespace;
-            return Math.Ceiling(textWidth) + 16 + 4 + 2 * ButtonSize + 4 + 8;
+            return Math.Ceiling(textWidth) + 16 + 3 + (Options.SpinButtons == SpinButtonStyle.PlusMinus ? 2 * ButtonSize : StackedButtonWidth) + 4 + 8;
         }
     }
 

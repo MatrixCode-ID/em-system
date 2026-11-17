@@ -28,7 +28,7 @@ public sealed partial class MatrixGrid
     private void BuildFilterSurfaces()
     {
         _filterEditors.Clear();
-        _autoFilter = new Canvas { Height = 44, HorizontalAlignment = HorizontalAlignment.Left };
+        _autoFilter = new Canvas { Height = 48, HorizontalAlignment = HorizontalAlignment.Left };
         _autoFilterScroll = new ScrollViewer
         {
             Content = _autoFilter, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
@@ -114,7 +114,7 @@ public sealed partial class MatrixGrid
             field.Width = Math.Max(44, width - 8);
             Panel.SetZIndex(field, column.IsFrozen ? 1 : 0);
             Canvas.SetLeft(field, left + 4);
-            Canvas.SetTop(field, 7);
+            Canvas.SetTop(field, 6);
         }
         if (ViewportWidth > 0 && double.IsFinite(ViewportWidth))
         {
@@ -140,7 +140,7 @@ public sealed partial class MatrixGrid
         var editor = EditorFactory.Create(settings);
         editor.EditValue = existing is null ? null : ObjectRows.Unwrap(existing.Operand);
         editor.Element.MinHeight = 0;
-        editor.Element.Height = 30;
+        editor.Element.Height = 36;
         AutomationProperties.SetName(editor.Element, $"Filter {column.Header}");
 
         void Apply(object? value)
@@ -174,7 +174,7 @@ public sealed partial class MatrixGrid
         TrackGridMenu(menu);
         menu.Placement = PlacementMode.Bottom;
         operation.Click += (_, _) => menu.IsOpen = true;
-        var field = new DockPanel { Height = 30 };
+        var field = new DockPanel { Height = 36 };
         DockPanel.SetDock(operation, Dock.Left);
         field.Children.Add(operation);
         field.Children.Add(editor.Element);

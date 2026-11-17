@@ -15,6 +15,10 @@ public sealed record NumericSettings : EditorSettings
     public string? EditFormat { get; init; }
     /// <summary>Gets whether numbers with a fractional part are accepted. The default is true; false accepts whole numbers only.</summary>
     public bool AllowDecimals { get; init; } = true;
+    /// <summary>Gets or sets the spin button style that new settings start with. The default is <see cref="SpinButtonStyle.UpDown"/>; a host sets it once at startup to change every numeric editor that does not choose its own style.</summary>
+    public static SpinButtonStyle DefaultSpinButtons { get; set; } = SpinButtonStyle.UpDown;
+    /// <summary>Gets how the spin buttons are shown. The default is <see cref="DefaultSpinButtons"/> at the time the settings are created.</summary>
+    public SpinButtonStyle SpinButtons { get; init; } = DefaultSpinButtons;
 
     /// <inheritdoc/>
     protected override EditorResult ParseValue(string text)
