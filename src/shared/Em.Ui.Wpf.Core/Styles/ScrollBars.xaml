@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
    <!--
-      A scroll bar is a thin rounded thumb on a transparent track, with no arrow buttons. The thumb
+      A scroll bar is a rounded thumb, wide enough to drag comfortably, on a transparent track, with no arrow buttons. The thumb
       is the translucent outline grey, so it reads on the light and the dark theme alike.
 
       The stock WPF scroll bar paints its track and arrows from system colours, which stay light
@@ -16,7 +16,7 @@
    </ResourceDictionary.MergedDictionaries>
 
    <ControlTemplate x:Key="materialScrollThumbTemplate" TargetType="Thumb">
-      <Border x:Name="thumb" Margin="2" CornerRadius="3" Background="{StaticResource outlineStrongBrush}" />
+      <Border x:Name="thumb" Margin="3" CornerRadius="5" Background="{StaticResource outlineStrongBrush}" />
       <ControlTemplate.Triggers>
          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="thumb" Property="Background" Value="{StaticResource outlineBrush}" /></Trigger>
          <Trigger Property="IsDragging" Value="True"><Setter TargetName="thumb" Property="Background" Value="{StaticResource outlineStrongBrush}" /></Trigger>
@@ -29,7 +29,7 @@
    </ControlTemplate>
 
    <Style x:Key="materialVerticalScrollBarStyle" TargetType="ScrollBar">
-      <Setter Property="Width" Value="10" />
+      <Setter Property="Width" Value="16" />
       <Setter Property="MinWidth" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Template">
@@ -41,7 +41,7 @@
                                    Template="{StaticResource materialScrollPageTemplate}" />
                   </Track.DecreaseRepeatButton>
                   <Track.Thumb>
-                     <Thumb MinHeight="18" Template="{StaticResource materialScrollThumbTemplate}" />
+                     <Thumb MinHeight="32" Template="{StaticResource materialScrollThumbTemplate}" />
                   </Track.Thumb>
                   <Track.IncreaseRepeatButton>
                      <RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False"
@@ -63,7 +63,7 @@
                           Template="{StaticResource materialScrollPageTemplate}" />
          </Track.DecreaseRepeatButton>
          <Track.Thumb>
-            <Thumb MinWidth="18" Template="{StaticResource materialScrollThumbTemplate}" />
+            <Thumb MinWidth="32" Template="{StaticResource materialScrollThumbTemplate}" />
          </Track.Thumb>
          <Track.IncreaseRepeatButton>
             <RepeatButton Command="ScrollBar.PageRightCommand" Focusable="False"
@@ -76,7 +76,7 @@
    </ControlTemplate>
 
    <Style x:Key="materialHorizontalScrollBarStyle" TargetType="ScrollBar">
-      <Setter Property="Height" Value="10" />
+      <Setter Property="Height" Value="16" />
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Template" Value="{StaticResource materialHorizontalScrollBarTemplate}" />
@@ -88,7 +88,7 @@
          <Trigger Property="Orientation" Value="Horizontal">
             <Setter Property="Width" Value="Auto" />
             <Setter Property="MinWidth" Value="0" />
-            <Setter Property="Height" Value="10" />
+            <Setter Property="Height" Value="16" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="Template" Value="{StaticResource materialHorizontalScrollBarTemplate}" />
          </Trigger>
