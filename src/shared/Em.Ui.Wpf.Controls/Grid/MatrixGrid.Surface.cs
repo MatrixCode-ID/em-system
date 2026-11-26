@@ -42,8 +42,15 @@ public sealed partial class MatrixGrid
         var totalFooter = BuildTotalFooter();
         BuildFilterSurfaces();
 
+        // The list carries its own style, template and items panel, so a host theme that restyles standard controls
+        // when it switches (implicit or theme styles) cannot replace the scroll viewer the grid tracks or the
+        // virtualizing panel the rows are laid out on.
         _list = new ListBox
         {
+            Style = CreateListStyle(),
+            OverridesDefaultStyle = true,
+            Template = CreateListTemplate(),
+            ItemsPanel = CreateListPanel(),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
             Focusable = false,
@@ -113,6 +120,31 @@ public sealed partial class MatrixGrid
         _surfaceHost.Children.Add(_waiter);
         return _surfaceHost;
     }
+
+    private static Style CreateListStyle() => new(typeof(ListBox));
+
+    private static ControlTemplate CreateListTemplate()
+    {
+        var presenter = new FrameworkElementFactory(typeof(ItemsPresenter));
+        var scroll = new FrameworkElementFactory(typeof(ScrollViewer));
+        scroll.SetValue(FocusableProperty, false);
+        scroll.SetValue(ScrollViewer.PaddingProperty, new TemplateBindingExtension(PaddingProperty));
+        scroll.SetValue(ScrollViewer.CanContentScrollProperty, new TemplateBindingExtension(ScrollViewer.CanContentScrollProperty));
+        scroll.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty,
+            new TemplateBindingExtension(ScrollViewer.HorizontalScrollBarVisibilityProperty));
+        scroll.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty,
+            new TemplateBindingExtension(ScrollViewer.VerticalScrollBarVisibilityProperty));
+        scroll.AppendChild(presenter);
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(BackgroundProperty));
+        border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(BorderBrushProperty));
+        border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(BorderThicknessProperty));
+        border.SetValue(SnapsToDevicePixelsProperty, true);
+        border.AppendChild(scroll);
+        return new ControlTemplate(typeof(ListBox)) { VisualTree = border };
+    }
+
+    private static ItemsPanelTemplate CreateListPanel() => new(new FrameworkElementFactory(typeof(VirtualizingStackPanel)));
 
     private static Style CreateRowContainerStyle()
     {
