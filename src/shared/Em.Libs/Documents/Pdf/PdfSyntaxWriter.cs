@@ -14,7 +14,12 @@ internal sealed class PdfSyntaxWriter
     private readonly List<long> _offsets;
     private long _position;
 
-    public PdfSyntaxWriter(Stream destination, int objectCount)
+    public PdfSyntaxWriter(Stream destination, int objectCount) : this(destination, objectCount, "1.7")
+    {
+    }
+
+    /// <summary>Starts a file whose header names <paramref name="version"/> (for example 1.7 or 2.0).</summary>
+    public PdfSyntaxWriter(Stream destination, int objectCount, string version)
     {
         if (destination.CanSeek && destination.Position != 0)
             throw new ArgumentException("The destination must begin at position zero.", nameof(destination));
@@ -29,6 +34,24 @@ internal sealed class PdfSyntaxWriter
         Begin(id);
         WriteAscii(body);
         WriteAscii("\nendobj\n");
+    }
+
+    /// <summary>Writes an object whose serialized body is given as bytes (it may hold binary strings).</summary>
+    public void Object(int id, ReadOnlySpan<byte> body)
+    {
+        Begin(id);
+        Write(body);
+        WriteAscii("\nendobj\n");
+    }
+
+    /// <summary>Writes a stream object with its dictionary and its data exactly as given (already encoded).</summary>
+    public void RawStream(int id, ReadOnlySpan<byte> dictionary, ReadOnlySpan<byte> data)
+    {
+        Begin(id);
+        Write(dictionary);
+        WriteAscii("\nstream\n");
+        Write(data);
+        WriteAscii("\nendstream\nendobj\n");
     }
 
     public void Stream(int id, ReadOnlySpan<byte> data, string dictionary = "") =>
@@ -52,7 +75,11 @@ internal sealed class PdfSyntaxWriter
         WriteAscii("\nendstream\nendobj\n");
     }
 
-    public void Finish(int catalog, int info)
+    public void Finish(int catalog, int info) =>
+        Finish(Encoding.ASCII.GetBytes(FormattableString.Invariant($"/Root {catalog} 0 R /Info {info} 0 R")));
+
+    /// <summary>Writes the cross-reference table and a trailer holding /Size and <paramref name="entries"/>.</summary>
+    public void Finish(ReadOnlySpan<byte> entries)
     {
         long start = _position;
         WriteAscii(FormattableString.Invariant($"xref\n0 {_offsets.Count}\n0000000000 65535 f \n"));
@@ -62,8 +89,9 @@ internal sealed class PdfSyntaxWriter
                 throw new InvalidOperationException("The PDF cross-reference offset is outside the supported range.");
             WriteAscii(offset.ToString("D10", CultureInfo.InvariantCulture) + " 00000 n \n");
         }
-        WriteAscii(FormattableString.Invariant(
-            $"trailer\n<< /Size {_offsets.Count} /Root {catalog} 0 R /Info {info} 0 R >>\nstartxref\n{start}\n%%EOF\n"));
+        WriteAscii(FormattableString.Invariant($"trailer\n<< /Size {_offsets.Count} "));
+        Write(entries);
+        WriteAscii(FormattableString.Invariant($" >>\nstartxref\n{start}\n%%EOF\n"));
     }
 
     private void Begin(int id)
