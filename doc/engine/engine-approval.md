@@ -13,7 +13,10 @@ code are both complete.
 
 For a new SQL Server database, run `tables/010-core.sql`, then `tables/020-approval.sql`, followed by
 `views/vi_ApprovalRequestStatus.sql`. Existing installations use
-`updates/20261017-ApprovalRedesign.sql`, then the status view.
+`updates/20261017-ApprovalRedesign.sql`, then the status view. Databases created before December 2026
+also run `updates/20261202-ApprovalAttachmentLink.sql` (MySQL: the file of the same name under
+`doc/sqlscript/mysql/updates/`), which adds the nullable linked-object columns to the attachment table and
+is safe to run again.
 
 The upgrade **discards old approval requests and their children**, removes their document-type foreign
 key, and creates the new schema. It preserves the application's document-type table. Re-running the
@@ -329,6 +332,33 @@ streaming. Files are linked to a request and optionally one of its comments, wit
 The upload client sends one `ApprovalAttachmentUpload` payload and a raw stream. Download and PDF
 preview check visibility of the owning request. Without object storage, attachment writes return 409
 and the upload controls are hidden.
+
+### Linking existing objects
+
+A module whose files already live in object storage can attach them without a copy. Linking is
+server-side only; there is no HTTP action for it. Resolve `IApprovalEngine` in the module's backend and
+pass the bucket name, the object id (`StoreObjectInfo.Id`) and the version:
+
+```csharp
+var engine = GetService<IApprovalEngine>()!;
+var requestId = await engine.RequestAsync("Purchase Order", orderId, summary, ct);
+await engine.LinkAttachmentAsync(new ApprovalAttachmentLink(requestId, "orders-files", file.Id, file.Version,
+   Name: "quotation.pdf"), ct);
+```
+
+- The caller must be able to view the request, as for uploads. The module checks that the object
+  belongs to the record the request is about; the engine does not know that relation.
+- The version is locked when linking. Signers always read that version, even after newer versions are
+  added. A delete-marker version is rejected with 400; an unknown bucket, object or version returns 404.
+- `Name` defaults to the last segment of the object key. The size comes from the linked version.
+- The row stores the bucket in `cApprovalRequestAttachmentBucket` and the object id in `cStoreObjectId`,
+  next to the key and version. Both columns are `NULL` for uploaded files in `approval-attachments`.
+- Linked attachments appear in the attachment panel like uploads and use the same download and
+  preview action, with the same visibility check. When the locked version was purged, the bucket was
+  removed or the key now belongs to another object, the read returns 410 "File no longer available."
+- The engine never deletes a linked object, neither when a request is voided nor when its attachment
+  rows go away. The object's lifetime, retention and policy remain the owning module's concern; purging
+  the version breaks the approval's file.
 
 MY TASKS groups waiting requests by `(kind, name)`. Data counts use the root's decision check; System
 counts use candidates of active steps. Opening a group resolves its registered wrapper, with an engine-editor fallback. Counts disappear when

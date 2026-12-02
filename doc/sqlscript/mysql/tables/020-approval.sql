@@ -148,6 +148,8 @@ CREATE TABLE IF NOT EXISTS `ta_ApprovalRequestAttachment` (
    `cApprovalRequestAttachmentId` char(26) NOT NULL,
    `cApprovalRequestId` char(26) NOT NULL,
    `cApprovalRequestCommentId` char(26) NULL,
+   `cApprovalRequestAttachmentBucket` varchar(63) NULL,
+   `cStoreObjectId` char(26) NULL,
    `cApprovalRequestAttachmentKey` varchar(400) NOT NULL,
    `cApprovalRequestAttachmentVersion` int NOT NULL,
    `cApprovalRequestAttachmentName` varchar(255) NOT NULL,

@@ -156,6 +156,8 @@ CREATE TABLE [dbo].[ta_ApprovalRequestAttachment] (
    [cApprovalRequestAttachmentId] char(26) NOT NULL,
    [cApprovalRequestId] char(26) NOT NULL,
    [cApprovalRequestCommentId] char(26) NULL,
+   [cApprovalRequestAttachmentBucket] varchar(63) NULL,
+   [cStoreObjectId] char(26) NULL,
    [cApprovalRequestAttachmentKey] nvarchar(400) NOT NULL,
    [cApprovalRequestAttachmentVersion] int NOT NULL,
    [cApprovalRequestAttachmentName] nvarchar(255) NOT NULL,

@@ -305,6 +305,67 @@ public sealed class ApprovalRedesignTests(SqlServerDatabase database) {
    }
 
    [Fact]
+   public async Task LinkedAttachments_ReadLockedSourceVersionWithoutCopyAndFailCleanlyWhenGone() {
+      await using var storage = await ObjectStoreFixture.CreateAsync(database, Ct);
+      var source = await storage.AddBucketAsync(Ct);
+      var engineBucket = await storage.AddBucketAsync(Ct);
+      await storage.NewContext().Buckets.Where(x => x.cStoreBucketName == engineBucket)
+         .ExecuteUpdateAsync(s => s.SetProperty(x => x.cStoreBucketName, "approval-attachments"), Ct);
+      var store = storage.NewStore();
+      const string key = "records/r1/quotation.pdf";
+      var first = await store.PutAsync(source, key, ObjectStoreFixture.Content("first"), ct: Ct);
+      var second = await store.PutAsync(source, key, ObjectStoreFixture.Content("second version"), ct: Ct);
+      await using var fx = await Fixture.CreateAsync(database, Ct, store);
+      string request;
+      using (var call = fx.Call(fx.Admin, admin: true)) {
+         await call.Engine.SaveSignerSettingsAsync("Test System", new SystemDefinition().Steps
+            .Select(x => new ApprovalSignerSetting(x.Name, false, fx.Decider, [])).ToArray(), Ct);
+      }
+      using (var call = fx.Call(fx.Requester)) request = await call.Engine.RequestAsync("Test System", "linked", "Linked files request", Ct);
+      string firstLink, secondLink;
+      using (var call = fx.Call(fx.Requester)) {
+         Assert.Equal(404, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.LinkAttachmentAsync(new(request, source, Ulid.NewUlid().ToString(), 1), Ct))).StatusCode);
+         Assert.Equal(404, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.LinkAttachmentAsync(new(request, "b-missing", first.Id, 1), Ct))).StatusCode);
+         Assert.Equal(404, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.LinkAttachmentAsync(new(request, source, first.Id, 99), Ct))).StatusCode);
+         Assert.Equal(400, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.LinkAttachmentAsync(new(request, source, first.Id, 0), Ct))).StatusCode);
+         Assert.Equal(400, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.LinkAttachmentAsync(new(request, source, first.Id, 1, CommentId: "unknown-comment"), Ct))).StatusCode);
+
+         var row = await call.Engine.LinkAttachmentAsync(new(request, source, first.Id, first.Version), Ct);
+         firstLink = row.cApprovalRequestAttachmentId;
+         Assert.Equal("quotation.pdf", row.cApprovalRequestAttachmentName);
+         Assert.Equal(source, row.cApprovalRequestAttachmentBucket);
+         Assert.Equal(first.Id, row.cStoreObjectId);
+         Assert.Equal(first.Size, row.cApprovalRequestAttachmentSize);
+         secondLink = (await call.Engine.LinkAttachmentAsync(new(request, source, second.Id, second.Version, Name: "latest.pdf"), Ct)).cApprovalRequestAttachmentId;
+
+         // The locked version is read, never the current one, and nothing is copied to the engine bucket.
+         Assert.Equal("first", await ObjectStoreFixture.ReadAsync(await call.Engine.AttachmentAsync(firstLink, Ct), Ct));
+         Assert.Equal("second version", await ObjectStoreFixture.ReadAsync(await call.Engine.AttachmentAsync(secondLink, Ct), Ct));
+         Assert.Empty((await store.ListAsync("approval-attachments", ct: Ct)).Objects);
+         var detail = await call.Engine.DetailAsync(request, Ct);
+         Assert.Equal(2, detail.Attachments.Length);
+
+         var marker = await store.DeleteAsync(source, key, Ct);
+         Assert.Equal(400, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.LinkAttachmentAsync(new(request, source, first.Id, marker.Version), Ct))).StatusCode);
+      }
+      using (var call = fx.Call(fx.Backup)) {
+         Assert.Equal(403, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.LinkAttachmentAsync(new(request, source, first.Id, first.Version), Ct))).StatusCode);
+         Assert.Equal(403, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.AttachmentAsync(firstLink, Ct))).StatusCode);
+      }
+      await store.PurgeVersionAsync(source, key, first.Version, Ct);
+      using (var call = fx.Call(fx.Requester)) {
+         var gone = await Assert.ThrowsAsync<ActionException>(() => call.Engine.AttachmentAsync(firstLink, Ct));
+         Assert.Equal(410, gone.StatusCode);
+         Assert.Equal("File no longer available.", gone.Message);
+      }
+      // The key is reused by a new object after every version was purged: the old link must not read it.
+      foreach (var version in await store.VersionsAsync(source, key, Ct)) await store.PurgeVersionAsync(source, key, version.Version, Ct);
+      for (var i = 0; i < 2; i++) await store.PutAsync(source, key, ObjectStoreFixture.Content("other object " + i), ct: Ct);
+      using (var call = fx.Call(fx.Requester))
+         Assert.Equal(410, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.AttachmentAsync(secondLink, Ct))).StatusCode);
+   }
+
+   [Fact]
    public async Task BuiltInAccountsCanCommentWithoutBecomingApprovalSignersOrStoredUsers() {
       await using var fx = await Fixture.CreateAsync(database, Ct);
       string request;
@@ -405,6 +466,7 @@ public sealed class ApprovalRedesignTests(SqlServerDatabase database) {
       private static Fixture Build(Action<DbContextOptionsBuilder> core, Action<DbContextOptionsBuilder> module, IObjectStore? store) {
          var services = new ServiceCollection().AddLogging();
          if (store is not null) services.AddSingleton(store);
+         if (store is ObjectStore objectStore) services.AddSingleton(objectStore.Db);
          services.AddDbContext<ApiCoreContext>(core);
          services.AddDbContext<ModuleContext>(module);
          services.AddSingleton<RootDefinition>(); services.AddScoped<ChildDefinition>(); services.AddScoped<DynamicHandler>();

@@ -154,11 +154,51 @@ internal sealed partial class ApprovalEngine {
       }
       return row;
    }
+   public async Task<ta_ApprovalRequestAttachment> LinkAttachmentAsync(ApprovalAttachmentLink link, CancellationToken ct = default) {
+      ArgumentNullException.ThrowIfNull(link);
+      var user = await RealUserAsync(ct); await RequireViewAsync(link.RequestId, ct);
+      RequireText(link.Bucket, "Bucket", 63); RequireText(link.ObjectId, "Object id", 26);
+      if (link.Version < 1) throw new ActionException("Version must be 1 or higher.", 400);
+      if (link.Name is not null) RequireText(link.Name, "File name", 255);
+      if (link.CommentId is not null && !await db.ta_ApprovalRequestComments.AnyAsync(x => x.cApprovalRequestCommentId == link.CommentId && x.cApprovalRequestId == link.RequestId, ct))
+         throw new ActionException("The comment does not belong to this request.", 400);
+      var store = services.GetService<IObjectStore>() ?? throw new ActionException("Object storage is not enabled; attachments are unavailable.", 409);
+      var objects = services.GetService<ObjectStorageDbContext>() ?? throw new ActionException("Object storage is not enabled; attachments are unavailable.", 409);
+      var key = await (from o in objects.Objects.AsNoTracking()
+                       join b in objects.Buckets.AsNoTracking() on o.cStoreBucketId equals b.cStoreBucketId
+                       where b.cStoreBucketName == link.Bucket && o.cStoreObjectId == link.ObjectId
+                       select o.cStoreObjectKey).SingleOrDefaultAsync(ct) ?? throw new ActionException("Object not found.", 404);
+      // Goes through IObjectStore so a disabled service and the bucket rules apply as for any module read.
+      var version = (await store.VersionsAsync(link.Bucket, key, ct)).SingleOrDefault(x => x.Version == link.Version && x.ObjectId == link.ObjectId)
+         ?? throw new ActionException("Version not found.", 404);
+      if (version.IsDeleteMarker) throw new ActionException("The version is a delete marker.", 400);
+      var name = link.Name ?? key[(key.LastIndexOf('/') + 1)..];
+      RequireText(name, "File name", 255);
+      var row = new ta_ApprovalRequestAttachment {
+         cApprovalRequestAttachmentId = Id(), cApprovalRequestId = link.RequestId, cApprovalRequestCommentId = link.CommentId,
+         cApprovalRequestAttachmentBucket = link.Bucket, cStoreObjectId = link.ObjectId,
+         cApprovalRequestAttachmentKey = key, cApprovalRequestAttachmentVersion = version.Version,
+         cApprovalRequestAttachmentName = name, cApprovalRequestAttachmentSize = version.Size, cUserId = user,
+         datestamp = DateTime.Now, ustamp = DateTime.Now
+      };
+      db.ta_ApprovalRequestAttachments.Add(row); await db.SaveChangesAsync(ct);
+      return row;
+   }
    internal async Task<Stream> AttachmentAsync(string id, CancellationToken ct) {
       var row = await db.ta_ApprovalRequestAttachments.AsNoTracking().SingleOrDefaultAsync(x => x.cApprovalRequestAttachmentId == id, ct) ?? throw new ActionException("Attachment was not found.", 404);
       await RequireViewAsync(row.cApprovalRequestId, ct);
       var store = services.GetService<IObjectStore>() ?? throw new ActionException("Object storage is not enabled.", 409);
-      return (await store.OpenAsync("approval-attachments", row.cApprovalRequestAttachmentKey, row.cApprovalRequestAttachmentVersion, ct)).Content;
+      if (row.cApprovalRequestAttachmentBucket is null)
+         return (await store.OpenAsync("approval-attachments", row.cApprovalRequestAttachmentKey, row.cApprovalRequestAttachmentVersion, ct)).Content;
+      // A linked object belongs to its module: the locked version may be purged, or the key may now hold another object.
+      StoreObjectRead read;
+      try { read = await store.OpenAsync(row.cApprovalRequestAttachmentBucket, row.cApprovalRequestAttachmentKey, row.cApprovalRequestAttachmentVersion, ct); }
+      catch (ActionException e) when (e.StatusCode == 404) { throw new ActionException("File no longer available.", 410); }
+      if (read.Info.Id != row.cStoreObjectId) {
+         await read.DisposeAsync();
+         throw new ActionException("File no longer available.", 410);
+      }
+      return read.Content;
    }
    internal async Task<IReadOnlyList<ApprovalHubGroup>> HubAsync(CancellationToken ct) {
       var rows = await WaitingQuery(VisibleQuery()).Select(x => new { x.cApprovalRequestKind, x.cApprovalName, x.datestamp }).ToArrayAsync(ct);
