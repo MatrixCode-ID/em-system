@@ -1,7 +1,8 @@
 # Bersihkan warning compiler engine dan cegah regresi XML doc
 
 Tanggal: 2026-10-26, direvisi 2026-12-03 untuk eksekusi Codex
-Status: belum dieksekusi
+Status: dieksekusi 2026-12-03
+Laporan: [build-warning-cleanup.md](../../doc/report/build-warning-cleanup.md)
 Pelaksana: Codex
 
 ## Latar
