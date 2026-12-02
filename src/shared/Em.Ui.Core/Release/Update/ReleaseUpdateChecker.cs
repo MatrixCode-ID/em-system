@@ -5,7 +5,11 @@ using Em.Ui.Core.Release.Format;
 
 namespace Em.Ui.Core.Release.Update;
 
+/// <summary>Identifies the release endpoint and the signing key trusted by the application.</summary>
+/// <param name="Address">Base address used to fetch the manifest, signature, and APK.</param>
+/// <param name="PublicKey">Public key bytes used to verify the release signature.</param>
 public sealed record ReleaseUpdateSource(Uri Address, byte[] PublicKey) {
+   /// <summary>Reads the embedded release address and signing key, returning no source if either value is missing.</summary>
    public static ReleaseUpdateSource? FromAssembly(Assembly assembly) {
       var metadata = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToArray();
       var address = metadata.FirstOrDefault(a => a.Key == "EmReleaseAddress")?.Value;
@@ -17,11 +21,29 @@ public sealed record ReleaseUpdateSource(Uri Address, byte[] PublicKey) {
    }
 }
 
-public enum ReleaseUpdateStatus { UpToDate, Optional, Mandatory, NotConfigured, Failed }
+/// <summary>Outcome of checking a signed Android release.</summary>
+public enum ReleaseUpdateStatus
+{
+   /// <summary>The published version code does not exceed the installed version code.</summary>
+   UpToDate,
+   /// <summary>A newer release is available and the installed version can defer it.</summary>
+   Optional,
+   /// <summary>A newer release is available and the installed version is below the required minimum.</summary>
+   Mandatory,
+   /// <summary>The application has no configured release source.</summary>
+   NotConfigured,
+   /// <summary>The release could not be retrieved, verified, or matched to the application.</summary>
+   Failed
+}
+/// <summary>Reports the update decision and any release or error details.</summary>
+/// <param name="Status">Decision based on the installed version and verified release.</param>
+/// <param name="Manifest">Verified release manifest when the check can evaluate its Android version.</param>
+/// <param name="Error">Reason the update check failed, when applicable.</param>
 public sealed record ReleaseUpdateResult(ReleaseUpdateStatus Status, ReleaseManifest? Manifest = null, string? Error = null);
 
 /// <summary>Verifies downloaded bytes before interpreting any Android update policy.</summary>
 public sealed class ReleaseUpdateChecker(HttpClient client) {
+   /// <summary>Downloads and verifies the signed release manifest, then determines whether the installed Android package needs an update.</summary>
    public async Task<ReleaseUpdateResult> CheckAsync(ReleaseUpdateSource? source, string applicationId, long installedVersionCode, CancellationToken token = default) {
       if (source is null) return new(ReleaseUpdateStatus.NotConfigured);
       using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -52,6 +74,7 @@ public sealed class ReleaseUpdateChecker(HttpClient client) {
       return await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
    }
 
+   /// <summary>Downloads the listed APK to the destination, verifies its signed size and hash, and removes the destination if the transfer fails.</summary>
    public async Task DownloadAsync(ReleaseUpdateSource source, ReleaseManifest manifest, string destination, IProgress<double>? progress, CancellationToken token) {
       var android = manifest.Android ?? throw new InvalidOperationException("Android metadata is required.");
       var file = manifest.Find(android.FileName) ?? throw new InvalidOperationException("APK is not listed.");

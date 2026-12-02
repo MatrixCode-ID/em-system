@@ -10,7 +10,11 @@ public sealed class TenantSchedSettingClientService(IEmApp app, Func<ApiClient?>
    /// <inheritdoc />
    public Task<TenantSchedSettingRow[]> GetMeta_TenantSchedSettings(string tenantId) { Prepare(); return GetAsync<TenantSchedSettingRow[]>(nameof(GetMeta_TenantSchedSettings), tenantId); }
    /// <inheritdoc />
-   public Task<TenantSchedEffective> GetMeta_TenantSchedSetting_Effective(string tenantId, string? deptId) { Prepare(); return GetAsync<TenantSchedEffective>(nameof(GetMeta_TenantSchedSetting_Effective), tenantId, deptId); }
+   public Task<TenantSchedEffective> GetMeta_TenantSchedSetting_Effective(string tenantId, string? deptId) {
+      Prepare();
+      // A null department leaves that argument absent in the request and selects the tenant setting.
+      return GetAsync<TenantSchedEffective>(nameof(GetMeta_TenantSchedSetting_Effective), tenantId, deptId!);
+   }
    /// <inheritdoc />
    public Task<vi_TenantSchedSetting> PostGetMeta_TenantSchedSetting_Save(TenantSchedSettingSave save) { Prepare(); return PostAsync<vi_TenantSchedSetting>(nameof(PostGetMeta_TenantSchedSetting_Save), save); }
    /// <inheritdoc />

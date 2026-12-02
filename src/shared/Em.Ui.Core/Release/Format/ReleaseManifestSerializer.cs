@@ -228,9 +228,11 @@ namespace Em.Ui.Core.Release.Format
             throw new ReleaseFormatException("Invalid launcher.version.");
       }
 
+      /// <summary>Checks whether an Android application ID uses lowercase, dot-separated identifiers.</summary>
       public static bool IsApplicationId(string value) => System.Text.RegularExpressions.Regex.IsMatch(value,
          @"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$");
 
+      /// <summary>Checks whether a version string has valid Semantic Versioning syntax.</summary>
       public static bool IsSemanticVersion(string value) => System.Text.RegularExpressions.Regex.IsMatch(value,
          @"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$");
 
