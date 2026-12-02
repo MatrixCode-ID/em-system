@@ -321,8 +321,12 @@ column of cards: the engine places it inside a vertical scroll, so it must not s
   the decision is sent.
 - **Preview** writes the module's PDF to the app cache and hands it to the device's PDF viewer
   (`Launcher.OpenAsync`); the client has no PDF renderer of its own.
-- Not on mobile: void, reinstate, withdraw, attachments, signer settings, and approving a Data
-  request whose values changed meanwhile (resolve the conflict on the desktop client).
+- **Attachments** of the request, uploaded or linked, are listed read-only with a file-type icon, the
+  name and the size. Tapping one downloads it through `GetMeta_ApprovalAttachment` (the same
+  request-visibility check as on the desktop) into the app cache and opens it with an app of the device
+  (`Launcher.OpenAsync`). A link whose version is gone shows "File no longer available."
+- Not on mobile: void, reinstate, withdraw, uploading or removing attachments, signer settings, and
+  approving a Data request whose values changed meanwhile (resolve the conflict on the desktop client).
 
 ## Attachments and hub
 
@@ -350,12 +354,29 @@ await engine.LinkAttachmentAsync(new ApprovalAttachmentLink(requestId, "orders-f
   belongs to the record the request is about; the engine does not know that relation.
 - The version is locked when linking. Signers always read that version, even after newer versions are
   added. A delete-marker version is rejected with 400; an unknown bucket, object or version returns 404.
-- `Name` defaults to the last segment of the object key. The size comes from the linked version.
+- `Name` is the displayed file name, typically the module's own attachment name. The extension of the
+  object key is appended when the name does not already end with it (`Site photo` for `files/b.png`
+  becomes `Site photo.png`). Without a name, the last segment of the key is used. The size comes from
+  the linked version.
+- Leave `CommentId` empty so the file appears in the request's attachment panel for every signer.
 - The row stores the bucket in `cApprovalRequestAttachmentBucket` and the object id in `cStoreObjectId`,
   next to the key and version. Both columns are `NULL` for uploaded files in `approval-attachments`.
 - Linked attachments appear in the attachment panel like uploads and use the same download and
   preview action, with the same visibility check. When the locked version was purged, the bucket was
   removed or the key now belongs to another object, the read returns 410 "File no longer available."
+- `RemoveLinkedAttachmentAsync(attachmentId)` removes one link and `RemoveLinkedAttachmentsAsync(requestId)`
+  removes every link of a request, returning the count. Both work on voided requests, need view access to
+  the request, and only delete the link rows: uploaded attachments stay (removing one by id returns 400)
+  and the object in object storage is untouched. A module that restarts an approval voids the old
+  request, removes its links, then links the files again to the new request:
+
+  ```csharp
+  await engine.VoidAsync(oldRequestId, reason, ct);
+  await engine.RemoveLinkedAttachmentsAsync(oldRequestId, ct);
+  var newRequestId = await engine.RequestAsync("Purchase Order", orderId, summary, ct);
+  foreach (var file in files)
+     await engine.LinkAttachmentAsync(new(newRequestId, "orders-files", file.Id, file.Version, Name: file.Title), ct);
+  ```
 - The engine never deletes a linked object, neither when a request is voided nor when its attachment
   rows go away. The object's lifetime, retention and policy remain the owning module's concern; purging
   the version breaks the approval's file.

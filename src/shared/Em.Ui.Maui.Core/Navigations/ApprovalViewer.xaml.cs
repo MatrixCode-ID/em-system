@@ -160,6 +160,43 @@ namespace Em.Ui.Maui.Navigations
       public string Glyph => string.IsNullOrEmpty(Decision) ? FontIcons.Comment : FontIcons.PenNib;
    }
 
+   /// <summary>One attachment of the request: uploaded on the desktop or linked by the module from object storage.</summary>
+   public sealed class ApprovalAttachmentVm : MvvmModelBase
+   {
+      private readonly ApprovalViewerVm _owner;
+
+      public ApprovalAttachmentVm(ApprovalViewerVm owner, ta_ApprovalRequestAttachment row) {
+         _owner = owner;
+         Row = row;
+         RegisterCommand(nameof(OpenCommand), OpenCommand);
+      }
+
+      /// <summary>The attachment row returned with the request.</summary>
+      public ta_ApprovalRequestAttachment Row { get; }
+
+      /// <summary>The displayed file name.</summary>
+      public string Name => Row.cApprovalRequestAttachmentName;
+
+      /// <summary>The file size in a readable unit.</summary>
+      public string SizeText => ApprovalTexts.Size(Row.cApprovalRequestAttachmentSize);
+
+      /// <summary>What a screen reader announces for the row.</summary>
+      public string OpenCaption => $"Open {Name}, {SizeText}";
+
+      /// <summary>An icon for the file type, taken from the name's extension.</summary>
+      public string Glyph => Path.GetExtension(Name).ToLowerInvariant() switch {
+         ".pdf" => FontIcons.FilePdf,
+         ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp" or ".heic" or ".tif" or ".tiff" => FontIcons.FileImage,
+         ".doc" or ".docx" or ".odt" or ".rtf" => FontIcons.FileWord,
+         ".xls" or ".xlsx" or ".ods" or ".csv" => FontIcons.FileExcel,
+         ".zip" or ".7z" or ".rar" or ".gz" => FontIcons.FileZipper,
+         ".txt" or ".md" => FontIcons.FileLines,
+         _ => FontIcons.File
+      };
+
+      public Task OpenCommand() => _owner.OpenAttachmentAsync(this);
+   }
+
    /// <summary>View model of <see cref="ApprovalViewer"/>; every action follows the server-returned rights.</summary>
    public sealed class ApprovalViewerVm : MvvmModelBase
    {
@@ -214,6 +251,15 @@ namespace Em.Ui.Maui.Navigations
 
       /// <summary>Proposed changes of a Data request.</summary>
       public ObservableCollection<ApprovalFieldChangeVm> Fields { get; } = [];
+
+      /// <summary>Files of the request, read-only on mobile.</summary>
+      public ObservableCollection<ApprovalAttachmentVm> Attachments { get; } = [];
+
+      /// <summary>Whether the request has files.</summary>
+      public bool HasAttachments => Attachments.Count > 0;
+
+      /// <summary>The attachment heading and its item count.</summary>
+      public string AttachmentsCaption => "Attachments (" + Attachments.Count.ToString(System.Globalization.CultureInfo.GetCultureInfo("en-US")) + ")";
 
       /// <summary>Comments and decisions in time order.</summary>
       public ObservableCollection<ApprovalCommentItemVm> Comments { get; } = [];
@@ -363,6 +409,26 @@ namespace Em.Ui.Maui.Navigations
 
       public bool PreviewCommandAllowed() => !IsBusy && HasPreview;
 
+      /// <summary>
+      /// Downloads one attachment through the request-visibility check of the server, writes it to the app cache
+      /// and hands it to an app of the device that opens its type.
+      /// </summary>
+      public Task OpenAttachmentAsync(ApprovalAttachmentVm item) => RunAsync(async () => {
+         var row = item.Row;
+         var folder = Path.Combine(FileSystem.CacheDirectory, "approval-attachments", row.cApprovalRequestAttachmentId);
+         if (Directory.Exists(folder)) Directory.Delete(folder, true);
+         Directory.CreateDirectory(folder);
+         var name = string.Concat(row.cApprovalRequestAttachmentName.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
+         var path = Path.Combine(folder, name.Length == 0 ? "attachment" : name);
+         await using (var stream = await Service.GetMeta_ApprovalAttachment(row.cApprovalRequestAttachmentId))
+         await using (var file = File.Create(path)) {
+            await stream.CopyToAsync(file);
+         }
+
+         // The content type follows the file extension; the device picks the app that opens it.
+         await Launcher.Default.OpenAsync(new OpenFileRequest(row.cApprovalRequestAttachmentName, new ReadOnlyFile(path)));
+      });
+
       /// <summary>Reloads the request from the server.</summary>
       public Task RefreshAsync() => RunAsync(LoadAsync, loading: true);
 
@@ -401,7 +467,7 @@ namespace Em.Ui.Maui.Navigations
             var page = await Service.PostGetMeta_ApprovalRequests(new(_filter.Kind, _filter.Name, WaitingForMeOnly: _filter.WaitingForMeOnly, Page: _page, PageSize: 1, OldestFirst: true));
             _total = page.Total; RequestId = page.Items.FirstOrDefault()?.cApprovalRequestId;
          }
-         if (string.IsNullOrEmpty(RequestId)) { Detail = null; ModuleView = null; Steps.Clear(); Comments.Clear(); Error = "No approval requests match the current filters."; RaiseState(); return; }
+         if (string.IsNullOrEmpty(RequestId)) { Detail = null; ModuleView = null; Steps.Clear(); Comments.Clear(); Attachments.Clear(); Error = "No approval requests match the current filters."; RaiseState(); return; }
          var version = ++_version;
          var detail = await Service.GetMeta_ApprovalRequest(RequestId);
          if (_released || version != _version) return;
@@ -410,9 +476,11 @@ namespace Em.Ui.Maui.Navigations
          Steps.Clear();
          Fields.Clear();
          Comments.Clear();
+         Attachments.Clear();
          SelectedStep = null;
 
          foreach (var field in detail.Fields) Fields.Add(new ApprovalFieldChangeVm(field));
+         foreach (var attachment in detail.Attachments.OrderBy(x => x.datestamp)) Attachments.Add(new ApprovalAttachmentVm(this, attachment));
 
          var comments = detail.Comments
             .Select(x => new ApprovalCommentItemVm(UserName(x.cUserId), x.datestamp, x.cApprovalRequestCommentText, string.Empty))
@@ -496,7 +564,7 @@ namespace Em.Ui.Maui.Navigations
                      nameof(Caption), nameof(Summary), nameof(SubSummary), nameof(HasSubSummary), nameof(Status),
                      nameof(LevelText), nameof(RequestedText), nameof(HasSteps), nameof(HasFields), nameof(HasNoComments),
                      nameof(HasPreview), nameof(CanDecide), nameof(DecisionCaption), nameof(ApproveText),
-                     nameof(HasPaging), nameof(HasDetail), nameof(CommentsCaption)
+                     nameof(HasPaging), nameof(HasDetail), nameof(CommentsCaption), nameof(HasAttachments), nameof(AttachmentsCaption)
                   })
             NotifyChanged(property);
          foreach (var command in Commands) command.RaiseCanExecuteChanged();

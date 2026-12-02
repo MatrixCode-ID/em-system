@@ -81,6 +81,27 @@
        </VerticalStackLayout>
       </VerticalStackLayout>
      </Border>
+     <Border Style="{StaticResource approvalSectionStyle}" IsVisible="{Binding HasAttachments}">
+      <VerticalStackLayout Spacing="12">
+       <Label Text="{Binding AttachmentsCaption}" Style="{StaticResource approvalSectionTitleStyle}" SemanticProperties.HeadingLevel="Level2" />
+       <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding Attachments}">
+        <BindableLayout.ItemTemplate><DataTemplate>
+         <Grid ColumnDefinitions="32,*,Auto" ColumnSpacing="12" Padding="0,10" MinimumHeightRequest="48"
+          SemanticProperties.Description="{Binding OpenCaption}" SemanticProperties.Hint="Opens the file in an app of this device">
+          <Grid.GestureRecognizers><TapGestureRecognizer Command="{Binding Commands[OpenCommand]}" /></Grid.GestureRecognizers>
+          <controls:FontIcon Glyph="{Binding Glyph}" IconSize="22" VerticalOptions="Center" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False"
+           TintColor="{AppThemeBinding Light={StaticResource primaryLight}, Dark={StaticResource primaryDark}}" />
+          <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center" InputTransparent="True">
+           <Label Text="{Binding Name}" Style="{StaticResource labelLargeTextStyle}" LineHeight="1" LineBreakMode="TailTruncation" MaxLines="1" />
+           <Label Text="{Binding SizeText}" Style="{StaticResource supportTextStyle}" LineHeight="1" />
+          </VerticalStackLayout>
+          <controls:IconButton Grid.Column="2" Glyph="{x:Static controls:FontIcons.ArrowUpRightFromSquare}" VerticalOptions="Center" Command="{Binding Commands[OpenCommand]}"
+           SemanticProperties.Description="{Binding OpenCaption}" TintColor="{AppThemeBinding Light={StaticResource primaryLight}, Dark={StaticResource primaryDark}}" />
+         </Grid>
+        </DataTemplate></BindableLayout.ItemTemplate>
+       </VerticalStackLayout>
+      </VerticalStackLayout>
+     </Border>
      <Border Style="{StaticResource approvalSectionStyle}">
       <VerticalStackLayout Spacing="12">
        <Label Text="{Binding CommentsCaption}" Style="{StaticResource approvalSectionTitleStyle}" SemanticProperties.HeadingLevel="Level2" />

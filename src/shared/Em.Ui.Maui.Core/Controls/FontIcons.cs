@@ -114,6 +114,20 @@
       /// <summary>A tray, the mark of an inbox of requests.</summary>
       public const string Inbox = "";
 
+      /// <summary>An arrow leaving a square: opens content in another app.</summary>
+      public const string ArrowUpRightFromSquare = "";
+      /// <summary>A paper clip, the mark of attachments.</summary>
+      public const string Paperclip = "";
+      /// <summary>A file of any other type.</summary>
+      public const string File = "";
+      /// <summary>An image file.</summary>
+      public const string FileImage = "";
+      /// <summary>A word-processing document.</summary>
+      public const string FileWord = "";
+      /// <summary>A spreadsheet.</summary>
+      public const string FileExcel = "";
+      /// <summary>A compressed archive.</summary>
+      public const string FileZipper = "";
       /// <summary>A document with text lines.</summary>
       public const string FileLines = "\uf15c";
       /// <summary>A calendar date.</summary>

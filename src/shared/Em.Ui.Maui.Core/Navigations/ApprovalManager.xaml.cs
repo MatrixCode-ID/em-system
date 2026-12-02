@@ -303,5 +303,12 @@ namespace Em.Ui.Maui.Navigations
       };
 
       public static string Time(DateTime value) => value.ToString("dd-MMM-yyyy HH:mm", CultureInfo.InvariantCulture);
+
+      public static string Size(long bytes) => bytes switch {
+         < 1024 => bytes.ToString(CultureInfo.InvariantCulture) + " B",
+         < 1024 * 1024 => (bytes / 1024d).ToString("0.#", CultureInfo.InvariantCulture) + " KB",
+         < 1024L * 1024 * 1024 => (bytes / (1024d * 1024)).ToString("0.#", CultureInfo.InvariantCulture) + " MB",
+         _ => (bytes / (1024d * 1024 * 1024)).ToString("0.##", CultureInfo.InvariantCulture) + " GB"
+      };
    }
 }

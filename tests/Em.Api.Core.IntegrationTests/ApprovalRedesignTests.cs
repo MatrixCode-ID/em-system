@@ -365,6 +365,57 @@ public sealed class ApprovalRedesignTests(SqlServerDatabase database) {
          Assert.Equal(410, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.AttachmentAsync(secondLink, Ct))).StatusCode);
    }
 
+   [Theory]
+   [InlineData(null, "records/r1/quotation.pdf", "quotation.pdf")]
+   [InlineData("Supplier quotation", "records/r1/quotation.pdf", "Supplier quotation.pdf")]
+   [InlineData("Supplier quotation.PDF", "records/r1/quotation.pdf", "Supplier quotation.PDF")]
+   [InlineData("Scan", "records/r1/scan", "Scan")]
+   public void LinkedAttachmentName_AppendsTheObjectExtensionWhenMissing(string? name, string key, string expected) =>
+      Assert.Equal(expected, ApprovalEngine.LinkName(name, key));
+
+   [Fact]
+   public async Task LinkedAttachments_CanBeRemovedFromVoidedRequestsWithoutTouchingObjectsOrUploads() {
+      await using var storage = await ObjectStoreFixture.CreateAsync(database, Ct);
+      var source = await storage.AddBucketAsync(Ct);
+      var engineBucket = await storage.AddBucketAsync(Ct);
+      await storage.NewContext().Buckets.Where(x => x.cStoreBucketName == engineBucket)
+         .ExecuteUpdateAsync(s => s.SetProperty(x => x.cStoreBucketName, "approval-attachments"), Ct);
+      var store = storage.NewStore();
+      var a = await store.PutAsync(source, "files/a.pdf", ObjectStoreFixture.Content("a"), ct: Ct);
+      var b = await store.PutAsync(source, "files/b.png", ObjectStoreFixture.Content("b"), ct: Ct);
+      await using var fx = await Fixture.CreateAsync(database, Ct, store);
+      using (var call = fx.Call(fx.Admin, admin: true)) {
+         await call.Engine.SaveSignerSettingsAsync("Test System", new SystemDefinition().Steps
+            .Select(x => new ApprovalSignerSetting(x.Name, false, fx.Decider, [])).ToArray(), Ct);
+      }
+      string request, uploaded, single;
+      using (var call = fx.Call(fx.Requester)) {
+         request = await call.Engine.RequestAsync("Test System", "relink", "Relinked files request", Ct);
+         single = (await call.Engine.LinkAttachmentAsync(new(request, source, a.Id, a.Version, Name: "Contract"), Ct)).cApprovalRequestAttachmentId;
+         var named = await call.Engine.LinkAttachmentAsync(new(request, source, b.Id, b.Version, Name: "Site photo"), Ct);
+         Assert.Equal("Site photo.png", named.cApprovalRequestAttachmentName);
+         Assert.Null(named.cApprovalRequestCommentId);
+         await call.Engine.LinkAttachmentAsync(new(request, source, a.Id, a.Version), Ct);
+         uploaded = (await call.Engine.AttachAsync(new(request, null, "upload.txt"), ObjectStoreFixture.Content("upload"), Ct)).cApprovalRequestAttachmentId;
+      }
+      using (var call = fx.Call(fx.Backup)) {
+         Assert.Equal(403, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.RemoveLinkedAttachmentAsync(single, Ct))).StatusCode);
+         Assert.Equal(403, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.RemoveLinkedAttachmentsAsync(request, Ct))).StatusCode);
+      }
+      using (var call = fx.Call(fx.Requester)) {
+         Assert.Equal(404, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.RemoveLinkedAttachmentAsync(Ulid.NewUlid().ToString(), Ct))).StatusCode);
+         Assert.Equal(400, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.RemoveLinkedAttachmentAsync(uploaded, Ct))).StatusCode);
+         await call.Engine.RemoveLinkedAttachmentAsync(single, Ct);
+         await call.Engine.VoidAsync(request, "Approval restarted with new files", Ct);
+         Assert.Equal(2, await call.Engine.RemoveLinkedAttachmentsAsync(request, Ct));
+         Assert.Equal(0, await call.Engine.RemoveLinkedAttachmentsAsync(request, Ct));
+         var remaining = await call.Core.ta_ApprovalRequestAttachments.Where(x => x.cApprovalRequestId == request).ToArrayAsync(Ct);
+         Assert.Equal(uploaded, Assert.Single(remaining).cApprovalRequestAttachmentId);
+      }
+      Assert.Equal(2, (await store.ListAsync(source, ct: Ct)).Objects.Length);
+      Assert.Equal("a", await ObjectStoreFixture.ReadAsync((await store.OpenAsync(source, "files/a.pdf", a.Version, Ct)).Content, Ct));
+   }
+
    [Fact]
    public async Task BuiltInAccountsCanCommentWithoutBecomingApprovalSignersOrStoredUsers() {
       await using var fx = await Fixture.CreateAsync(database, Ct);

@@ -29,6 +29,21 @@ public interface IApprovalEngine {
    /// access to the request, 404 for an unknown bucket, object or version and 409 when object storage is not enabled.
    /// </remarks>
    Task<ta_ApprovalRequestAttachment> LinkAttachmentAsync(ApprovalAttachmentLink link, CancellationToken ct = default);
+   /// <summary>
+   /// Removes one linked attachment from its request, also when the request is voided. Only the link row is
+   /// deleted; the object in object storage is never touched.
+   /// </summary>
+   /// <remarks>
+   /// Server-side only. The caller must be able to view the request. Returns 404 for an unknown attachment and
+   /// 400 for an uploaded attachment, which is not a link.
+   /// </remarks>
+   Task RemoveLinkedAttachmentAsync(string attachmentId, CancellationToken ct = default);
+   /// <summary>
+   /// Removes every linked attachment of one request, for example a voided request before its files are linked
+   /// again to the reinstated one. Uploaded attachments stay; linked objects are never deleted.
+   /// </summary>
+   /// <returns>The number of links removed.</returns>
+   Task<int> RemoveLinkedAttachmentsAsync(string requestId, CancellationToken ct = default);
 }
 
 /// <summary>An existing object storage version to link to an approval request as an attachment.</summary>
@@ -36,7 +51,13 @@ public interface IApprovalEngine {
 /// <param name="Bucket">Bucket name of the object.</param>
 /// <param name="ObjectId">Object id in object storage (<see cref="StoreObjectInfo.Id"/>).</param>
 /// <param name="Version">The version to lock; it must hold content, not a delete marker.</param>
-/// <param name="Name">Displayed file name; <c>null</c> uses the last segment of the object key.</param>
-/// <param name="CommentId">Optional comment of the same request the attachment belongs to.</param>
+/// <param name="Name">
+/// Displayed file name, for example the module's attachment name; the extension of the object key is appended
+/// when the name does not already end with it. <c>null</c> uses the last segment of the object key.
+/// </param>
+/// <param name="CommentId">
+/// Optional comment of the same request; leave <c>null</c> to show the file in the request's attachment panel to
+/// every signer.
+/// </param>
 public sealed record ApprovalAttachmentLink(string RequestId, string Bucket, string ObjectId, int Version,
    string? Name = null, string? CommentId = null);

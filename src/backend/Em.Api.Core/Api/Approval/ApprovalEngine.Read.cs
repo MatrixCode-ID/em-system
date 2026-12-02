@@ -172,7 +172,7 @@ internal sealed partial class ApprovalEngine {
       var version = (await store.VersionsAsync(link.Bucket, key, ct)).SingleOrDefault(x => x.Version == link.Version && x.ObjectId == link.ObjectId)
          ?? throw new ActionException("Version not found.", 404);
       if (version.IsDeleteMarker) throw new ActionException("The version is a delete marker.", 400);
-      var name = link.Name ?? key[(key.LastIndexOf('/') + 1)..];
+      var name = LinkName(link.Name, key);
       RequireText(name, "File name", 255);
       var row = new ta_ApprovalRequestAttachment {
          cApprovalRequestAttachmentId = Id(), cApprovalRequestId = link.RequestId, cApprovalRequestCommentId = link.CommentId,
@@ -183,6 +183,28 @@ internal sealed partial class ApprovalEngine {
       };
       db.ta_ApprovalRequestAttachments.Add(row); await db.SaveChangesAsync(ct);
       return row;
+   }
+   /// <summary>The caller's name with the key's extension appended when missing, or the key's last segment.</summary>
+   internal static string LinkName(string? name, string key) {
+      var file = key[(key.LastIndexOf('/') + 1)..];
+      if (name is null) return file;
+      name = name.Trim();
+      var extension = Path.GetExtension(file);
+      return extension.Length > 1 && !name.EndsWith(extension, StringComparison.OrdinalIgnoreCase) ? name + extension : name;
+   }
+   public async Task RemoveLinkedAttachmentAsync(string attachmentId, CancellationToken ct = default) {
+      var row = await db.ta_ApprovalRequestAttachments.SingleOrDefaultAsync(x => x.cApprovalRequestAttachmentId == attachmentId, ct)
+         ?? throw new ActionException("Attachment was not found.", 404);
+      await RealUserAsync(ct); await RequireViewAsync(row.cApprovalRequestId, ct);
+      if (row.cApprovalRequestAttachmentBucket is null) throw new ActionException("Only linked attachments can be removed.", 400);
+      db.ta_ApprovalRequestAttachments.Remove(row); await db.SaveChangesAsync(ct);
+   }
+   public async Task<int> RemoveLinkedAttachmentsAsync(string requestId, CancellationToken ct = default) {
+      await RealUserAsync(ct); await RequireViewAsync(requestId, ct);
+      var rows = await db.ta_ApprovalRequestAttachments.Where(x => x.cApprovalRequestId == requestId && x.cApprovalRequestAttachmentBucket != null).ToListAsync(ct);
+      if (rows.Count == 0) return 0;
+      db.ta_ApprovalRequestAttachments.RemoveRange(rows); await db.SaveChangesAsync(ct);
+      return rows.Count;
    }
    internal async Task<Stream> AttachmentAsync(string id, CancellationToken ct) {
       var row = await db.ta_ApprovalRequestAttachments.AsNoTracking().SingleOrDefaultAsync(x => x.cApprovalRequestAttachmentId == id, ct) ?? throw new ActionException("Attachment was not found.", 404);
