@@ -1162,7 +1162,9 @@ namespace Em.Ui.Wpf.Navigations
       /// <summary>Whether the launcher folder can be opened.</summary>
       public bool OpenLauncherFolderCommandAllowed() => Profile is { Platform: ReleasePlatform.Windows } && !IsRunning;
 
+      /// <summary>Copies the direct Android APK installation URL to the clipboard.</summary>
       public void CopyInstallLinkCommand() => Clipboard.SetText(DefaultReleaseSource.TrimEnd('/') + "/binaries/" + Profile!.AndroidApkFileName);
+      /// <summary>Returns true when an Android profile is selected, the manager is idle, and an absolute HTTP or HTTPS release address is available.</summary>
       public bool CopyInstallLinkCommandAllowed() => Profile is { Platform: ReleasePlatform.Android } && !IsRunning &&
          Uri.TryCreate(DefaultReleaseSource, UriKind.Absolute, out var address) && address.Scheme is "http" or "https";
 

@@ -24,11 +24,17 @@ public sealed class ReleaseProduct {
    public string LogoBase64 { get; set; } = "";
    /// <summary>Whether the host references Em WPF.</summary>
    public bool IsEmHost { get; set; }
+   /// <summary>Android package identifier evaluated from the host project's ApplicationId.</summary>
    public string ApplicationId { get; set; } = "";
+   /// <summary>Host ApplicationVersion used as the initial Android version code.</summary>
    public string ApplicationVersion { get; set; } = "1";
+   /// <summary>Evaluated host version used as the source for the application release version.</summary>
    public string Version { get; set; } = "";
+   /// <summary>Android target framework evaluated from the host project.</summary>
    public string AndroidTargetFramework { get; set; } = "";
+   /// <summary>Minimum JDK version reported by the Android build configuration.</summary>
    public string MinimumSupportedJavaVersion { get; set; } = "";
+   /// <summary>Latest JDK version supported by the Android build configuration.</summary>
    public string LatestSupportedJavaVersion { get; set; } = "";
 
    /// <summary>Checks product identity before publishing.</summary>

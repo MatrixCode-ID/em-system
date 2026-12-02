@@ -5,18 +5,25 @@ using System.Xml.Linq;
 
 namespace Em.Ui.Wpf.Core.Release;
 
+/// <summary>Describes a command proposed for Android environment preparation.</summary>
+/// <param name="Executable">Program to run.</param>
+/// <param name="Arguments">Arguments passed individually to the program.</param>
+/// <param name="Elevated">Whether the command requires administrator privileges.</param>
 public sealed record AndroidCommand(string Executable, IReadOnlyList<string> Arguments, bool Elevated = false) {
+   /// <inheritdoc />
    public override string ToString() => Executable + " " + string.Join(" ", Arguments.Select(a => "\"" + a + "\""));
 }
 
 /// <summary>Detects machine-local tools without installing or changing user environment variables.</summary>
 public static class AndroidEnvironment {
+   /// <summary>Finds existing Android SDK directories from the preferred path, user environment, and common installations.</summary>
    public static IReadOnlyList<string> SdkCandidates(string preferred) => Candidates(new[] {
       preferred, Environment.GetEnvironmentVariable("ANDROID_HOME") ?? "",
       Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Android", "android-sdk") }
       .Concat(RiderPaths("android"))
       .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk")));
 
+   /// <summary>Finds existing JDK directories from the preferred path, user environment, and common installations.</summary>
    public static IReadOnlyList<string> JavaCandidates(string preferred) {
       var microsoft = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft");
       var jetbrains = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JetBrains");
@@ -48,6 +55,7 @@ public static class AndroidEnvironment {
       return paths;
    }
 
+   /// <summary>Normalizes candidate paths and returns distinct existing directories in input order.</summary>
    public static IReadOnlyList<string> Candidates(IEnumerable<string> paths) => paths.Where(p => !string.IsNullOrWhiteSpace(p))
       .Select(Path.GetFullPath).Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
@@ -56,10 +64,12 @@ public static class AndroidEnvironment {
       catch (IOException) { return []; }
    }
 
+   /// <summary>Finds the requested executable in installed Android build-tools, checking newer versions first.</summary>
    public static string BuildTool(string sdk, string tool) => Directories(Path.Combine(sdk, "build-tools"), "*")
       .OrderByDescending(p => Version.TryParse(Path.GetFileName(p), out var v) ? v : new Version())
       .Select(p => Path.Combine(p, tool)).FirstOrDefault(File.Exists) ?? "";
 
+   /// <summary>Reports the selected SDK's tools and target API, JDK compatibility, and .NET Android workload availability.</summary>
    public static async Task<IReadOnlyList<string>> CheckAsync(string sdk, string java, ReleaseProduct product, CancellationToken token) {
       var result = new List<string>();
       result.Add(Directory.Exists(Path.Combine(sdk, "platform-tools")) ? "OK: platform-tools" : "Missing: SDK platform-tools");
@@ -83,8 +93,10 @@ public static class AndroidEnvironment {
    }
 
    // MAUI controls are supplied by the project's NuGet references; the Android workload supplies the SDK packs.
+   /// <summary>Returns true when the workload list includes Android, MAUI, or MAUI Android.</summary>
    public static bool HasAndroidWorkload(string output) => Regex.IsMatch(output, @"(?m)^\s*(?:android|maui(?:-android)?)\s+\d");
 
+   /// <summary>Extracts the major version from Java version output, or returns zero if it cannot be parsed.</summary>
    public static int JavaMajorVersion(string output) => int.TryParse(Regex.Match(output, @"\bversion\s+""(\d+)").Groups[1].Value, out var major) ? major : 0;
 
    /// <summary>Runs an elevated installer with captured output, without changing the caller's environment.</summary>
@@ -114,6 +126,7 @@ public static class AndroidEnvironment {
       finally { Directory.Delete(temporary, true); }
    }
 
+   /// <summary>Plans the commands required by the environment check, including elevation for a system-wide workload install.</summary>
    public static IReadOnlyList<AndroidCommand> PreparationCommands(IReadOnlyList<string> checks, string project, string tfm, string sdk, string java, string latestJava = "") {
       var commands = new List<AndroidCommand>();
       var dotnet = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Select(path => Path.Combine(path, "dotnet.exe")).FirstOrDefault(File.Exists);

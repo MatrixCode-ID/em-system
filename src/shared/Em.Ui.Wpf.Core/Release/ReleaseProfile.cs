@@ -5,20 +5,38 @@ using System.Text.Json.Serialization;
 
 namespace Em.Ui.Wpf.Core.Release
 {
-   public enum ReleasePlatform { Windows = 0, Android = 1 }
+   /// <summary>Platform for which a release profile prepares and publishes an application.</summary>
+   public enum ReleasePlatform
+   {
+      /// <summary>Windows host distributed with a launcher.</summary>
+      Windows = 0,
+      /// <summary>Android application distributed as a signed APK.</summary>
+      Android = 1
+   }
 
    /// <summary>Android identity, permanent signing credentials and last prepared APK.</summary>
    public sealed class ReleaseAndroid {
+      /// <summary>Permanent Android package identifier shared by releases for this application.</summary>
       public string ApplicationId { get; set; } = "";
+      /// <summary>Optional file name override for the APK published in this release.</summary>
       public string ApkFileName { get; set; } = "";
+      /// <summary>Minimum installed version code that can defer an update, with zero disabling the minimum.</summary>
       public int MinVersionCode { get; set; }
+      /// <summary>Base64-encoded contents of the permanent Android signing keystore.</summary>
       public string KeystoreBase64 { get; set; } = "";
+      /// <summary>Alias of the APK signing key in the keystore.</summary>
       public string KeystoreAlias { get; set; } = "";
+      /// <summary>Password required to open the signing keystore.</summary>
       public string KeystorePassword { get; set; } = "";
+      /// <summary>Password required to use the selected signing key.</summary>
       public string KeyPassword { get; set; } = "";
+      /// <summary>Lowercase SHA-256 fingerprint of the APK signing certificate.</summary>
       public string CertificateSha256 { get; set; } = "";
+      /// <summary>Version code of the last prepared APK, or zero if no preparation is recorded.</summary>
       public int PreparedVersionCode { get; set; }
+      /// <summary>Version name recorded for the last prepared APK.</summary>
       public string PreparedVersionName { get; set; } = "";
+      /// <summary>Lowercase SHA-256 hash of the last prepared APK, used to detect changes before Sync.</summary>
       public string PreparedApkSha256 { get; set; } = "";
    }
    /// <summary>The kind of release target in Release Manager.</summary>
@@ -74,7 +92,9 @@ namespace Em.Ui.Wpf.Core.Release
       public string PrivateKeyPem { get; set; } = "";
       /// <summary>Product-specific launcher settings.</summary>
       public ReleaseLauncher Launcher { get; set; } = new();
+      /// <summary>Platform that determines the artifacts and settings used by this release profile.</summary>
       public ReleasePlatform Platform { get; set; }
+      /// <summary>Android identity, credentials, and preparation state retained by the profile.</summary>
       public ReleaseAndroid Android { get; set; } = new();
 
       /// <summary>Changes the platform of a settings draft after the caller confirms key replacement.</summary>
@@ -87,6 +107,7 @@ namespace Em.Ui.Wpf.Core.Release
          Launcher.InputHash = Launcher.Version = "";
       }
 
+      /// <summary>Published APK file name, defaulting to the lowercase product ID with hyphens in place of dots.</summary>
       [JsonIgnore]
       public string AndroidApkFileName => string.IsNullOrEmpty(Android.ApkFileName)
          ? Product.AppId.ToLowerInvariant().Replace('.', '-') + ".apk" : Android.ApkFileName;

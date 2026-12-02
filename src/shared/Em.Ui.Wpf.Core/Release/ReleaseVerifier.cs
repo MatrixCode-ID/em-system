@@ -99,6 +99,7 @@ namespace Em.Ui.Wpf.Core.Release
       /// </param>
       /// <param name="progress">Receives progress; may be <c>null</c>.</param>
       /// <param name="token">Stops Verify midway.</param>
+      /// <param name="profile">Optional profile whose Android application ID and APK file name must match the signed manifest.</param>
       public static async Task<ReleaseVerifyResult> VerifyAsync(ReleaseTarget target,
          IReadOnlyList<ReadOnlyMemory<byte>> trustedPublicKeys, IProgress<ReleaseProgress>? progress,
          CancellationToken token, ReleaseProfile? profile = null) {

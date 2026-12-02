@@ -7,6 +7,7 @@ namespace Em.Ui.Wpf.Core.Release;
 
 /// <summary>Prepares a signed arm64 APK using an already installed Android environment.</summary>
 public static class AndroidReleaseBuilder {
+   /// <summary>Chooses the initial version code for a new destination or increments the last published code for the same application.</summary>
    public static int NextVersionCode(ReleaseManifest? previous, string initialVersion, string applicationId) {
       if (previous is null) return int.TryParse(initialVersion, out var initial) && initial is >= 1 and <= 2100000000 ? initial : 1;
       if (previous.Android is not { } android) throw new InvalidDataException("The destination contains a Windows release. Choose a separate Android release folder.");
@@ -15,11 +16,13 @@ public static class AndroidReleaseBuilder {
       return android.VersionCode + 1;
    }
 
+   /// <summary>Builds the deterministic publish arguments for a Release APK targeting Android arm64.</summary>
    public static IReadOnlyList<string> PublishArguments(string project, string output, string framework, string sdk, string java, string targets) => [
       "publish", project, "-c", "Release", "-f", framework, "-r", "android-arm64",
       "-p:AndroidSdkDirectory=" + sdk, "-p:JavaSdkDirectory=" + java,
       "-p:CustomBeforeMicrosoftCommonTargets=" + targets, "-o", output, .. ReleaseBuilder.DeterminismArguments ];
 
+   /// <summary>Writes host-specific MSBuild targets for package identity, signing, and embedded update metadata, then returns their path.</summary>
    public static string WriteIdentityTargets(ReleaseProfile profile, string project, string folder, string keystore, int code, string address) {
       XNamespace ns = "http://schemas.microsoft.com/developer/msbuild/2003";
       static string Escape(string value) => value.Replace("%", "%25").Replace("$", "%24").Replace("@", "%40").Replace(";", "%3B").Replace("'", "%27");
@@ -43,6 +46,7 @@ public static class AndroidReleaseBuilder {
       return file;
    }
 
+   /// <summary>Validates the destination and publishes a signed APK to the profile's local output, recording the prepared version and hash.</summary>
    public static async Task PrepareAsync(ReleaseProfile profile, ReleaseTarget target, string address, string sdk, string java, IProgress<string> log, CancellationToken token) {
       var hostProject = Path.GetFullPath(profile.HostProject, Path.GetDirectoryName(Path.GetFullPath(profile.SolutionPath))!);
       var identity = await ReleaseProduct.ReadAsync(hostProject, token, ReleasePlatform.Android);
@@ -95,6 +99,7 @@ public static class AndroidReleaseBuilder {
       finally { Directory.Delete(temporary, true); }
    }
 
+   /// <summary>Creates signed-manifest metadata after checking that the output still matches the single prepared APK.</summary>
    public static ReleaseAndroidMetadata Metadata(ReleaseProfile profile, IReadOnlyList<ReleaseFile> files) {
       profile.ValidateAndroidRelease();
       if (files.Count != 1 || files[0].Path != profile.AndroidApkFileName || files[0].Sha256 != profile.Android.PreparedApkSha256 || profile.Android.PreparedVersionCode < 1)

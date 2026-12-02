@@ -100,6 +100,7 @@ namespace Em.Ui.Wpf.Core.Release
          }
       }
 
+      /// <summary>Detects supported release platforms from the host project's target frameworks.</summary>
       public static IReadOnlyList<ReleasePlatform> ReadHostPlatforms(string projectPath) {
          var values = XDocument.Load(projectPath).Descendants().Where(e => e.Name.LocalName is "TargetFramework" or "TargetFrameworks").SelectMany(e => e.Value.Split(';')).ToArray();
          if (values.Length == 0 || values.Any(value => value.Contains("$(", StringComparison.Ordinal))) {

@@ -31,6 +31,7 @@ namespace Em.Ui.Wpf.Core.Release
       /// <c>release.json</c>; the same Sync can simply be repeated.
       /// </param>
       /// <param name="launcher">Signed metadata of the prepared product launcher.</param>
+      /// <param name="profile">Optional profile for release note checks and the application version or Android metadata included in the manifest.</param>
       /// <returns>The manifest that was published.</returns>
       /// <exception cref="ReleaseConflictException">The target or the local publish folder changed since the comparison.</exception>
       public static async Task<ReleaseManifest> SyncAsync(ReleaseTarget target, ReleaseComparison comparison,

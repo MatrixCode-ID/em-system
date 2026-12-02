@@ -69,8 +69,10 @@ namespace Em.Test.Wpf
       public Task<vi_TestItem[]> GetVi_TestItems_InPage(int page, int pageSize) =>
          GetAsync<vi_TestItem[]>(nameof(GetVi_TestItems_InPage), page, pageSize);
 
-      public Task<TestItemPage> GetVi_TestItems_Search(string? search, TestItemState? state, int page, int pageSize) =>
-         GetAsync<TestItemPage>(nameof(GetVi_TestItems_Search), search, state, page, pageSize);
+      public Task<TestItemPage> GetVi_TestItems_Search(string? search, TestItemState? state, int page, int pageSize) {
+         // Null filters are omitted from the query without shifting the pagination arguments.
+         return GetAsync<TestItemPage>(nameof(GetVi_TestItems_Search), search!, state!, page, pageSize);
+      }
 
       #endregion
 

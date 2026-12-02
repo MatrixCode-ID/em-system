@@ -13,7 +13,9 @@ using Microsoft.Win32;
 
 namespace Em.Ui.Wpf.Dialogs;
 
+/// <summary>Edits the source, identity, destination, and signing settings of a release profile.</summary>
 public partial class ReleaseSettingsDialog : EmWindow {
+   /// <summary>Initializes the dialog and connects the view model to window load and close events.</summary>
    public ReleaseSettingsDialog() {
       InitializeComponent(); Vm.MainWindow = this;
       Vm.RequestClose += result => DialogResult = result;
@@ -21,12 +23,15 @@ public partial class ReleaseSettingsDialog : EmWindow {
       Loaded += async (_, _) => await Vm.InitializeAsync();
       Closing += (_, args) => args.Cancel = Vm.IsBusy;
    }
+   /// <summary>Creates an editor for the selected release profile, peer profiles, and CDN access state.</summary>
    public ReleaseSettingsDialog(EmApp app, ReleaseProfileStore store, ReleaseProfile profile, DateTime lastWriteUtc,
       IReadOnlyList<ReleaseProfile> others, string? sdkVersion, bool isSdkChecked, bool canUseCdn) : this() =>
       Vm.Configure(app, store, profile, lastWriteUtc, others, new ReleaseManagerPreferences(app), canUseCdn);
+   /// <summary>View model used by the release settings form.</summary>
    public ReleaseSettingsDialogVm Vm => (ReleaseSettingsDialogVm)DataContext;
 }
 
+/// <summary>Edits a release profile draft and saves it after validating settings and resolving conflicts.</summary>
 public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
    private ReleaseProfile _draft = new();
    private ReleaseProfileStore? _store;
@@ -37,6 +42,7 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
    private bool _initialized;
    private bool _closed;
 
+   /// <summary>Registers dialog commands and connects Android settings changes to the parent bindings.</summary>
    public ReleaseSettingsDialogVm() {
       RegisterCommand(nameof(SaveCommand), SaveCommand, SaveCommandAllowed);
       RegisterCommand(nameof(BrowseReleaseNotesCommand), BrowseReleaseNotesCommand, () => CanEdit);
@@ -62,22 +68,39 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
          if (args.PropertyName == nameof(Android.SelectedPlatform)) RaiseCommands();
       };
    }
+   /// <summary>Raised with the dialog result when the editor requests that the window close.</summary>
    public event Action<bool>? RequestClose;
+   /// <summary>Child view model for release platform, Android tools, and APK signing.</summary>
    public ReleaseAndroidSettingsVm Android { get; } = new();
+   /// <summary>Editable copy of the release profile loaded into the dialog.</summary>
    public ReleaseProfile Draft => _draft;
+   /// <summary>Whether the draft targets an Android APK.</summary>
    public bool IsAndroid => _draft.Platform == ReleasePlatform.Android;
+   /// <summary>Whether the draft targets a Windows release.</summary>
    public bool IsWindows => !IsAndroid;
-   public bool IsBusy => Busy || Android.Busy;
+   /// <summary>Whether either the release editor or its Android settings is running an operation.</summary>
+   public new bool IsBusy => Busy || Android.Busy;
+   /// <summary>Whether the editor is idle and has not already closed.</summary>
    public bool CanEdit => !IsBusy && !_closed;
+   /// <summary>Whether the release editor is running an operation of its own.</summary>
    public bool Busy { get => Get<bool>(); private set { Set(value); Android.ParentBusy = value; NotifyBusy(); } }
+   /// <summary>Progress caption from the Android settings when active, otherwise from the editor.</summary>
    public string BusyText => Android.Busy ? Android.BusyText : Status;
+   /// <summary>Environment check results or error text reported by the Android settings.</summary>
    public string AndroidStatus => Android.Status;
+   /// <summary>Progress message for the active editor operation.</summary>
    public string Status { get => Get<string>() ?? ""; private set { Set(value); NotifyChanged(nameof(BusyText)); } }
+   /// <summary>Failure message from the most recent editor operation, when present.</summary>
    public string Error { get => Get<string>() ?? ""; private set => Set(value); }
+   /// <summary>Whether the error message is visible in the form.</summary>
    public bool HasError => Error.Length > 0;
+   /// <summary>Window caption identifying the profile being edited.</summary>
    public string Title { get => Get<string>() ?? "Release settings"; private set => Set(value); }
+   /// <summary>Solution chosen as the source of the application host.</summary>
    public string SolutionPath { get => Get<string>() ?? ""; set { Set(value); _draft.SolutionPath = value.Trim(); RaiseCommands(); } }
+   /// <summary>Host projects detected for the draft platform, or the saved host before discovery runs.</summary>
    public IReadOnlyList<string> Hosts { get => Get<IReadOnlyList<string>>() ?? []; private set => Set(value); }
+   /// <summary>Project selected as the release host and source of application identity.</summary>
    public string SelectedHost {
       get => Get<string>() ?? "";
       set {
@@ -86,10 +109,15 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
          if (!_loadingHosts && CanEdit && !string.IsNullOrWhiteSpace(value)) _ = Run("Reading application identity…", ReadIdentityAsync);
       }
    }
+   /// <summary>Display name used for the product and its launcher.</summary>
    public string AppName { get => Get<string>() ?? ""; set { Set(value); _draft.Product.AppName = value; } }
+   /// <summary>Publisher name used for product identity and signing.</summary>
    public string Publisher { get => Get<string>() ?? ""; set { Set(value); _draft.Product.Publisher = value; } }
+   /// <summary>Stable engine product identifier used by the release configuration.</summary>
    public string AppId { get => Get<string>() ?? ""; set { Set(value); _draft.Product.AppId = value; } }
+   /// <summary>File name of the Windows host executable.</summary>
    public string AppExe { get => Get<string>() ?? ""; set { Set(value); _draft.Product.AppExe = value; } }
+   /// <summary>Local folder where Prepare writes the application files.</summary>
    public string PublishFolder { get => Get<string>() ?? ""; set => Set(value); }
    /// <summary>Requires a matching release note and a newer application version.</summary>
    public bool ReleaseNoteLock { get => Get<bool>(); set => Set(value); }
@@ -102,34 +130,62 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
       try { ReleaseNotesFolder = Em.Ui.Wpf.Core.ReleaseNotes.ReleaseNoteFolder.Resolve(value); }
       catch (Exception ex) { MainWindow?.ShowMboxError(ex.Message); }
    });
+   /// <summary>Storage destination selected for publishing the release files.</summary>
    public ReleaseTargetKind TargetKind { get => Get<ReleaseTargetKind>(); set { Set(value); NotifyChanged(nameof(IsCdn)); NotifyChanged(nameof(IsFolder)); RaiseCommands(); } }
+   /// <summary>Destination types available in the target picker.</summary>
    public ReleaseTargetKind[] TargetKinds => Enum.GetValues<ReleaseTargetKind>();
+   /// <summary>Whether the selected release destination is the built-in CDN.</summary>
    public bool IsCdn => TargetKind == ReleaseTargetKind.Cdn;
+   /// <summary>Whether the release is written to a local or network folder.</summary>
    public bool IsFolder => !IsCdn;
+   /// <summary>Whether the current session may manage CDN release folders.</summary>
    public bool CanUseCdn { get => Get<bool>(); private set => Set(value); }
+   /// <summary>Local or network destination when folder publishing is selected.</summary>
    public string TargetFolder { get => Get<string>() ?? ""; set => Set(value); }
+   /// <summary>Relative path of the managed release folder on the CDN.</summary>
    public string ReleaseFolder { get => Get<string>() ?? ""; set => Set(value); }
+   /// <summary>Optional public CDN address used by clients that download the release.</summary>
    public string CdnAddress { get => Get<string>() ?? ""; set => Set(value); }
+   /// <summary>Windows launcher file name used in the release.</summary>
    public string LauncherFileName { get => Get<string>() ?? ""; set => Set(value); }
+   /// <summary>Base version used to build the Windows launcher.</summary>
    public string LauncherVersion { get => Get<string>() ?? ""; set => Set(value); }
+   /// <summary>Prerelease channel or stable release selected for the Windows launcher.</summary>
    public string LauncherChannel { get => Get<string>() ?? "beta"; set => Set(value); }
+   /// <summary>Whether launcher updates are applied automatically or offered first.</summary>
    public string LauncherUpdate { get => Get<string>() ?? "automatic"; set => Set(value); }
+   /// <summary>Channels available for the Windows launcher version.</summary>
    public string[] Channels => ["prealpha", "alpha", "beta", "rc", "release"];
+   /// <summary>Update policies available for the Windows launcher.</summary>
    public string[] UpdateBehaviors => ["automatic", "ask"];
+   /// <summary>Machine-local folder containing the Windows launcher source.</summary>
    public string LauncherSource { get => Get<string>() ?? ""; set => Set(value); }
+   /// <summary>Machine-local folder for the built Windows launcher.</summary>
    public string LauncherOutput { get => Get<string>() ?? ""; set => Set(value); }
+   /// <summary>Highest-resolution icon frame displayed in the branding preview.</summary>
    public ImageSource? IconPreview { get => Get<ImageSource>(); private set => Set(value); }
+   /// <summary>Imported logo image displayed in the branding preview.</summary>
    public ImageSource? LogoPreview { get => Get<ImageSource>(); private set { Set(value); NotifyChanged(nameof(HasLogo)); } }
+   /// <summary>Whether a logo is available for display in the preview.</summary>
    public bool HasLogo => LogoPreview is not null;
+   /// <summary>Message describing the selected host's support for branding and in-app updates.</summary>
    public string BrandingStatus { get => Get<string>() ?? ""; private set => Set(value); }
+   /// <summary>Pixel widths found in the imported icon file.</summary>
    public string IconSizes { get => Get<string>() ?? "No icon imported."; private set => Set(value); }
+   /// <summary>Logo width at the baseline preview scale.</summary>
    public double LogoWidth { get => Get<double>(); private set => Set(value); }
+   /// <summary>Logo height at the baseline preview scale.</summary>
    public double LogoHeight { get => Get<double>(); private set => Set(value); }
+   /// <summary>Logo preview width at 200 percent scaling.</summary>
    public double LogoDoubleWidth => LogoWidth * 2;
+   /// <summary>Logo preview height at 200 percent scaling.</summary>
    public double LogoDoubleHeight => LogoHeight * 2;
+   /// <summary>Message about insufficient logo resolution at the preview scales.</summary>
    public string LogoWarning { get => Get<string>() ?? ""; private set => Set(value); }
+   /// <summary>Message indicating whether the profile has a manifest signing key.</summary>
    public string KeyStatus => _draft.PrivateKeyPem.Length > 0 ? "Manifest signing key is ready. Export this profile as a protected backup." : "Create or import a manifest signing key before preparing a release.";
 
+   /// <summary>Loads a copy of the profile into the form with the saved host, local preferences, and CDN permissions.</summary>
    public void Configure(EmApp app, ReleaseProfileStore store, ReleaseProfile profile, DateTime lastWrite,
       IReadOnlyList<ReleaseProfile> others, ReleaseManagerPreferences preferences, bool canUseCdn) {
       EmApp = app; _store = store; _draft = profile.Clone(); _lastWrite = lastWrite; _others = others; _preferences = preferences;
@@ -149,6 +205,7 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
       LauncherSource = preferences.LauncherSourceFolder; LauncherOutput = preferences.LauncherOutputFolder;
       NotifyChanged(nameof(Draft)); NotifyChanged(nameof(KeyStatus)); Preview(); RaiseCommands();
    }
+   /// <summary>Discovers installed Android and Java tools once when the Android editor loads.</summary>
    public Task InitializeAsync() {
       if (_initialized) return Task.CompletedTask;
       _initialized = true;
@@ -158,22 +215,39 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
       NotifyChanged(nameof(IsBusy)); NotifyChanged(nameof(CanEdit)); NotifyChanged(nameof(BusyText)); RaiseCommands();
    }
    private void RaiseCommands() { foreach (var command in Commands) command.RaiseCanExecuteChanged(); }
+   /// <summary>Returns true when the editor can accept an action.</summary>
    public bool IdleAllowed() => CanEdit;
+   /// <summary>Returns true when an editable dialog can open the source solution picker.</summary>
    public bool BrowseSolutionCommandAllowed() => IdleAllowed();
+   /// <summary>Returns true when an editable dialog can choose the local Prepare output folder.</summary>
    public bool BrowsePublishCommandAllowed() => IdleAllowed();
+   /// <summary>Returns true when an editable dialog can choose the release destination folder.</summary>
    public bool BrowseTargetCommandAllowed() => IdleAllowed();
+   /// <summary>Returns true when an editable dialog can choose the launcher source folder.</summary>
    public bool BrowseLauncherSourceCommandAllowed() => IdleAllowed();
+   /// <summary>Returns true when an editable dialog can choose the built launcher folder.</summary>
    public bool BrowseLauncherOutputCommandAllowed() => IdleAllowed();
+   /// <summary>Returns true when the editor can browse and select a managed CDN folder.</summary>
    public bool SelectManagedCommandAllowed() => CdnAllowed();
+   /// <summary>Returns true when the editor can release a managed CDN folder.</summary>
    public bool ReleaseManagedCommandAllowed() => CdnAllowed();
+   /// <summary>Returns true when the editor can create a manifest signing key.</summary>
    public bool CreatePemCommandAllowed() => IdleAllowed();
+   /// <summary>Returns true when the editor can import a private manifest signing key.</summary>
    public bool ImportPemCommandAllowed() => IdleAllowed();
+   /// <summary>Returns true when the editor can import an icon for the product.</summary>
    public bool ImportIconCommandAllowed() => IdleAllowed();
+   /// <summary>Returns true when the editor can import a logo for the product.</summary>
    public bool ImportLogoCommandAllowed() => IdleAllowed();
+   /// <summary>Returns true when the editor can remove the draft's custom logo.</summary>
    public bool ClearLogoCommandAllowed() => IdleAllowed();
+   /// <summary>Returns true when the editor can read a nonempty solution path.</summary>
    public bool CheckSolutionCommandAllowed() => CanEdit && !string.IsNullOrWhiteSpace(SolutionPath);
+   /// <summary>Returns true when the editor is editable and the selected platform has been applied to the draft.</summary>
    public bool SaveCommandAllowed() => CanEdit && Android.SelectedPlatform == _draft.Platform;
+   /// <summary>Returns true when the editor is editable and the CDN target can be managed by the current session.</summary>
    public bool CdnAllowed() => CanEdit && IsCdn && CanUseCdn;
+   /// <summary>Returns true when the editor is editable and a manifest signing key is present.</summary>
    public bool ExportPemCommandAllowed() => CanEdit && _draft.PrivateKeyPem.Length > 0;
    private bool Confirm(string message) => MainWindow?.ShowMboxDecideWarning(message, Title) == MessageBoxResult.Yes;
    private async Task Run(string caption, Func<Task> action) {
@@ -183,7 +257,9 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
       catch (Exception ex) { Error = ex.Message; NotifyChanged(nameof(HasError)); Status = ""; }
       finally { Busy = false; }
    }
+   /// <summary>Reads the solution again to refresh compatible hosts and the selected host's identity.</summary>
    public Task CheckSolutionCommand() => Run("Reading compatible application projects…", LoadSolutionAsync);
+   /// <summary>Opens a solution picker and loads the selected solution's compatible applications.</summary>
    public Task BrowseSolutionCommand() => Run("Reading solution…", async () => {
       var picker = new OpenFileDialog { Filter = "Solution|*.slnx" };
       if (picker.ShowDialog(MainWindow) != true) return;
@@ -244,10 +320,15 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
       NotifyChanged(nameof(ProductVersion));
    }
    private void BrowseFolder(Action<string> apply) { var picker = new OpenFolderDialog(); if (picker.ShowDialog(MainWindow) == true) apply(picker.FolderName); }
+   /// <summary>Selects the folder where Prepare writes the packaged application.</summary>
    public void BrowsePublishCommand() => BrowseFolder(value => PublishFolder = value);
+   /// <summary>Selects the local or network folder that receives the release.</summary>
    public void BrowseTargetCommand() => BrowseFolder(value => TargetFolder = value);
+   /// <summary>Selects the folder containing the Windows launcher source.</summary>
    public void BrowseLauncherSourceCommand() => BrowseFolder(value => LauncherSource = value);
+   /// <summary>Selects the folder for the built Windows launcher.</summary>
    public void BrowseLauncherOutputCommand() => BrowseFolder(value => LauncherOutput = value);
+   /// <summary>Browses CDN folders and assigns the selected or new folder to the product.</summary>
    public Task SelectManagedCommand() => Run("Reading release folders…", async () => {
       var folder = "";
       while (true) {
@@ -259,19 +340,23 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
          folder = path;
       }
    });
+   /// <summary>Releases the product's managed CDN folder after confirmation.</summary>
    public Task ReleaseManagedCommand() => Run("Releasing managed folder…", async () => {
       if (Confirm("Release this product's managed folder?")) await Service.PostMeta_CdnReleaseUnmanage(ReleaseFolder.Trim(), AppId.Trim());
    });
    private ICdnReleaseServices Service => EmApp!.ServiceProvider.GetRequiredService<ICdnReleaseServices>();
+   /// <summary>Creates a manifest signing key, asking before replacing the current key.</summary>
    public void CreatePemCommand() {
       if (_draft.PrivateKeyPem.Length == 0 || Confirm("Replace the product key? Existing installations reject a different key for the same app_id.")) _draft.PrivateKeyPem = ReleasePemKey.Create();
       NotifyChanged(nameof(KeyStatus)); RaiseCommands();
    }
+   /// <summary>Imports a private PEM and stores it as the draft's manifest signing key.</summary>
    public Task ImportPemCommand() => Run("Importing manifest key…", () => {
       var picker = new OpenFileDialog { Filter = "Private PEM|*.pem" };
       if (picker.ShowDialog(MainWindow) == true) { using var key = ReleasePemKey.Open(File.ReadAllText(picker.FileName)); _draft.PrivateKeyPem = key.ExportPkcs8PrivateKeyPem(); NotifyChanged(nameof(KeyStatus)); RaiseCommands(); }
       return Task.CompletedTask;
    });
+   /// <summary>Writes the public part of the manifest signing key to a PEM file.</summary>
    public Task ExportPemCommand() => Run("Exporting public key…", () => {
       var picker = new SaveFileDialog { Filter = "Public PEM|*.pem" };
       if (picker.ShowDialog(MainWindow) == true) File.WriteAllText(picker.FileName, ReleasePemKey.Public(_draft.PrivateKeyPem));
@@ -287,8 +372,11 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
       }
       return Task.CompletedTask;
    });
+   /// <summary>Imports an ICO file and updates the branding preview.</summary>
    public Task ImportIconCommand() => ImportAsset(false);
+   /// <summary>Imports a PNG logo and updates the branding preview.</summary>
    public Task ImportLogoCommand() => ImportAsset(true);
+   /// <summary>Removes the custom product logo from the draft and refreshes the preview.</summary>
    public void ClearLogoCommand() { _draft.Product.LogoBase64 = ""; Preview(); }
    private void Preview() {
       IconPreview = LogoPreview = null; IconSizes = "No icon imported."; LogoWarning = "";
@@ -310,6 +398,7 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
       }
       BrandingStatus = _draft.Product.IsEmHost ? "Em host: branding and in-app updates are supported." : "Other .NET host: basic launcher support; in-app updates are unavailable.";
    }
+   /// <summary>Validates the draft, saves the release profile and local preferences, and closes the dialog.</summary>
    public Task SaveCommand() => Run("Saving release profile…", async () => {
       if (Android.SelectedPlatform != _draft.Platform) throw new InvalidDataException("Apply the selected platform before saving.");
       _draft.Product = Product(); if (IsWindows) _draft.Product.Validate();
