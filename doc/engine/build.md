@@ -111,6 +111,8 @@ short text in the bar, the full informational version in the tooltip, and **Copy
 The packaged libraries set `GenerateDocumentationFile`, so each package ships
 `lib/<tfm>/<Assembly>.xml` for IntelliSense. Warning CS1591 is not suppressed: every new public or protected
 member needs an English XML comment.
+The packaged library build fails for a missing XML comment on a public or protected member (CS1591)
+or a missing `<param>` tag when other parameters are documented (CS1573).
 
 Code synced from MatrixGrid (see [Document controls](engine-documents.md#sync)) gets its XML comments in the
 MatrixGrid repository, where CS1591 is an error; they arrive with the sync. A missing comment is fixed there and
