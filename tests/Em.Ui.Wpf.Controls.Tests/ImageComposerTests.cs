@@ -7,7 +7,7 @@ using System.Windows.Media.Imaging;
 using Em.Ui.Wpf.Controls;
 using Em.Ui.Wpf.Shared;
 
-namespace Em.Ui.Wpf.Core.Tests;
+namespace Em.Ui.Wpf.Controls.Tests;
 
 public class ImageComposerTests
 {
@@ -322,4 +322,119 @@ public class ImageComposerTests
    {
       public double Height { get => Get(60d); set => Set(value); }
    }
+
+   [WpfFact]
+   public void TextToolPlacesTextStartsEditingAndReturnsToSelection() {
+      var vm = Vm(); vm.ArrowColor = ComposerArrowColor.Blue;
+      Run(vm, "TextToolCommand"); Assert.True(vm.IsTextTool);
+      Assert.False(vm.BeginPointer(new Point(20, 30), .2));
+      var text = Assert.IsType<ComposerTextItem>(vm.SelectedItem);
+      Assert.Same(text, vm.EditingTextItem); Assert.True(text.IsEditing); Assert.True(vm.IsEditingText);
+      Assert.Equal(ComposerTool.Select, vm.Tool); Assert.Equal(ComposerArrowColor.Blue, text.Color);
+      text.Text = "PU logo"; vm.EndTextEdit();
+      Assert.False(text.IsEditing); Assert.Null(vm.EditingTextItem); Assert.Contains(text, vm.Items); Assert.True(vm.HasChanges);
+   }
+
+   [WpfFact]
+   public void EmptyNewTextIsRemovedWithoutMarkingChanges() {
+      var vm = Vm();
+      Run(vm, "TextToolCommand"); vm.BeginPointer(new Point(20, 30), .2);
+      vm.Escape();
+      Assert.Empty(vm.Items); Assert.False(vm.HasChanges); Assert.Null(vm.EditingTextItem);
+   }
+
+   [WpfFact]
+   public void ResizingScalesTextAndTypingKeepsTheScale() {
+      var text = new ComposerTextItem("AB");
+      var width = text.WidthMm; var height = text.HeightMm;
+      text.WidthMm = width * 2; text.HeightMm = height * 3;
+      text.Text = "ABAB";
+      Assert.True(text.WidthMm > width * 2 * 1.5);
+      Assert.Equal(height * 3, text.HeightMm, 6);
+      text.Text = "ABAB\nCD";
+      Assert.True(text.HeightMm > height * 3 * 1.5);
+   }
+
+   [WpfFact]
+   public void DoubleClickEditRequiresSelectedTextAndEditableCanvas() {
+      var vm = Vm(); var text = new ComposerTextItem("x") { XMm = 10, YMm = 10 };
+      vm.Items.Add(text); vm.SelectedItem = text;
+      vm.IsReadOnly = true; vm.BeginTextEdit(); Assert.Null(vm.EditingTextItem);
+      vm.IsReadOnly = false; vm.BeginTextEdit(); Assert.Same(text, vm.EditingTextItem);
+      vm.ArrowColor = ComposerArrowColor.Black; Assert.Equal(ComposerArrowColor.Black, text.Color);
+      vm.SelectedItem = null; Assert.Null(vm.EditingTextItem); Assert.False(text.IsEditing);
+   }
+
+   [WpfFact]
+   public void FlattenDrawsTextInItsInk() {
+      var vm = Vm(); vm.CanvasWidthMm = 40; vm.CanvasHeightMm = 20; vm.OutputDpi = 150;
+      vm.Items.Add(new ComposerTextItem(new string('█', 3)) { XMm = 0, YMm = 0, WidthMm = 40, HeightMm = 20, Color = ComposerArrowColor.Black });
+      var bitmap = Decode(vm.FlattenPng());
+      var converted = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
+      var bytes = new byte[converted.PixelWidth * converted.PixelHeight * 4];
+      converted.CopyPixels(bytes, converted.PixelWidth * 4, 0);
+      var dark = 0;
+      for (var i = 0; i < bytes.Length; i += 4) if (bytes[i] < 64 && bytes[i + 1] < 64 && bytes[i + 2] < 64) dark++;
+      Assert.True(dark > bytes.Length / 4 / 10, $"Only {dark} dark pixels.");
+   }
+
+   [WpfFact]
+   public void TextStyleDefaultsApplyToNewAndSelectedTextAndKeepScale() {
+      var vm = Vm();
+      vm.TextFontFamily = "Times New Roman"; vm.TextBold = true; vm.TextItalic = true; vm.TextUnderline = true;
+      Run(vm, "TextToolCommand"); vm.BeginPointer(new Point(5, 5), .2);
+      var text = Assert.IsType<ComposerTextItem>(vm.SelectedItem);
+      Assert.Equal("Times New Roman", text.FontFamilyName); Assert.True(text.IsBold); Assert.True(text.IsItalic); Assert.True(text.IsUnderline);
+      text.Text = "Logo"; vm.EndTextEdit();
+      text.HeightMm *= 2; var height = text.HeightMm;
+      vm.TextBold = false; vm.TextFontFamily = " ";
+      Assert.False(text.IsBold); Assert.Equal(ComposerTextItem.DefaultFontFamily, text.FontFamilyName);
+      Assert.Equal(height, text.HeightMm, 6);
+      vm.SelectedItem = null; vm.SelectedItem = text;
+      Assert.False(vm.TextBold); Assert.True(vm.TextItalic); Assert.Equal(ComposerTextItem.DefaultFontFamily, vm.TextFontFamily);
+      vm.IsReadOnly = true; vm.TextUnderline = false; Assert.True(text.IsUnderline);
+   }
+
+   [WpfFact]
+   public void BoldTextIsWiderAndFontListIsSorted() {
+      var plain = new ComposerTextItem("Width test");
+      var bold = new ComposerTextItem("Width test") { IsBold = true };
+      Assert.True(bold.WidthMm > plain.WidthMm);
+      Assert.NotEmpty(ImageComposerVm.FontFamilies);
+      Assert.Equal(ImageComposerVm.FontFamilies.Order(StringComparer.OrdinalIgnoreCase), ImageComposerVm.FontFamilies);
+      Assert.Equal(ImageComposerVm.FontFamilies.Count, ImageComposerVm.FontFamilies.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+   }
+
+   [Fact]
+   public void FontListIncludesWindowsFaceNamesGroupedByWpf() {
+      // Every Win32 family name of an installed face (Arial Black inside the WPF family Arial, for example) is listed.
+      var expected = Fonts.SystemFontFamilies.SelectMany(f => f.GetTypefaces())
+         .Select(t => t.TryGetGlyphTypeface(out var g) ? g.Win32FamilyNames.Values.FirstOrDefault() : null)
+         .Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim()).Distinct().Take(50).ToArray();
+      Assert.All(expected, name => Assert.Contains(name, ImageComposerVm.FontFamilies, StringComparer.OrdinalIgnoreCase));
+   }
+
+   [Fact]
+   public void FontPickerFiltersByPartOfTheName() {
+      var fonts = ImageComposerVm.FontFamilies;
+      Assert.Same(fonts, ComposerFontPicker.Filter(fonts, "  "));
+      var arial = ComposerFontPicker.Filter(fonts, "  ARIAL ");
+      Assert.NotEmpty(arial);
+      Assert.All(arial, name => Assert.Contains("arial", name, StringComparison.OrdinalIgnoreCase));
+      Assert.Equal(["Arial Black"], ComposerFontPicker.Filter(["Arial", "Arial Black", "Verdana"], "black"));
+      Assert.Empty(ComposerFontPicker.Filter(fonts, "zz-no-such-font-zz"));
+   }
+
+   [WpfFact]
+   public void FontPickerLoadsAndBindsTheSelectedFont() {
+      var picker = new ComposerFontPicker();
+      Assert.Equal(ComposerTextItem.DefaultFontFamily, picker.SelectedFont);
+      Assert.False(picker.IsDropDownOpen);
+      var vm = Vm();
+      picker.DataContext = vm;
+      System.Windows.Data.BindingOperations.SetBinding(picker, ComposerFontPicker.SelectedFontProperty, new System.Windows.Data.Binding(nameof(ImageComposerVm.TextFontFamily)));
+      picker.SelectedFont = "Verdana";
+      Assert.Equal("Verdana", vm.TextFontFamily);
+   }
 }
+

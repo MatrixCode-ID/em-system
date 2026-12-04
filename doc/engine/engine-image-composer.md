@@ -1,6 +1,6 @@
 # Image composer (WPF)
 
-`ImageComposer` in `Em.Ui.Wpf.Core` arranges multiple images and arrows on a white
+`ImageComposer` in `Em.Ui.Wpf.Controls` arranges multiple images, arrows and text on a white
 canvas measured in millimeters. It exports a single PNG; the containing screen
 owns validation, persistence and any access checks. No server service, database
 migration or permission registration is required.
@@ -12,9 +12,9 @@ normal `Get`/`Set` property storage, then bind the control without passing a vie
 reference to that view model:
 
 ```xml
-xmlns:controls="clr-namespace:Em.Ui.Wpf.Controls;assembly=Em.Ui.Wpf.Core"
+xmlns:emc="https://MatrixCode/wpf/controls"
 
-<controls:ImageComposer Composer="{Binding Picture}"
+<emc:ImageComposer Composer="{Binding Picture}"
                         CanvasWidthMm="{Binding PictureWidthMm, Mode=TwoWay}"
                         CanvasHeightMm="{Binding PictureHeightMm, Mode=TwoWay}"
                         OutputDpi="300"
@@ -63,6 +63,41 @@ red (#D32F2F), black (#000000), blue (#1565C0), yellow (#F9A825). Thickness is 0
 Selecting an existing arrow shows its ink and thickness as the current defaults.
 After drawing an arrow, the control returns to selection mode.
 
+The Text tool places a text item where the canvas is clicked and opens a text box
+on the canvas at once. Type the text; Enter starts a new line. Escape, Ctrl+Enter
+or clicking elsewhere finishes typing. Double-click a text item, or press Enter
+while it is selected, to type in it again. Text that is empty or only whitespace
+when typing ends removes the item; a new item removed this way leaves
+`HasChanges` as it was. Text uses the same four inks as arrows: the ink buttons
+set the default for new text and change the selected text.
+
+Text has a font drop-down and Bold, Italic and Underline toggles. The drop-down
+opens a search box over a plain list of font names, each drawn in its own font:
+type part of a name to filter, Down to move into the list, Enter or a click to
+choose, Escape to close. It lists font names as Windows shows them, so faces that
+WPF groups under one family (Arial Black, Arial Narrow, Segoe UI Semibold) appear
+separately. The list is read once in the background when the first composer is
+created. New text uses Arial.
+
+The drop-down is the `ComposerFontPicker` control, an interim control of the
+composer (not a general combo box). Bind `SelectedFont` two-way to a font name;
+`Fonts` replaces the installed font list, and `ComposerFontPicker.Filter` holds the
+search rule.
+Like the ink buttons, they set the defaults for new text and change the whole
+selected text item; mixed styles inside one item are not supported. Changing the
+font, bold or italic keeps the item's current scale.
+
+There is no font size setting. A text item behaves like an image: its glyphs
+stretch to fill the item box, so the handles scale the text (corners keep the
+aspect ratio unless Shift is held; sides stretch one axis) and the rotation handle
+rotates it. New text starts at 12 pt glyphs in the default font (Arial). Typing keeps the current
+horizontal and vertical scale and grows or shrinks the box to fit the text.
+`ComposerTextItem` exposes `Text`, `FontFamilyName`, `IsBold`, `IsItalic`,
+`IsUnderline`, `Color` and `IsEditing`; the view model exposes `TextFontFamily`,
+`TextBold`, `TextItalic`, `TextUnderline`, the static `FontFamilies` list,
+`EditingTextItem`, `IsEditingText`, `IsTextTool`, `BeginTextEdit()` and
+`EndTextEdit()`.
+
 Image warnings indicate effective resolution below 150 dpi, computed from source
 pixels and current physical size. They are advisory and never block export.
 Chrome uses the shared Material theme; the canvas stays white in both themes.
@@ -106,6 +141,13 @@ at high DPI require proportionally more memory. Export on the owning UI/STA thre
 do not call it through `Task.Run`.
 
 This control is WPF-only, outputs PNG only and does not support drop, editable
-saved layouts, text, filters, freehand drawing, manual zoom or undo. Visual
+saved layouts, rich text formatting, filters, freehand drawing, manual zoom or undo. Visual
 verification of the toolbar, handles, arrows, scaling and light/dark states is
 pending; automated verification uses console tests only.
+
+## Package
+
+The control ships in `EmSys.Ui.Wpf.Controls` (it moved from `EmSys.Ui.Wpf.Core` in
+0.1.0-alpha.22). Its source lives under
+`src/shared/Em.Ui.Wpf.Controls/ImageComposer/` and is owned by em-system, not synced
+from MatrixGrid (see `scripts/sync-matrixgrid/map.json`).

@@ -343,6 +343,18 @@
     "tests/Em.Ui.Wpf.Controls.Tests/DocumentsThemeApplierTests.cs",
     "tests/Em.Ui.Wpf.Controls.Tests/DocumentViewerTests.cs",
     "tests/Em.Ui.Wpf.Controls.Tests/XamlNamespaceSample.xaml",
-    "tests/Em.Ui.Wpf.Controls.Tests/XamlNamespaceSample.xaml.cs"
+    "tests/Em.Ui.Wpf.Controls.Tests/XamlNamespaceSample.xaml.cs",
+    "src/shared/Em.Ui.Wpf.Controls/ImageComposer/ComposerFontPicker.xaml",
+    "src/shared/Em.Ui.Wpf.Controls/ImageComposer/ComposerFontPicker.xaml.cs",
+    "src/shared/Em.Ui.Wpf.Controls/ImageComposer/ComposerGeometry.cs",
+    "src/shared/Em.Ui.Wpf.Controls/ImageComposer/ComposerInput.cs",
+    "src/shared/Em.Ui.Wpf.Controls/ImageComposer/ComposerItem.cs",
+    "src/shared/Em.Ui.Wpf.Controls/ImageComposer/ComposerPreview.cs",
+    "src/shared/Em.Ui.Wpf.Controls/ImageComposer/ImageComposer.xaml",
+    "src/shared/Em.Ui.Wpf.Controls/ImageComposer/ImageComposer.xaml.cs",
+    "src/shared/Em.Ui.Wpf.Controls/ImageComposer/ImageComposerVm.cs",
+    "src/shared/Em.Ui.Wpf.Controls/ImageComposer/ImageComposerVm.Interaction.cs",
+    "src/shared/Em.Ui.Wpf.Controls/ImageComposer/ImageComposerVm.Zoom.cs",
+    "tests/Em.Ui.Wpf.Controls.Tests/ImageComposerTests.cs"
   ]
 }

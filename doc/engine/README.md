@@ -37,7 +37,7 @@ solutions, tests and NuGet packaging are covered in [Build and packaging](build.
 | [User Manager](engine-user-manager.md) | The user list (search, status/role filters, sorting, role badges) and the Roles tab of the user editor |
 | [Debug mode](engine-debug-mode.md) | Switch User, Simulate Login, Debug Sign In and the debug switches of `EmApp` |
 | [Tab strip](engine-tab-strip.md) | Reorderable panel tabs, optional leading content and cascading menu styles |
-| [Image composer](engine-image-composer.md) | Millimeter canvas, image layout, permanent crop, arrows and PNG export |
+| [Image composer](engine-image-composer.md) | Millimeter canvas, image layout, permanent crop, arrows, text and PNG export (EmSys.Ui.Wpf.Controls) |
 | [QR codes](engine-qr-code.md) | `IQrCodeService` on server, WPF and MAUI, image helpers and the themed `QrCodeView` control |
 | [Document controls and engine](engine-documents.md) | `MatrixGrid`, `MatrixSheet`, `MatrixWriter`, value editors, print preview, PDF/XLSX/DOCX/CSV writers on the server, theme mapping and the MatrixGrid sync |
 

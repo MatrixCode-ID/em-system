@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Em.Ui.Wpf.Controls;
@@ -17,6 +18,7 @@ public partial class ImageComposer : UserControl
    private bool _panning;
    private Point _panStart;
    private Vector _panOrigin;
+   private ComposerTextItem? _editing;
 
    /// <summary>Identifies the view model supplied by the containing screen.</summary>
    public static readonly DependencyProperty ComposerProperty = DependencyProperty.Register(nameof(Composer), typeof(ImageComposerVm), typeof(ImageComposer),
@@ -64,7 +66,7 @@ public partial class ImageComposer : UserControl
       InitializeComponent();
       SetCurrentValue(ComposerProperty, new ImageComposerVm());
       Loaded += (_, _) => { Observe(); SyncFromVm(); Composer.MainWindow = Window.GetWindow(this); UpdateScale(); };
-      Unloaded += (_, _) => { Composer.EndPointer(); ReleaseCapture(); PropertyChangedEventManager.RemoveHandler(Composer, VmChanged, ""); };
+      Unloaded += (_, _) => { Composer.EndTextEdit(); Composer.EndPointer(); ReleaseCapture(); PropertyChangedEventManager.RemoveHandler(Composer, VmChanged, ""); };
    }
    private void Observe() {
       PropertyChangedEventManager.RemoveHandler(Composer, VmChanged, "");
@@ -97,7 +99,7 @@ public partial class ImageComposer : UserControl
    }
    private void VmChanged(object? sender, PropertyChangedEventArgs e) {
       if (e.PropertyName == nameof(ImageComposerVm.ZoomPercent)) ZoomChanged();
-      SyncFromVm(); UpdateScale();
+      SyncFromVm(); UpdateScale(); SyncTextEditor();
       // Transform bindings may update after this handler; measure the overlay scale once they have.
       if (e.PropertyName is nameof(ImageComposerVm.ZoomPercent) or nameof(ImageComposerVm.PanX) or nameof(ImageComposerVm.PanY))
          Dispatcher.InvokeAsync(UpdateScale, DispatcherPriority.Render);
@@ -167,8 +169,16 @@ public partial class ImageComposer : UserControl
       _panning = false; Workspace.Cursor = null;
    }
    private void OnPointerDown(object sender, MouseButtonEventArgs e) {
+      if (e.OriginalSource is DependencyObject source && IsInEditor(source)) return;
       Focus(); UpdateScale();
-      if (!Composer.BeginPointer(e.GetPosition(CanvasHost), 6 / Scale())) return;
+      var point = e.GetPosition(CanvasHost);
+      if (e.ClickCount == 2 && Composer.SelectedItem is ComposerTextItem text && Composer.CanEdit && ComposerGeometry.Hit(text, point, 6 / Scale())) {
+         Composer.BeginTextEdit(); e.Handled = true; return;
+      }
+      if (!Composer.BeginPointer(point, 6 / Scale())) {
+         if (Composer.IsEditingText) e.Handled = true;
+         return;
+      }
       CanvasHost.CaptureMouse(); e.Handled = true;
    }
    private void OnPointerMove(object sender, MouseEventArgs e) {
@@ -182,7 +192,7 @@ public partial class ImageComposer : UserControl
          ComposerHandle.NorthWest or ComposerHandle.SouthEast => Cursors.SizeNWSE,
          ComposerHandle.NorthEast or ComposerHandle.SouthWest => Cursors.SizeNESW,
          ComposerHandle.Start or ComposerHandle.End => Cursors.Cross,
-         _ => Composer.IsArrowTool || Composer.IsCropping ? Cursors.Cross : Cursors.Arrow
+         _ => Composer.IsTextTool ? Cursors.IBeam : Composer.IsArrowTool || Composer.IsCropping ? Cursors.Cross : Cursors.Arrow
       };
       CanvasHost.ToolTip = Composer.Items.OfType<ComposerImageItem>().Reverse()
          .FirstOrDefault(i => i.IsLowResolution && ComposerGeometry.Hit(i, point, 6 / Scale()))?.ResolutionWarning;
@@ -195,7 +205,7 @@ public partial class ImageComposer : UserControl
    private void ReleaseCapture() { if (CanvasHost.IsMouseCaptured) CanvasHost.ReleaseMouseCapture(); }
    private void OnLostCapture(object sender, MouseEventArgs e) => Composer.EndPointer();
    private void OnKeyDown(object sender, KeyEventArgs e) {
-      if (e.OriginalSource is TextBoxBase or ComboBox) return;
+      if (e.OriginalSource is TextBoxBase or ComboBox || FontPicker.IsDropDownOpen) return;
       string? command = e.Key == Key.Delete ? "DeleteCommand" : e.Key == Key.V && Keyboard.Modifiers.HasFlag(ModifierKeys.Control) ? "PasteCommand" : null;
       if (command != null) {
          var action = Composer.Commands[command];
@@ -208,9 +218,63 @@ public partial class ImageComposer : UserControl
          e.Handled = true; return;
       }
       if (e.Key == Key.Escape) { Composer.Escape(); ReleaseCapture(); e.Handled = true; return; }
+      if (e.Key == Key.Enter && Composer.SelectedItem is ComposerTextItem) { Composer.BeginTextEdit(); e.Handled = true; return; }
       var step = Keyboard.Modifiers.HasFlag(ModifierKeys.Control) ? .1 : 1;
       var delta = e.Key switch { Key.Left => new Vector(-step, 0), Key.Right => new Vector(step, 0), Key.Up => new Vector(0, -step), Key.Down => new Vector(0, step), _ => new Vector() };
       if (delta.Length > 0 && Composer.CanEdit) { Composer.MoveSelected(delta); e.Handled = true; }
    }
-}
 
+   // The in-canvas editor is laid out in device-independent pixels and scaled into the item's millimeter box,
+   // so typed glyphs match what the preview and the flattened PNG draw.
+   private void SyncTextEditor() {
+      var item = Composer.EditingTextItem;
+      if (item != _editing) {
+         if (_editing != null) PropertyChangedEventManager.RemoveHandler(_editing, EditingItemChanged, "");
+         _editing = item;
+         if (item == null) {
+            var hadFocus = TextEditor.IsKeyboardFocusWithin;
+            TextEditor.Visibility = Visibility.Collapsed;
+            if (hadFocus) Focus();
+            return;
+         }
+         PropertyChangedEventManager.AddHandler(item, EditingItemChanged, "");
+         TextEditor.Text = item.Text; TextEditor.CaretIndex = item.Text.Length;
+         TextEditor.Visibility = Visibility.Visible;
+         Dispatcher.InvokeAsync(() => { if (_editing == item) Keyboard.Focus(TextEditor); }, DispatcherPriority.Input);
+      }
+      if (item != null) PlaceTextEditor(item);
+   }
+   private void EditingItemChanged(object? sender, PropertyChangedEventArgs e) { if (sender is ComposerTextItem item && item == _editing) PlaceTextEditor(item); }
+   private void PlaceTextEditor(ComposerTextItem item) {
+      var natural = item.NaturalDip();
+      TextEditor.FontSize = ComposerTextItem.BaseEmDip;
+      TextEditor.FontFamily = new FontFamily(item.FontFamilyName);
+      TextEditor.FontWeight = item.IsBold ? FontWeights.Bold : FontWeights.Normal;
+      TextEditor.FontStyle = item.IsItalic ? FontStyles.Italic : FontStyles.Normal;
+      TextEditor.TextDecorations = item.IsUnderline ? TextDecorations.Underline : null;
+      TextEditor.Foreground = ComposerGeometry.Ink(item.Color);
+      TextEditor.CaretBrush = TextEditor.Foreground;
+      var transform = new TransformGroup();
+      transform.Children.Add(new ScaleTransform(item.WidthMm / natural.Width, item.HeightMm / natural.Height));
+      transform.Children.Add(new RotateTransform(item.AngleDeg, item.WidthMm / 2, item.HeightMm / 2));
+      TextEditor.RenderTransform = transform;
+      Canvas.SetLeft(TextEditor, item.XMm); Canvas.SetTop(TextEditor, item.YMm);
+   }
+   private bool IsInEditor(DependencyObject source) {
+      for (var node = source; node != null; node = node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+         if (node == TextEditor) return true;
+      return false;
+   }
+   private void OnEditorTextChanged(object sender, TextChangedEventArgs e) {
+      if (_editing != null && _editing.Text != TextEditor.Text) _editing.Text = TextEditor.Text;
+   }
+   private void OnEditorKeyDown(object sender, KeyEventArgs e) {
+      if (e.Key == Key.Escape || (e.Key == Key.Enter && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))) {
+         Composer.EndTextEdit(); Focus(); e.Handled = true;
+      }
+   }
+   private void OnEditorLostFocus(object sender, KeyboardFocusChangedEventArgs e) {
+      if (!TextEditor.IsKeyboardFocusWithin) Composer.EndTextEdit();
+   }
+
+}

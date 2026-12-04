@@ -32,6 +32,9 @@ public sealed partial class ImageComposerVm : MvvmModelBase
       RegisterCommand(nameof(ApplyCropCommand), ApplyCropCommand, ApplyCropCommandAllowed);
       RegisterCommand(nameof(CancelCropCommand), CancelCropCommand, CancelCropCommandAllowed);
       RegisterCommand(nameof(ArrowToolCommand), ArrowToolCommand, ArrowToolCommandAllowed);
+      RegisterCommand(nameof(TextToolCommand), TextToolCommand, TextToolCommandAllowed);
+      // Reads the installed font names in the background so the font picker opens at once.
+      if (!_fontFamilies.IsValueCreated) _ = Task.Run(() => FontFamilies);
       RegisterCommand(nameof(ClearCommand), ClearCommand, ClearCommandAllowed);
       RegisterCommand(nameof(ResetZoomCommand), ResetZoomCommand, ResetZoomCommandAllowed);
       Items.CollectionChanged += (_, _) => {
@@ -41,6 +44,7 @@ public sealed partial class ImageComposerVm : MvvmModelBase
          foreach (var item in Items.Where(i => !_observed.Contains(i))) {
             item.PropertyChanged += ItemChanged; _observed.Add(item);
          }
+         if (EditingTextItem != null && !Items.Contains(EditingTextItem)) { EditingTextItem.IsEditing = false; EditingTextItem = null; _newText = null; }
          if (SelectedItem != null && !Items.Contains(SelectedItem)) SelectedItem = null;
          ContentChanged();
       };
@@ -53,7 +57,7 @@ public sealed partial class ImageComposerVm : MvvmModelBase
    /// <summary>PNG resolution, clamped to 72–1200 dpi; defaults to 300.</summary>
    public int OutputDpi { get => Get(300); set { if (Set(Math.Clamp(value, 72, 1200))) ContentChanged(); } }
    /// <summary>Disables editing commands and canvas gestures.</summary>
-   public bool IsReadOnly { get => Get(false); set { if (Set(value)) { EndPointer(); ResetTool(); RefreshState(); } } }
+   public bool IsReadOnly { get => Get(false); set { if (Set(value)) { EndTextEdit(); EndPointer(); ResetTool(); RefreshState(); } } }
    /// <summary>Whether the built-in size inputs are shown.</summary>
    public bool IsCanvasSizeEditable { get => Get(true); set { if (Set(value)) RefreshState(); } }
    /// <summary>Items ordered from bottom to top. Collection changes are tracked as edits.</summary>
@@ -63,11 +67,22 @@ public sealed partial class ImageComposerVm : MvvmModelBase
       get => Get<ComposerItem?>();
       set {
          if (value != null && !Items.Contains(value)) return;
+         if (EditingTextItem != null && value != EditingTextItem) {
+            EndTextEdit();
+            if (value != null && !Items.Contains(value)) return;
+         }
          if (Set(value)) {
             EndPointer(); ResetTool();
             if (value is ComposerArrowItem arrow) {
                Set(arrow.Color, propertyName: nameof(ArrowColor));
                Set(arrow.ThicknessMm, propertyName: nameof(ArrowThicknessMm));
+            }
+            else if (value is ComposerTextItem text) {
+               Set(text.Color, propertyName: nameof(ArrowColor));
+               Set(text.FontFamilyName, propertyName: nameof(TextFontFamily));
+               Set(text.IsBold, propertyName: nameof(TextBold));
+               Set(text.IsItalic, propertyName: nameof(TextItalic));
+               Set(text.IsUnderline, propertyName: nameof(TextUnderline));
             }
             RefreshState();
          }
@@ -84,10 +99,14 @@ public sealed partial class ImageComposerVm : MvvmModelBase
          }
       }
    }
-   /// <summary>The default arrow color; changing it also updates the selected arrow when editing is allowed.</summary>
+   /// <summary>The default ink for new arrows and text; changing it also updates the selected arrow or text when editing is allowed.</summary>
    public ComposerArrowColor ArrowColor {
       get => Get(ComposerArrowColor.Red);
-      set { if (CanEdit && Set(value) && SelectedItem is ComposerArrowItem arrow) arrow.Color = value; }
+      set {
+         if (!CanEdit || !Set(value)) return;
+         if (SelectedItem is ComposerArrowItem arrow) arrow.Color = value;
+         else if (SelectedItem is ComposerTextItem text) text.Color = value;
+      }
    }
    /// <summary>The default arrow shaft thickness: 0.5, 1 or 2 millimeters.</summary>
    public double ArrowThicknessMm {
@@ -112,6 +131,43 @@ public sealed partial class ImageComposerVm : MvvmModelBase
    public bool IsCropping => Tool == ComposerTool.Crop;
    /// <summary>Whether the arrow tool is active.</summary>
    public bool IsArrowTool => Tool == ComposerTool.Arrow;
+   /// <summary>
+   /// Installed font family names as Windows lists them, sorted. Faces that WPF groups under one family, such as
+   /// Arial Black or Segoe UI Semibold, are listed under their own names. The list is built once, on first use.
+   /// </summary>
+   public static IReadOnlyList<string> FontFamilies => _fontFamilies.Value;
+   private static readonly Lazy<IReadOnlyList<string>> _fontFamilies = new(LoadFontFamilies, LazyThreadSafetyMode.ExecutionAndPublication);
+   private static IReadOnlyList<string> LoadFontFamilies() {
+      var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+      foreach (var family in Fonts.SystemFontFamilies) {
+         names.Add(family.Source);
+         foreach (var typeface in family.GetTypefaces()) {
+            try {
+               if (!typeface.TryGetGlyphTypeface(out var glyphs)) continue;
+               // The Win32 family name is the name Windows shows in its font lists; WPF resolves it back to the face.
+               foreach (var name in glyphs.Win32FamilyNames.Values) if (!string.IsNullOrWhiteSpace(name)) names.Add(name.Trim());
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileFormatException or NotSupportedException) { }
+         }
+      }
+      return [.. names];
+   }
+   /// <summary>The default font for new text; changing it also updates the selected text when editing is allowed.</summary>
+   public string TextFontFamily {
+      get => Get(ComposerTextItem.DefaultFontFamily);
+      set {
+         value = string.IsNullOrWhiteSpace(value) ? ComposerTextItem.DefaultFontFamily : value.Trim();
+         if (CanEdit && Set(value) && SelectedItem is ComposerTextItem text) text.FontFamilyName = value;
+      }
+   }
+   /// <summary>The default bold style for new text; changing it also updates the selected text when editing is allowed.</summary>
+   public bool TextBold { get => Get(false); set { if (CanEdit && Set(value) && SelectedItem is ComposerTextItem text) text.IsBold = value; } }
+   /// <summary>The default italic style for new text; changing it also updates the selected text when editing is allowed.</summary>
+   public bool TextItalic { get => Get(false); set { if (CanEdit && Set(value) && SelectedItem is ComposerTextItem text) text.IsItalic = value; } }
+   /// <summary>The default underline for new text; changing it also updates the selected text when editing is allowed.</summary>
+   public bool TextUnderline { get => Get(false); set { if (CanEdit && Set(value) && SelectedItem is ComposerTextItem text) text.IsUnderline = value; } }
+   /// <summary>Whether the text tool is active; the next canvas click places a new text item.</summary>
+   public bool IsTextTool => Tool == ComposerTool.Text;
    /// <summary>The temporary crop rectangle in the selected image's local millimeter coordinates.</summary>
    public Rect CropBounds {
       get => Get(Rect.Empty);
@@ -129,7 +185,7 @@ public sealed partial class ImageComposerVm : MvvmModelBase
       _dispatcher.VerifyAccess();
       var image = Decode(png);
       _loading = true;
-      try { EndPointer(); SelectedItem = null; Items.Clear(); ResetTool(); InitialImage = image; }
+      try { EndTextEdit(); EndPointer(); SelectedItem = null; Items.Clear(); ResetTool(); InitialImage = image; }
       finally { _loading = false; }
       RefreshState(); MarkSaved();
    }
@@ -187,12 +243,13 @@ public sealed partial class ImageComposerVm : MvvmModelBase
    }
    private void ItemChanged(object? sender, PropertyChangedEventArgs e) {
       if (e.PropertyName is nameof(ComposerImageItem.PixelWidth) or nameof(ComposerImageItem.PixelHeight)
-         or nameof(ComposerImageItem.EffectiveDpi) or nameof(ComposerImageItem.IsLowResolution) or nameof(ComposerImageItem.ResolutionWarning)) return;
+         or nameof(ComposerImageItem.EffectiveDpi) or nameof(ComposerImageItem.IsLowResolution) or nameof(ComposerImageItem.ResolutionWarning)
+         or nameof(ComposerTextItem.IsEditing)) return;
       ContentChanged();
    }
    internal void RefreshState() {
       foreach (var name in new[] { nameof(HasInitialImage), nameof(IsEmpty), nameof(HasLowResolution),
-         nameof(CanEditCanvasSize), nameof(CanEdit), nameof(IsCropping), nameof(IsArrowTool) }) OnPropertyChanged(name);
+         nameof(CanEditCanvasSize), nameof(CanEdit), nameof(IsCropping), nameof(IsArrowTool), nameof(IsTextTool), nameof(IsEditingText) }) OnPropertyChanged(name);
       foreach (var command in Commands) command.RaiseCanExecuteChanged();
    }
    private void ResetTool() { Set(ComposerTool.Select, propertyName: nameof(Tool)); }
@@ -207,6 +264,7 @@ public sealed partial class ImageComposerVm : MvvmModelBase
    private bool ApplyCropCommandAllowed() => !IsReadOnly && IsCropping && SelectedItem is ComposerImageItem && !CropBounds.IsEmpty;
    private bool CancelCropCommandAllowed() => !IsReadOnly && IsCropping;
    private bool ArrowToolCommandAllowed() => CanEdit;
+   private bool TextToolCommandAllowed() => CanEdit;
    private bool ClearCommandAllowed() => !IsReadOnly && !IsCropping;
    private void InsertCommand() => InsertFiles(_input.PickFiles(DialogOwner));
    private void InsertFiles(IEnumerable<string> files) {
@@ -250,8 +308,9 @@ public sealed partial class ImageComposerVm : MvvmModelBase
    }
    private void CancelCropCommand() { EndPointer(); ResetTool(); RefreshState(); }
    private void ArrowToolCommand() => Tool = Tool == ComposerTool.Arrow ? ComposerTool.Select : ComposerTool.Arrow;
+   private void TextToolCommand() { EndTextEdit(); Tool = Tool == ComposerTool.Text ? ComposerTool.Select : ComposerTool.Text; }
    private void ClearCommand() {
       if (!_input.ConfirmClear(DialogOwner)) return;
-      EndPointer(); SelectedItem = null; Items.Clear(); InitialImage = null; ResetTool(); ContentChanged();
+      EndTextEdit(); EndPointer(); SelectedItem = null; Items.Clear(); InitialImage = null; ResetTool(); ContentChanged();
    }
 }

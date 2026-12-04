@@ -8,6 +8,11 @@
     <!-- Tests under Wpf/ are synced from MatrixGrid; see doc/engine/engine-documents.md#sync. -->
 
     <ItemGroup>
+        <!-- WpfFact runs the ImageComposer tests on an STA thread with a dispatcher. -->
+        <PackageReference Include="Xunit.StaFact" Version="4.0.24" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\..\src\shared\Em.Ui.Wpf.Controls\Em.Ui.Wpf.Controls.csproj" />
     </ItemGroup>
 

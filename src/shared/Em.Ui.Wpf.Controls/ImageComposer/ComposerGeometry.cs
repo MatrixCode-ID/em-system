@@ -90,5 +90,15 @@ internal static class ComposerGeometry
          path.Freeze();
          dc.DrawGeometry(ink, null, path);
       }
+      else if (item is ComposerTextItem text) {
+         var natural = text.NaturalDip();
+         var center = Center(text);
+         dc.PushTransform(new RotateTransform(text.AngleDeg, center.X, center.Y));
+         dc.PushTransform(new TranslateTransform(text.XMm, text.YMm));
+         // Glyphs stretch to the box so resizing scales the text itself, as with images.
+         dc.PushTransform(new ScaleTransform(text.WidthMm / natural.Width, text.HeightMm / natural.Height));
+         dc.DrawText(text.Format(Ink(text.Color)), new Point());
+         dc.Pop(); dc.Pop(); dc.Pop();
+      }
    }
 }

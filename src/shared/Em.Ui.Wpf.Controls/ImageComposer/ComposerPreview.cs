@@ -15,6 +15,12 @@ internal sealed class ComposerChoiceConverter : IValueConverter
       ? Enum.Parse<ComposerArrowColor>(parameter.ToString()!) : Binding.DoNothing;
 }
 
+internal sealed class ComposerInvertConverter : IValueConverter
+{
+   public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is not true;
+   public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => value is not true;
+}
+
 internal sealed class ComposerItemPresenter : FrameworkElement
 {
    public static readonly DependencyProperty ItemProperty = DependencyProperty.Register(nameof(Item), typeof(ComposerItem), typeof(ComposerItemPresenter),
@@ -27,7 +33,7 @@ internal sealed class ComposerItemPresenter : FrameworkElement
       if (e.NewValue is ComposerItem item) PropertyChangedEventManager.AddHandler(item, view.Changed, "");
    }
    private void Changed(object? sender, PropertyChangedEventArgs e) => InvalidateVisual();
-   protected override void OnRender(DrawingContext dc) { if (Item is { } item) ComposerGeometry.DrawItem(dc, item); }
+   protected override void OnRender(DrawingContext dc) { if (Item is { } item && item is not ComposerTextItem { IsEditing: true }) ComposerGeometry.DrawItem(dc, item); }
 }
 
 internal sealed class ComposerOverlay : FrameworkElement
@@ -80,7 +86,7 @@ internal sealed class ComposerOverlay : FrameworkElement
          dc.Pop();
       }
       if (vm.SelectedItem is not { } item || vm.IsReadOnly) return;
-      if (item is ComposerImageItem) {
+      if (item is not ComposerArrowItem) {
          var box = vm.IsCropping ? vm.CropBounds : new Rect(0, 0, item.WidthMm, item.HeightMm);
          var center = ComposerGeometry.Center(item);
          dc.PushTransform(new RotateTransform(item.AngleDeg, center.X, center.Y));

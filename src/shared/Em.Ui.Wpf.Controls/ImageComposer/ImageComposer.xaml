@@ -3,6 +3,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Em.Ui.Wpf.Controls"
+             xmlns:core="clr-namespace:Em.Ui.Wpf.Controls;assembly=Em.Ui.Wpf.Core"
              xmlns:fa="http://schemas.fontawesome.com/icons/fonts"
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              Focusable="True" PreviewKeyDown="OnKeyDown" GotKeyboardFocus="OnFocus">
@@ -43,6 +44,10 @@
             <local:ComposerItemPresenter Item="{Binding}" Width="{Binding DataContext.CanvasWidthMm, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                          Height="{Binding DataContext.CanvasHeightMm, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
          </DataTemplate>
+         <DataTemplate DataType="{x:Type local:ComposerTextItem}">
+            <local:ComposerItemPresenter Item="{Binding}" Width="{Binding DataContext.CanvasWidthMm, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                         Height="{Binding DataContext.CanvasHeightMm, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+         </DataTemplate>
          <DataTemplate DataType="{x:Type local:ComposerArrowItem}">
             <local:ComposerItemPresenter Item="{Binding}" Width="{Binding DataContext.CanvasWidthMm, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                          Height="{Binding DataContext.CanvasHeightMm, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
@@ -68,11 +73,20 @@
                </StackPanel>
                <Border Style="{StaticResource divider}"/>
                <ToggleButton Style="{StaticResource toggle}" ToolTip="Draw arrow" IsChecked="{Binding IsArrowTool, Mode=OneWay}" Command="{Binding Commands[ArrowToolCommand]}"><fa:FontAwesome Icon="Solid_ArrowRightLong"/></ToggleButton>
+               <ToggleButton Style="{StaticResource toggle}" ToolTip="Add text: click the canvas, then type. Double-click text to edit it; drag its handles to scale it."
+                             IsChecked="{Binding IsTextTool, Mode=OneWay}" Command="{Binding Commands[TextToolCommand]}"><fa:FontAwesome Icon="Solid_Font"/></ToggleButton>
                <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanEdit}">
-                  <RadioButton Style="{StaticResource toggle}" ToolTip="Red arrow ink" IsChecked="{Binding ArrowColor, Converter={StaticResource choice}, ConverterParameter=Red}"><fa:FontAwesome Icon="Solid_Square" Foreground="#D32F2F"/></RadioButton>
-                  <RadioButton Style="{StaticResource toggle}" ToolTip="Black arrow ink" IsChecked="{Binding ArrowColor, Converter={StaticResource choice}, ConverterParameter=Black}"><fa:FontAwesome Icon="Solid_Square" Foreground="#000000"/></RadioButton>
-                  <RadioButton Style="{StaticResource toggle}" ToolTip="Blue arrow ink" IsChecked="{Binding ArrowColor, Converter={StaticResource choice}, ConverterParameter=Blue}"><fa:FontAwesome Icon="Solid_Square" Foreground="#1565C0"/></RadioButton>
-                  <RadioButton Style="{StaticResource toggle}" ToolTip="Yellow arrow ink" IsChecked="{Binding ArrowColor, Converter={StaticResource choice}, ConverterParameter=Yellow}"><fa:FontAwesome Icon="Solid_Square" Foreground="#F9A825"/></RadioButton>
+                  <local:ComposerFontPicker x:Name="FontPicker" Margin="0,0,8,0" SelectedFont="{Binding TextFontFamily}"
+                                            ToolTip="Text font for new text and the selected text"/>
+                  <ToggleButton Style="{StaticResource toggle}" ToolTip="Bold text" IsChecked="{Binding TextBold}"><fa:FontAwesome Icon="Solid_Bold"/></ToggleButton>
+                  <ToggleButton Style="{StaticResource toggle}" ToolTip="Italic text" IsChecked="{Binding TextItalic}"><fa:FontAwesome Icon="Solid_Italic"/></ToggleButton>
+                  <ToggleButton Style="{StaticResource toggle}" ToolTip="Underlined text" IsChecked="{Binding TextUnderline}"><fa:FontAwesome Icon="Solid_Underline"/></ToggleButton>
+               </StackPanel>
+               <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanEdit}">
+                  <RadioButton Style="{StaticResource toggle}" ToolTip="Red ink for arrows and text" IsChecked="{Binding ArrowColor, Converter={StaticResource choice}, ConverterParameter=Red}"><fa:FontAwesome Icon="Solid_Square" Foreground="#D32F2F"/></RadioButton>
+                  <RadioButton Style="{StaticResource toggle}" ToolTip="Black ink for arrows and text" IsChecked="{Binding ArrowColor, Converter={StaticResource choice}, ConverterParameter=Black}"><fa:FontAwesome Icon="Solid_Square" Foreground="#000000"/></RadioButton>
+                  <RadioButton Style="{StaticResource toggle}" ToolTip="Blue ink for arrows and text" IsChecked="{Binding ArrowColor, Converter={StaticResource choice}, ConverterParameter=Blue}"><fa:FontAwesome Icon="Solid_Square" Foreground="#1565C0"/></RadioButton>
+                  <RadioButton Style="{StaticResource toggle}" ToolTip="Yellow ink for arrows and text" IsChecked="{Binding ArrowColor, Converter={StaticResource choice}, ConverterParameter=Yellow}"><fa:FontAwesome Icon="Solid_Square" Foreground="#F9A825"/></RadioButton>
                   <ComboBox Width="84" Height="38" Margin="0,0,8,0" Style="{StaticResource fieldComboStyle}" SelectedItem="{Binding ArrowThicknessMm}"
                             ToolTip="Arrow shaft thickness in millimeters" AutomationProperties.Name="Arrow thickness">
                      <ComboBox.ItemsSource><x:Array Type="{x:Type sys:Double}"><sys:Double>0.5</sys:Double><sys:Double>1</sys:Double><sys:Double>2</sys:Double></x:Array></ComboBox.ItemsSource>
@@ -84,9 +98,9 @@
          <StackPanel Orientation="Horizontal" Visibility="{Binding IsCanvasSizeEditable, Converter={StaticResource visibility}}"
                      IsEnabled="{Binding CanEditCanvasSize}" ToolTip="Canvas size: 10–1000 mm. Saved images lock these inputs until Clear." ToolTipService.ShowOnDisabled="True">
             <TextBlock Text="W" Margin="0,0,4,0" VerticalAlignment="Center" Foreground="{DynamicResource themeWindowForegroundBrush}"/>
-            <local:NumericBox Value="{Binding CanvasWidthMm}" Minimum="10" Maximum="1000" Width="80" Height="38" Style="{StaticResource fieldNumericBoxStyle}" AutomationProperties.Name="Canvas width in millimeters"/>
+            <core:NumericBox Value="{Binding CanvasWidthMm}" Minimum="10" Maximum="1000" Width="80" Height="38" Style="{StaticResource fieldNumericBoxStyle}" AutomationProperties.Name="Canvas width in millimeters"/>
             <TextBlock Text="× H" Margin="8,0,4,0" VerticalAlignment="Center" Foreground="{DynamicResource themeWindowForegroundBrush}"/>
-            <local:NumericBox Value="{Binding CanvasHeightMm}" Minimum="10" Maximum="1000" Width="80" Height="38" Style="{StaticResource fieldNumericBoxStyle}" AutomationProperties.Name="Canvas height in millimeters"/>
+            <core:NumericBox Value="{Binding CanvasHeightMm}" Minimum="10" Maximum="1000" Width="80" Height="38" Style="{StaticResource fieldNumericBoxStyle}" AutomationProperties.Name="Canvas height in millimeters"/>
             <TextBlock Text="mm" Margin="4,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource themeWindowForegroundBrush}"/>
          </StackPanel>
          <Button Style="{StaticResource icon}" ToolTip="Clear canvas" Command="{Binding Commands[ClearCommand]}"><fa:FontAwesome Icon="Solid_Eraser"/></Button>
@@ -109,6 +123,19 @@
                   </ItemsControl>
                </Grid>
                <local:ComposerOverlay x:Name="Overlay" Composer="{Binding}" IsHitTestVisible="False"/>
+               <Canvas>
+                  <TextBox x:Name="TextEditor" Visibility="Collapsed" AcceptsReturn="True" AcceptsTab="False" TextWrapping="NoWrap"
+                           FontFamily="Arial" Padding="0" BorderThickness="0" Background="Transparent"
+                           AutomationProperties.Name="Text" TextChanged="OnEditorTextChanged"
+                           PreviewKeyDown="OnEditorKeyDown" LostKeyboardFocus="OnEditorLostFocus">
+                     <TextBox.Template>
+                        <ControlTemplate TargetType="TextBox">
+                           <ScrollViewer x:Name="PART_ContentHost" Padding="0" Margin="0" Focusable="False"
+                                         HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                        </ControlTemplate>
+                     </TextBox.Template>
+                  </TextBox>
+               </Canvas>
             </Grid>
          </Viewbox>
       </Border>

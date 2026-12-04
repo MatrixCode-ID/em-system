@@ -12,6 +12,32 @@ public sealed partial class ImageComposerVm
    private double _originalAngle;
    private ComposerArrowItem? _newArrow;
    private bool _dirtyBeforeArrow;
+   private ComposerTextItem? _newText;
+   private bool _dirtyBeforeText;
+
+   /// <summary>The text item currently typed in the canvas editor, or null.</summary>
+   public ComposerTextItem? EditingTextItem { get => Get<ComposerTextItem?>(); private set => Set(value); }
+   /// <summary>Whether a text item is being typed in the canvas editor.</summary>
+   public bool IsEditingText => EditingTextItem != null;
+
+   /// <summary>Starts typing in the selected text item. Ignored when editing is not allowed or no text is selected.</summary>
+   public void BeginTextEdit() {
+      if (!CanEdit || SelectedItem is not ComposerTextItem text || EditingTextItem == text) return;
+      EndPointer();
+      text.IsEditing = true; EditingTextItem = text;
+      RefreshState();
+   }
+   /// <summary>Finishes typing. Text that is empty or only whitespace removes its item; a new item leaves the dirty flag as it was.</summary>
+   public void EndTextEdit() {
+      if (EditingTextItem is not { } text) return;
+      var isNew = text == _newText;
+      EditingTextItem = null; _newText = null; text.IsEditing = false;
+      if (string.IsNullOrWhiteSpace(text.Text) && Items.Contains(text)) {
+         Items.Remove(text);
+         if (isNew) HasChanges = _dirtyBeforeText;
+      }
+      RefreshState();
+   }
 
    internal IEnumerable<(ComposerHandle Handle, Point Point)> Handles(double tolerance) {
       if (SelectedItem == null || IsReadOnly) yield break;
@@ -37,6 +63,17 @@ public sealed partial class ImageComposerVm
    internal bool BeginPointer(Point point, double tolerance) {
       if (IsReadOnly || HasInitialImage) return false;
       EndPointer();
+      if (Tool == ComposerTool.Text) {
+         EndTextEdit();
+         _dirtyBeforeText = HasChanges;
+         var text = new ComposerTextItem { Color = ArrowColor, FontFamilyName = TextFontFamily, IsBold = TextBold, IsItalic = TextItalic, IsUnderline = TextUnderline };
+         text.XMm = Math.Clamp(point.X, 0, Math.Max(0, CanvasWidthMm - text.WidthMm));
+         text.YMm = Math.Clamp(point.Y - text.HeightMm / 2, 0, Math.Max(0, CanvasHeightMm - text.HeightMm));
+         Items.Add(text); SelectedItem = text; _newText = text;
+         BeginTextEdit();
+         // No drag follows a text click; the view moves keyboard focus into the editor.
+         return false;
+      }
       if (Tool == ComposerTool.Arrow) {
          _dirtyBeforeArrow = HasChanges;
          var arrow = new ComposerArrowItem { StartXMm = point.X, StartYMm = point.Y, EndXMm = point.X, EndYMm = point.Y,
@@ -115,7 +152,8 @@ public sealed partial class ImageComposerVm
    }
    internal void Escape() {
       if (IsReadOnly) return;
-      if (IsCropping) CancelCropCommand();
+      if (IsEditingText) EndTextEdit();
+      else if (IsCropping) CancelCropCommand();
       else { EndPointer(); SelectedItem = null; Tool = ComposerTool.Select; }
    }
 }

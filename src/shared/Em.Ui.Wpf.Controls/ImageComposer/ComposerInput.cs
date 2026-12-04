@@ -1,12 +1,9 @@
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media.Imaging;
-using Em.Ui.Wpf.Dialogs;
 using Microsoft.Win32;
 
-[assembly: InternalsVisibleTo("Em.Ui.Wpf.Core.Tests")]
 
 namespace Em.Ui.Wpf.Controls;
 
@@ -35,9 +32,8 @@ internal sealed class ComposerInput : IComposerInput
       var dialog = new OpenFileDialog { Multiselect = true, Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff" };
       return dialog.ShowDialog(owner) == true ? dialog.FileNames : [];
    }
-   public bool ConfirmClear(Window? owner) => EmMessageBox.Show(owner, "Clear canvas",
-      "Clear all images and annotations? This cannot be undone.", MessageBoxButton.YesNo,
-      MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
-   public void Error(Window? owner, string message) => EmMessageBox.Show(owner, "Image composer", message,
-      MessageBoxButton.OK, MessageBoxImage.Error, MessageBoxResult.OK);
+   // The public Em message boxes of Em.Ui.Wpf.Core; a null owner centres the box on the screen.
+   public bool ConfirmClear(Window? owner) => owner!.ShowMboxDecideWarning(
+      "Clear all images and annotations? This cannot be undone.", "Clear canvas") == MessageBoxResult.Yes;
+   public void Error(Window? owner, string message) => owner!.ShowMboxError(message, "Image composer");
 }

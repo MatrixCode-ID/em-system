@@ -1,0 +1,57 @@
+<UserControl x:Class="Em.Ui.Wpf.Controls.ComposerFontPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Em.Ui.Wpf.Controls"
+             xmlns:fa="http://schemas.fontawesome.com/icons/fonts"
+             x:Name="Root" Width="190" Height="38">
+   <UserControl.Resources>
+      <ResourceDictionary>
+         <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="pack://application:,,,/Em.Ui.Wpf.Core;component/Styles/MaterialDesign.xaml"/>
+         </ResourceDictionary.MergedDictionaries>
+         <local:ComposerInvertConverter x:Key="invert"/>
+      </ResourceDictionary>
+   </UserControl.Resources>
+   <!-- A plain font drop-down: a search box over the font names, each drawn in its own font. -->
+   <Grid>
+      <ToggleButton x:Name="Toggle" Style="{StaticResource fieldComboToggleStyle}" ClickMode="Press"
+                    Foreground="{DynamicResource themeWindowForegroundBrush}"
+                    IsChecked="{Binding IsOpen, ElementName=DropDown, Mode=TwoWay}"
+                    IsHitTestVisible="{Binding IsOpen, ElementName=DropDown, Converter={StaticResource invert}}"
+                    ToolTip="{Binding ToolTip, ElementName=Root}" AutomationProperties.Name="Font"/>
+      <TextBlock Margin="14,0,32,0" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                 Text="{Binding SelectedFont, ElementName=Root}" FontFamily="{Binding SelectedFont, ElementName=Root}" FontSize="13"
+                 Foreground="{DynamicResource themeWindowForegroundBrush}"/>
+      <Popup x:Name="DropDown" PlacementTarget="{Binding ElementName=Toggle}" Placement="Bottom" VerticalOffset="4"
+             StaysOpen="False" AllowsTransparency="True" Opened="OnOpened">
+         <Border Style="{StaticResource fieldPopupBorderStyle}" Width="260">
+            <DockPanel>
+               <Border DockPanel.Dock="Top" Style="{StaticResource searchFieldStyle}" Margin="4,4,4,6">
+                  <Grid Margin="12,0">
+                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                     <fa:FontAwesome Icon="Solid_MagnifyingGlass" FontSize="13" Opacity="0.6" VerticalAlignment="Center"
+                                     Foreground="{DynamicResource themeWindowForegroundBrush}"/>
+                     <TextBox x:Name="Search" Grid.Column="1" Margin="8,0,0,0" Style="{StaticResource searchBoxStyle}"
+                              Tag="Search fonts" AutomationProperties.Name="Search fonts"
+                              TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey"/>
+                  </Grid>
+               </Border>
+               <ListBox x:Name="List" Height="280" Style="{StaticResource surfaceListBoxStyle}"
+                        ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True"
+                        VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Fonts"
+                        PreviewMouseLeftButtonUp="OnListClick" PreviewKeyDown="OnListKey">
+                  <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                  <ListBox.ItemContainerStyle>
+                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource listRowStyle}">
+                        <Setter Property="Padding" Value="12,6,12,6"/>
+                     </Style>
+                  </ListBox.ItemContainerStyle>
+                  <ListBox.ItemTemplate>
+                     <DataTemplate><TextBlock Text="{Binding}" FontFamily="{Binding}" FontSize="14" TextTrimming="CharacterEllipsis"/></DataTemplate>
+                  </ListBox.ItemTemplate>
+               </ListBox>
+            </DockPanel>
+         </Border>
+      </Popup>
+   </Grid>
+</UserControl>
