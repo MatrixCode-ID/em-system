@@ -190,6 +190,23 @@ DocumentGrid.MenuDefinitions.Add(new GridMenuDefinition {
   pointer (or `CommandParameter` when set), and `CanExecute` enables the item. A right-click selects that row first.
   `MenuOpeningEventArgs.RowItem` carries the same object. Menu entries are records outside the visual tree, so their
   `Command` is assigned in code (or through `x:Static`/resources), not with `{Binding}`.
+- `GridCommandItem` and `GridMenuSubmenu` accept any WPF `ImageSource` through `IconSource`. A XAML definition can use a
+  pack URI such as `IconSource="/MyApp;component/Icons/Inspect.png"` or `{StaticResource InspectDrawing}` for a drawing.
+  The image fits uniformly in a 20 × 20 DIP slot and dims with the caption when the item is disabled. Set `IconFactory`
+  in code to create an image with the menu's `MatrixGrid.Brush.OnSurfaceVariant` brush on each opening. If the factory
+  returns null or throws, the menu tries `IconSource` and then the built-in `Icon` key.
+
+  ```csharp
+  var inspect = new GridCommandItem
+  {
+      Label = "Inspect",
+      Command = inspectCommand,
+      Icon = "Search",
+      IconFactory = brush => new DrawingImage(new GeometryDrawing(
+          null, new Pen(brush, 1.5), new EllipseGeometry(new Point(10, 10), 7, 7)))
+  };
+  ```
+
 - `RowDoubleClickCommand` runs with the row object when a double-click does not open an in-place editor. Enter keeps its
   editing role; add a `KeyBinding` on the grid when Enter should run a command on a read-only grid.
 - `CellPresentations` entries (`GridCellPresentation`) take functions of `GridCellInfo` for `Background`,

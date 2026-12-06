@@ -42,6 +42,9 @@ public sealed partial class MatrixGrid
     private TextBox? _columnChooser;
     private readonly List<FilterExpression> _recentFilters = [];
     private readonly Dictionary<string, ICommand> _hostCommands = new(StringComparer.Ordinal);
+    private readonly Dictionary<MenuEntry, (ImageSource? Source, Func<Brush, ImageSource?>? Factory)> _hostIcons =
+        new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<string, MenuEntry> _hostIconCommands = new(StringComparer.Ordinal);
 
     /// <summary>Gets or sets whether the group panel is shown above the column headers.</summary>
     public bool ShowGroupPanel
@@ -502,7 +505,7 @@ public sealed partial class MatrixGrid
                 command.Execute(opening);
             return opening;
         }, id => _hostCommands.TryGetValue(id, out var bound) ? bound
-            : MenuCommandResolver?.Invoke(id) ?? new GridMenuCommand(this, id));
+            : MenuCommandResolver?.Invoke(id) ?? new GridMenuCommand(this, id), resolveIcon: ResolveHostIcon);
         TrackGridMenu(menu);
     }
 
@@ -523,6 +526,8 @@ public sealed partial class MatrixGrid
     private ImmutableArray<MenuEntry> ComposeMenu(MenuHit context)
     {
         _hostCommands.Clear();
+        _hostIcons.Clear();
+        _hostIconCommands.Clear();
         var rowItem = context.RowKey is { } rowKey ? GetRowItem(new RowKey(rowKey)) : null;
         var definitions = MenuDefinitions.Where(candidate => candidate.Region == context.Region).ToArray();
         var replace = definitions.LastOrDefault(candidate => candidate.Mode == GridMenuMode.Replace);
@@ -546,7 +551,9 @@ public sealed partial class MatrixGrid
     private ImmutableArray<MenuEntry> ResolveMenu(IEnumerable<MenuEntry> entries, object? rowItem) =>
         [.. entries.Select(entry => entry switch
         {
-            GridMenuSubmenu submenu => new MenuSubmenu(submenu.Label, ResolveMenu(submenu.Items, rowItem), submenu.Icon, submenu.Id),
+            GridMenuSubmenu submenu => WithHostIcon(
+                new MenuSubmenu(submenu.Label, ResolveMenu(submenu.Items, rowItem), submenu.Icon, submenu.Id),
+                submenu.IconSource, submenu.IconFactory),
             GridCommandItem item => BindHostCommand(item, rowItem),
             _ => entry
         })];
@@ -558,7 +565,37 @@ public sealed partial class MatrixGrid
         bool enabled = item.Command is { } command && command.CanExecute(parameter);
         if (item.Command is { } bound)
             _hostCommands[id] = new RowBoundCommand(bound, parameter);
-        return new MenuCommand(id, item.Label, item.Icon, item.Shortcut, enabled, item.IsChecked);
+        var entry = new MenuCommand(id, item.Label, item.Icon, item.Shortcut, enabled, item.IsChecked);
+        if (!string.IsNullOrEmpty(item.Id) && (item.IconSource is not null || item.IconFactory is not null))
+            _hostIconCommands[id] = entry;
+        return WithHostIcon(entry, item.IconSource, item.IconFactory);
+    }
+
+    private MenuEntry WithHostIcon(MenuEntry entry, ImageSource? source, Func<Brush, ImageSource?>? factory)
+    {
+        if (source is not null || factory is not null)
+            _hostIcons[entry] = (source, factory);
+        return entry;
+    }
+
+    private ImageSource? ResolveHostIcon(MenuEntry entry, Brush brush)
+    {
+        if (!_hostIcons.TryGetValue(entry, out var icon))
+        {
+            // MenuOpening can replace a named command with a copy that has a different label.
+            if (entry is not MenuCommand command || !_hostIconCommands.TryGetValue(command.CommandId, out var original))
+                return null;
+            icon = _hostIcons[original];
+        }
+
+        try
+        {
+            return icon.Factory?.Invoke(brush) ?? icon.Source;
+        }
+        catch (Exception)
+        {
+            return icon.Source;
+        }
     }
 
     private static int InsertPosition(ImmutableArray<MenuEntry> items, GridMenuDefinition definition)

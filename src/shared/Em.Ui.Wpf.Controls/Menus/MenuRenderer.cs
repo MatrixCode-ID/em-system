@@ -29,7 +29,8 @@ public static class MenuRenderer
         FrameworkElement owner,
         Func<MenuOpeningEventArgs> createOpening,
         Func<string, ICommand?> resolveCommand,
-        bool finderOptions)
+        bool finderOptions = false,
+        Func<MenuEntry, Brush, ImageSource?>? resolveIcon = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(createOpening);
@@ -53,15 +54,24 @@ public static class MenuRenderer
             }
 
             GridTheme.SetMode(menu, GridTheme.GetMode(owner));
+            Func<MenuEntry, ImageSource?>? iconProvider = null;
+            if (resolveIcon is not null)
+            {
+                const string iconBrushKey = "MatrixGrid.Brush.OnSurfaceVariant";
+                var brush = menu.TryFindResource(iconBrushKey) as Brush
+                    ?? owner.TryFindResource(iconBrushKey) as Brush ?? menu.Foreground;
+                iconProvider = entry => resolveIcon(entry, brush);
+            }
             menu.Width = 16 + Populate(menu, opening.Items, opening.Hit, resolveCommand, owner,
-                resources, new Typeface(menu.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), finderOptions);
+                resources, new Typeface(menu.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+                finderOptions, iconProvider);
         };
         return menu;
     }
 
     private static double Populate(ItemsControl parent, ImmutableArray<MenuEntry> entries, MenuHit hit,
         Func<string, ICommand?> resolveCommand, FrameworkElement owner, ResourceDictionary resources, Typeface font,
-        bool finderOptions = false)
+        bool finderOptions = false, Func<MenuEntry, ImageSource?>? resolveIcon = null)
     {
         double neededWidth = 112;
         var rows = new List<FrameworkElement>();
@@ -110,7 +120,7 @@ public static class MenuRenderer
                 case MenuSubmenu submenu:
                     label = submenu.Label;
                     icon = submenu.Icon;
-                    Populate(item, submenu.Items, hit, resolveCommand, owner, resources, font);
+                    Populate(item, submenu.Items, hit, resolveCommand, owner, resources, font, resolveIcon: resolveIcon);
                     break;
                 default:
                     throw new ArgumentException("Unknown menu entry.", nameof(entries));
@@ -119,7 +129,16 @@ public static class MenuRenderer
 
             var row = new DockPanel();
             var slot = new Border { Width = 20, Margin = new Thickness(0, 0, 12, 0) };
-            if (!string.IsNullOrEmpty(icon))
+            var imageSource = resolveIcon?.Invoke(entry);
+            bool hasIcon = imageSource is not null || !string.IsNullOrEmpty(icon);
+            if (imageSource is not null)
+            {
+                // The menu item template applies its disabled opacity to the whole row.
+                var image = new Image { Source = imageSource, Width = 20, Height = 20, Stretch = Stretch.Uniform };
+                RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+                slot.Child = image;
+            }
+            else if (!string.IsNullOrEmpty(icon))
                 slot.Child = Material.Icon(icon);
             else if (isChecked)
                 slot.Child = Material.Icon("Check");
@@ -127,7 +146,7 @@ public static class MenuRenderer
             row.Children.Add(slot);
 
             double trailingWidth = 0;
-            if (hasSubmenu || isChecked && !string.IsNullOrEmpty(icon))
+            if (hasSubmenu || isChecked && hasIcon)
             {
                 AddTrailing(Material.Icon(hasSubmenu ? "ChevronRight" : "Check", 18));
                 trailingWidth += 18;

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using System.Windows.Markup;
+using System.Windows.Media;
 using Em.Controls.Grid.Menus;
 
 namespace Em.Ui.Wpf.Controls;
@@ -63,8 +64,15 @@ public sealed record GridCommandItem : MenuEntry
     public object? CommandParameter { get; set; }
     /// <summary>Gets or sets the item caption.</summary>
     public string Label { get; set; } = "";
-    /// <summary>Gets or sets the optional icon key.</summary>
+    /// <summary>Gets or sets the built-in icon key used when neither custom icon property supplies an image.</summary>
     public string? Icon { get; set; }
+    /// <summary>Gets or sets a fixed image displayed in the 20 × 20 DIP icon slot when <see cref="IconFactory"/>
+    /// supplies no image. This takes precedence over <see cref="Icon"/>.</summary>
+    public ImageSource? IconSource { get; set; }
+    /// <summary>Gets or sets a factory called each time the menu opens with the active OnSurfaceVariant theme brush.
+    /// Its image is displayed in the 20 × 20 DIP icon slot. A null result or exception falls back to
+    /// <see cref="IconSource"/> and then <see cref="Icon"/>.</summary>
+    public Func<Brush, ImageSource?>? IconFactory { get; set; }
     /// <summary>Gets or sets an optional shortcut text shown next to the caption. It does not bind the key.</summary>
     public string? Shortcut { get; set; }
     /// <summary>Gets or sets whether the item shows a check mark.</summary>
@@ -83,8 +91,15 @@ public sealed record GridMenuSubmenu : MenuEntry
 {
     /// <summary>Gets or sets the submenu caption.</summary>
     public string Label { get; set; } = "";
-    /// <summary>Gets or sets the optional icon key.</summary>
+    /// <summary>Gets or sets the built-in icon key used when neither custom icon property supplies an image.</summary>
     public string? Icon { get; set; }
+    /// <summary>Gets or sets a fixed image displayed in the 20 × 20 DIP icon slot when <see cref="IconFactory"/>
+    /// supplies no image. This takes precedence over <see cref="Icon"/>.</summary>
+    public ImageSource? IconSource { get; set; }
+    /// <summary>Gets or sets a factory called each time the menu opens with the active OnSurfaceVariant theme brush.
+    /// Its image is displayed in the 20 × 20 DIP icon slot. A null result or exception falls back to
+    /// <see cref="IconSource"/> and then <see cref="Icon"/>.</summary>
+    public Func<Brush, ImageSource?>? IconFactory { get; set; }
 
     /// <summary>Optional id that <see cref="GridMenuDefinition.InsertBefore"/> and <see cref="GridMenuDefinition.InsertAfter"/> can target.</summary>
     public string? Id { get; set; }
