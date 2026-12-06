@@ -465,6 +465,7 @@
                                     VerticalAlignment="Center"
                                     Content="{TemplateBinding SelectionBoxItem}"
                                     ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                    ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                     ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}" />
                   <TextBlock x:Name="watermark"
                              Margin="14,0,32,0"
@@ -642,6 +643,7 @@
                                     VerticalAlignment="Center"
                                     Content="{TemplateBinding SelectionBoxItem}"
                                     ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                    ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                     ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}" />
                   <TextBlock x:Name="watermark"
                              Margin="0,0,24,0"
@@ -1341,7 +1343,7 @@
                <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                      <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent" /></ControlTemplate></ToggleButton.Template>
                   </ToggleButton>
-                  <ContentPresenter Margin="16,0,40,0" VerticalAlignment="Center" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" />
+                  <ContentPresenter Margin="16,0,40,0" VerticalAlignment="Center" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
                   <fa:FontAwesome Icon="Solid_ChevronDown" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" IsHitTestVisible="False" />
                   <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False">
                      <Border Style="{StaticResource fieldPopupBorderStyle}" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
