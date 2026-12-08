@@ -328,7 +328,7 @@ internal sealed class GridRowView : Canvas
             if (selected && x <= grid.ViewportLeft)
                 drawing.DrawRectangle(Brush("Primary"), null, new Rect(x, 0, 4, rowHeight));
         }
-        GridCellInfo? info = presentation is { Background: not null } or { Foreground: not null } or { Opacity: not null }
+        GridCellInfo? info = presentation is { Background: not null } or { Foreground: not null } or { Opacity: not null } or { Strikethrough: not null }
             ? grid.CellInfo(row, column) : null;
         double opacity = info is not null && presentation?.Opacity is { } fade ? Math.Clamp(fade(info), 0, 1) : 1;
         if (opacity < 1)
@@ -397,6 +397,8 @@ internal sealed class GridRowView : Canvas
             text.MaxLineCount = 1;
             y = (rowHeight - text.Height) / 2;
         }
+        if (info is not null && presentation?.Strikethrough?.Invoke(info) == true)
+            text.SetTextDecorations(TextDecorations.Strikethrough);
         var origin = new Point(x + CellPadding, y);
         var outline = activeMatch ? new Pen(Brush("Primary"), 2) : null;
         foreach (var (start, length) in grid.HighlightSpans(row.Key, column.Key, value))

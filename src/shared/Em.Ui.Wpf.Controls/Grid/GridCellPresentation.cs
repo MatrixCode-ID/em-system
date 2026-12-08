@@ -33,6 +33,11 @@ public sealed class GridCellPresentation
     public Func<GridCellInfo, Brush?>? Foreground { get; set; }
     /// <summary>Gets or sets a function that returns the cell opacity from 0 to 1, applied to the cell background and text.</summary>
     public Func<GridCellInfo, double>? Opacity { get; set; }
+    /// <summary>
+    /// Gets or sets a function that returns true to draw the cell text struck through, for rows that are void or cancelled.
+    /// It applies to plain text cells on screen, selected rows included; HTML cells, templates, print and exports ignore it.
+    /// </summary>
+    public Func<GridCellInfo, bool>? Strikethrough { get; set; }
     /// <summary>Gets or sets a function that returns a tooltip shown while the pointer rests on the cell, or null for none.</summary>
     public Func<GridCellInfo, object?>? ToolTip { get; set; }
     /// <summary>
