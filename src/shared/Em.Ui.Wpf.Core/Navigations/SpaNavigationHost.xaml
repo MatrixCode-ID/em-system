@@ -85,6 +85,37 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+
+            <!-- The identity row of the account menu. Like a menu row, but it does not dim while it cannot
+                 be clicked: for an account without a profile it is still the line that says who is signed in. -->
+            <Style x:Key="accountMenuIdentityStyle" TargetType="Button" BasedOn="{StaticResource accountMenuItemStyle}">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="highlight"
+                                    CornerRadius="6"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}">
+                                <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                  HorizontalAlignment="Stretch"
+                                                  VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="highlight" Property="Background" Value="{DynamicResource flatIconButtonHoverBackground}" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="highlight" Property="Background" Value="{DynamicResource flatIconButtonPressedBackground}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Cursor" Value="Arrow" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid>
@@ -210,30 +241,38 @@
                     <StackPanel>
                         <!-- Who is signed in, stated once at the top so every row below it is read
                              as being about that account. -->
-                        <Grid Margin="4,6,4,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <!-- Same avatar as the toolbar button, only larger; a profile picture
-                                 would replace the initials in both places at once. -->
-                            <Border Grid.Column="0"
-                                    Width="38" Height="38"
-                                    CornerRadius="19"
-                                    Background="{Binding ActiveUserAvatarBrush}">
-                                <TextBlock Text="{Binding ActiveUserInitials}"
-                                           FontSize="14" FontWeight="SemiBold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding ActiveUserDisplayName}"
-                                           FontSize="13" FontWeight="SemiBold"
-                                           TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding ActiveUserAccount}"
-                                           FontSize="11" Opacity="0.7"
-                                           TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </Grid>
+                        <!-- The identity is a button: clicking the name opens the account's own profile.
+                             An account without a stored record keeps the row, only it cannot be clicked. -->
+                        <Button Margin="0,0,0,4"
+                                Height="50"
+                                Command="{Binding Commands[OpenProfileCommand]}"
+                                ToolTip="Current User Profile"
+                                Style="{StaticResource accountMenuIdentityStyle}">
+                            <Grid Margin="-6,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <!-- Same avatar as the toolbar button, only larger; a profile picture
+                                     would replace the initials in both places at once. -->
+                                <Border Grid.Column="0"
+                                        Width="38" Height="38"
+                                        CornerRadius="19"
+                                        Background="{Binding ActiveUserAvatarBrush}">
+                                    <TextBlock Text="{Binding ActiveUserInitials}"
+                                               FontSize="14" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding ActiveUserDisplayName}"
+                                               FontSize="13" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding ActiveUserAccount}"
+                                               FontSize="11" Opacity="0.7"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
                         <Border Height="1" Margin="0,0,0,6" Background="{StaticResource accountMenuDivider}" />
                         <Button Command="{Binding Commands[ChangePasswordCommand]}"
                                 Style="{StaticResource accountMenuItemStyle}">

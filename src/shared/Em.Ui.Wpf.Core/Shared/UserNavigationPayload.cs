@@ -20,16 +20,38 @@ namespace Em.Ui.Wpf.Shared
             DataState = data == null ? DataState.NewData : DataState.EditData
          };
       }
+      /// <summary>
+      /// Creates a parameter that opens the signed-in account's own record as its profile.
+      /// </summary>
+      /// <param name="data">The signed-in account's record, freshly read from the server.</param>
+      public static UserEditorNavigationPayload CreateProfile(User data) {
+         return new UserEditorNavigationPayload(data) {
+            DataState = DataState.EditData,
+            IsCurrentUserProfile = true
+         };
+      }
+
+      /// <summary>The title of the screen that shows the signed-in account's own profile.</summary>
+      public const string CurrentUserProfileTitle = "Current User Profile";
+
       /// <summary>The data.</summary>
       public new User? Data => (User?)base.Data;
 
       /// <summary>
-      /// The title of the editor screen for this parameter: "Create New User" while the new user has not been
-      /// saved, then "Edit User: " followed by its account name - which is unique, so two different users
-      /// never share one title.
+      /// <c>true</c> when the editor was opened as the signed-in account's own profile rather than from the
+      /// user list.
+      /// </summary>
+      public bool IsCurrentUserProfile { get; private init; }
+
+      /// <summary>
+      /// The title of the editor screen for this parameter: "Current User Profile" for the signed-in
+      /// account's own profile; otherwise "Create New User" while the new user has not been saved, then
+      /// "Edit User: " followed by its account name - which is unique, so two different users never share one
+      /// title.
       /// </summary>
       public override string? Title =>
-         DataState == DataState.NewData || Data is null ? "Create New User" : $"Edit User: {Data.cUserAccount}";
+         IsCurrentUserProfile ? CurrentUserProfileTitle
+         : DataState == DataState.NewData || Data is null ? "Create New User" : $"Edit User: {Data.cUserAccount}";
 
       /// <summary>Sets the user being created.</summary>
       public void SetNewUser(User user) {

@@ -421,6 +421,7 @@ namespace Em.Ui.Wpf.Windows
          RegisterCommand<TabbedMainWindowTab>(nameof(MoveTabToNewWindowCommand), MoveTabToNewWindowCommand, MoveTabToNewWindowCommandAllowed);
          RegisterCommand(nameof(ColorThemeCommand), ColorThemeCommand, ColorThemeCommandAllowed);
          RegisterCommand(nameof(ChangePasswordCommand), ChangePasswordCommand, ChangePasswordCommandAllowed);
+         RegisterCommand(nameof(OpenProfileCommand), OpenProfileCommand, OpenProfileCommandAllowed);
          RegisterCommand(nameof(SignOutCommand), SignOutCommand);
          RegisterCommand(nameof(ExitSimulationCommand), ExitSimulationCommand);
          RegisterCommand(nameof(MinimizeCommand), MinimizeCommand);
@@ -1343,6 +1344,8 @@ namespace Em.Ui.Wpf.Windows
          AccountToolTip = EmApp is { IsDebugActive: true } app && user is not null && !app.IsDebugBypass
             ? $"{UserDisplayName}{Environment.NewLine}Debug: acting as {user.cUserAccount}"
             : UserDisplayName;
+         Commands[nameof(ChangePasswordCommand)]?.RaiseCanExecuteChanged();
+         Commands[nameof(OpenProfileCommand)]?.RaiseCanExecuteChanged();
       }
 
       /// <summary>
@@ -1360,13 +1363,46 @@ namespace Em.Ui.Wpf.Windows
          }
       }
 
-      /// <summary>Runs the change password command.</summary>
-      public void ChangePasswordCommand() {
+      /// <summary>
+      /// Shows the change password dialog of the signed-in account. After a change the session is ended and
+      /// the login screen asks for the new password.
+      /// </summary>
+      public async Task ChangePasswordCommand() {
          IsUserMenuOpen = false;
+
+         // Nothing may escape from here, for the same reason as SignOutCommand below.
+         try {
+            await EmApp!.ShowChangePasswordDialogAsync(MainWindow);
+         }
+         catch (Exception x) {
+            AlertError(x);
+         }
       }
 
-      /// <summary>Whether the change password command may run now.</summary>
-      public bool ChangePasswordCommandAllowed() => false;
+      /// <summary>
+      /// May run for every signed-in account that has a password of its own - all but the debugger account.
+      /// </summary>
+      public bool ChangePasswordCommandAllowed() => EmApp is { CanChangeOwnPassword: true };
+
+      /// <summary>
+      /// Opens the signed-in account's own profile, the screen titled "Current User Profile". Run by clicking
+      /// the name in the account menu.
+      /// </summary>
+      public async Task OpenProfileCommand() {
+         IsUserMenuOpen = false;
+
+         try {
+            await EmApp!.OpenCurrentUserProfileAsync();
+         }
+         catch (Exception x) {
+            AlertError(x);
+         }
+      }
+
+      /// <summary>
+      /// May run for an account that has a stored record - not the debugger or the built-in administrator.
+      /// </summary>
+      public bool OpenProfileCommandAllowed() => EmApp is { CanOpenCurrentUserProfile: true };
 
       // The same sign-out path as the single-page layout's account button.
       /// <summary>Runs the sign out command.</summary>

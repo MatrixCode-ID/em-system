@@ -143,6 +143,58 @@ point to. When the editor opens one of them, the cards are shown locked with a n
 Changing roles needs an administrator on the server (`RequireAdmin`); a refusal is shown like any other
 save error. Rules are read when a user signs in, so a change takes effect at the account's next sign in.
 
+## Account menu: Change Password and Current User Profile
+
+The account menu (the avatar button at the top right, in both the multi-tab and the single-page layout) acts on
+the signed-in account itself.
+
+### Change Password
+
+**Change Password** opens a dialog with three boxes: the current password, the new password and its repetition.
+The rules of the application's password policy are listed under them and light up as they are met. **Change
+Password** is available once all three boxes are filled in, the repetition matches, the new password differs
+from the current one and meets every required rule. A refusal by the server, such as a wrong current password,
+is shown in the dialog and the dialog stays open.
+
+**Forgot password?** is shown but not available yet: there is no password recovery. Its tooltip says to ask an
+administrator for a reset.
+
+The server ends every session of an account whose password changes. After a successful change the client
+therefore ends its own session and shows the login screen with the sentence "Your password has been changed.
+Sign in again with the new password." A debug connection has no session; it shows a confirmation and carries
+on.
+
+| Signed-in account | Change Password |
+| --- | --- |
+| Ordinary user or administrator user | Available; uses `PostMeta_ChangeMyPassword` |
+| Built-in administrator | Available; uses `PostMeta_ChangeAdminPassword` |
+| Debugger account | Not available: it has no password |
+
+Host code can show the same dialog with `await app.ShowChangePasswordDialogAsync(owner)`.
+
+### Current User Profile
+
+Clicking the name at the top of the account menu opens the signed-in account in the user editor, in a tab titled
+**Current User Profile**. The navigation is `EmApp.CurrentUserProfileNavigationName` (`user.profile`); it needs
+no claim, because everybody may look at their own account. Open it from code with
+`await app.OpenCurrentUserProfileAsync()`, which reads the record again from the server and passes it as
+`UserEditorNavigationPayload.CreateProfile(user)`.
+
+The debugger account and the built-in administrator have no user record, so for them the name is not
+clickable.
+
+On this screen an account that is **not** an administrator does not get the Account state and Administrator
+sections, cannot use Suspend, and sees its role cards locked. What an account may do is never decided by the
+account itself. An administrator, and the debugger while debug bypass applies, keep the full editor.
+
+### Current password in the user editor
+
+In the Security section, **Set password** asks for a **Current password** first when the open record is the
+signed-in account itself and that account is not an administrator. This applies however the editor was opened:
+from the user list or as Current User Profile. The change then goes through `PostMeta_ChangeMyPassword`, which
+checks the current password on the server. An administrator sets any password, its own included, without it.
+Setting the signed-in account's own password ends the session, as described above.
+
 ## Maintainer notes
 
 - Render harness (light/dark, changed, period error, new user, system account, busy, loading, error, narrow):

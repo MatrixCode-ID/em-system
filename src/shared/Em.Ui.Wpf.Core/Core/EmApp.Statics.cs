@@ -44,6 +44,12 @@ namespace Em.Ui.Wpf.Core
       public const string PdfViewerNavigationName = "em.viewer.pdf";
 
       /// <summary>
+      /// Name of the navigation that shows the signed-in account's own profile, titled
+      /// "Current User Profile". Open it with <see cref="EmApp.OpenCurrentUserProfileAsync"/>.
+      /// </summary>
+      public const string CurrentUserProfileNavigationName = "user.profile";
+
+      /// <summary>
       /// The navigation name of the object storage bucket editor: one bucket's settings and its objects on one
       /// screen. It must be opened with a <see cref="StoreBucketNavigationPayload"/> and needs the
       /// <c>Object Storage Manager Access</c> claim.
@@ -393,6 +399,20 @@ namespace Em.Ui.Wpf.Core
             Kind = NavigationKind.Editor,
             EmApp = app,
             RequireParameter = false,
+            IsMenuVisible = false
+         });
+         // Bound to no claim: everybody may look at their own account. The editor itself locks what only
+         // an administrator may change.
+         app.AddNavigation(new Navigation {
+            Name = CurrentUserProfileNavigationName,
+            Title = UserEditorNavigationPayload.CurrentUserProfileTitle,
+            Subtitle = "Your own account",
+            OrderIndex = -1,
+            Description = "",
+            BodyType = BodyType.Of<UserEditor>(),
+            Kind = NavigationKind.Editor,
+            EmApp = app,
+            RequireParameter = true,
             IsMenuVisible = false
          });
          app.AddNavigation(RequireClaim(new Navigation {

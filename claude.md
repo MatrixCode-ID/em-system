@@ -1,5 +1,12 @@
 # CLAUDE.md
 
+## UI engine tidak mengganti skala Material Design (keputusan pengguna 2026-12-09)
+
+Saat membuat atau mengubah UI di engine (layar, dialog, control), **jangan mengganti skala/densitas
+Material Design**. Pakai ukuran bawaan style bersama (`Styles/MaterialDesign.xaml`: tinggi tombol, input,
+toolbar, jarak) apa adanya; jangan menerapkan skala densitas lain (mis. density −3) dan jangan bertanya
+soal skala untuk UI engine. Skala densitas khusus adalah keputusan aplikasi/modul pemakai, bukan engine.
+
 ## Kontrol dokumen dari MatrixGrid (keputusan pengguna 2026-11-13)
 
 Grid data, MatrixSheet, MatrixWriter, editor nilai, print preview dan writer PDF/XLSX/DOCX/CSV berasal dari repo

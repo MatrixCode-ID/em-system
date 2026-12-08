@@ -1297,6 +1297,10 @@
                   <!-- Account state: the one field that is changed without touching the
                        rest of the record, so it sits with the summary rather than in the
                        form. The segments share a group, which keeps the state exclusive. -->
+                  <!-- State and the administrator switch decide what the account may do, so they are
+                       not offered on an own profile opened by an account that is not an administrator.
+                       The chips above still say what both are. -->
+                  <StackPanel Visibility="{Binding CanEditAccess, Converter={StaticResource boolToVisibility}}">
                   <TextBlock Text="ACCOUNT STATE" Style="{StaticResource sectionCaptionStyle}" Margin="0,0,0,10" />
                   <Border CornerRadius="15"
                           Padding="2"
@@ -1368,6 +1372,7 @@
                   </Border>
 
                   <Border Height="1" Margin="0,20" Background="{StaticResource dividerBrush}" />
+                  </StackPanel>
 
                   <TextBlock Text="AT A GLANCE" Style="{StaticResource sectionCaptionStyle}" Margin="0,0,0,12" />
 
@@ -1607,6 +1612,30 @@
                              directly under the sign-in name it belongs to.
                              ===================================================== -->
                         <TextBlock Text="SECURITY" Style="{StaticResource sectionCaptionStyle}" />
+
+                        <!-- Asked for only when an account that is not an administrator sets its own
+                             password: it is what stops an unlocked screen left behind from becoming a
+                             takeover of the account. -->
+                        <Grid Margin="0,0,0,18"
+                              Visibility="{Binding IsCurrentPasswordRequired, Converter={StaticResource boolToVisibility}}">
+                           <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="20" />
+                              <ColumnDefinition Width="*" />
+                           </Grid.ColumnDefinitions>
+
+                           <StackPanel Grid.Column="0">
+                              <TextBlock Style="{StaticResource fieldLabelStyle}">
+                                 <Run Text="Current password" />
+                                 <Run Text="*" Foreground="{DynamicResource themeAccentBrush}" />
+                              </TextBlock>
+                              <PasswordBox x:Name="CurrentPasswordBox"
+                                           Style="{StaticResource fieldPasswordStyle}"
+                                           PasswordChanged="CurrentPasswordBox_PasswordChanged" />
+                              <TextBlock Text="The password you sign in with now. It is checked before the new one is set."
+                                         Style="{StaticResource fieldHelpStyle}" />
+                           </StackPanel>
+                        </Grid>
 
                         <Grid>
                            <Grid.ColumnDefinitions>

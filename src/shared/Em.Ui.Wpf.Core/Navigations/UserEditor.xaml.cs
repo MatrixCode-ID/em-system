@@ -82,6 +82,9 @@ namespace Em.Ui.Wpf.Navigations
       // Password dependency property to bind to. These two handlers are the whole exception: each
       // one only hands the typed value to the view model, which owns every rule built on top of it.
 
+      private void CurrentPasswordBox_PasswordChanged(object sender, RoutedEventArgs e) =>
+         Vm.CurrentPassword = ((PasswordBox)sender).Password;
+
       private void NewPasswordBox_PasswordChanged(object sender, RoutedEventArgs e) =>
          Vm.NewPassword = ((PasswordBox)sender).Password;
 
@@ -93,6 +96,9 @@ namespace Em.Ui.Wpf.Navigations
       // PasswordBox through a binding, so the view model asks for it to be written here instead.
       // The comparison is what stops the write coming straight back as a PasswordChanged.
       private void SyncPasswordBoxes() {
+         if (CurrentPasswordBox.Password != Vm.CurrentPassword)
+            CurrentPasswordBox.Password = Vm.CurrentPassword;
+
          if (NewPasswordBox.Password != Vm.NewPassword)
             NewPasswordBox.Password = Vm.NewPassword;
 
@@ -311,6 +317,42 @@ namespace Em.Ui.Wpf.Navigations
       /// exists.
       /// </summary>
       public string LastSignInCaption => "Not recorded yet";
+
+      /// <summary>
+      /// Indicates this screen was opened as the signed-in account's own profile - the screen titled
+      /// "Current User Profile" - rather than from the user list.
+      /// </summary>
+      public bool IsCurrentUserProfile => Payload?.IsCurrentUserProfile == true;
+
+      /// <summary>Indicates the open row is the account that is signed in.</summary>
+      public bool IsOwnAccount =>
+         IsStored && EmApp?.ActiveUser is { } me
+         && string.Equals(me.cUserId, Data!.cUserId, StringComparison.OrdinalIgnoreCase);
+
+      /// <summary>
+      /// Indicates the password that applies now has to be typed before a new one is set: the open row is the
+      /// signed-in account itself and that account is not an administrator. An administrator sets any
+      /// password, its own included, without it.
+      /// </summary>
+      public bool IsCurrentPasswordRequired =>
+         IsOwnAccount && EmApp?.ActiveUser is { cUserIsAdmin: false };
+
+      /// <summary>
+      /// Indicates the state, the administrator switch and the roles of the open row may be changed here.
+      /// Closed only on an own profile opened by an account that is not an administrator: what an account
+      /// may do is never decided by the account itself.
+      /// </summary>
+      public bool CanEditAccess =>
+         !IsCurrentUserProfile || EmApp is { IsDebugBypass: true } || EmApp?.ActiveUser?.cUserIsAdmin == true;
+
+      /// <summary>
+      /// The password that applies now, passed on from the password box on screen. Only asked for while
+      /// <see cref="IsCurrentPasswordRequired"/>.
+      /// </summary>
+      public string CurrentPassword {
+         get => Get(string.Empty);
+         set => Set(value, _ => RaiseCommandsChanged());
+      }
 
       /// <summary>The new password that was typed, passed on from the password box on screen.</summary>
       public string NewPassword {
@@ -594,7 +636,7 @@ namespace Em.Ui.Wpf.Navigations
          RaiseRolesChanged();
 
          if (sender is UserRoleCardVm { IsChanged: true, HasPeriodError: false, IsSaving: false } card
-             && IsStored && !IsSystemAccount && !IsBusy && !IsRolesLoading)
+             && IsStored && !IsSystemAccount && CanEditAccess && !IsBusy && !IsRolesLoading)
             await SaveRoleCardAsync(card);
       }
 
@@ -627,7 +669,7 @@ namespace Em.Ui.Wpf.Navigations
       // A card that is switched or re-dated changes what Save, Discard and the unsaved chip say, so
       // the whole set is re-announced together - the same way the record's own changes are.
       private void RaiseRolesChanged() {
-         var editable = !IsBusy && !IsRolesLoading && !IsSystemAccount;
+         var editable = !IsBusy && !IsRolesLoading && !IsSystemAccount && CanEditAccess;
          foreach (var card in RoleCards) card.IsEditable = editable && !card.IsSaving;
 
          NotifyChanged(nameof(HasRoleChanges));
@@ -741,7 +783,7 @@ namespace Em.Ui.Wpf.Navigations
 
       /// <summary>May only run for a row that has been saved and is not yet suspended.</summary>
       public bool SuspendCommandAllowed() =>
-         IsNotBusy && IsStored && Data!.cUserState != UserState.Suspended;
+         IsNotBusy && IsStored && CanEditAccess && Data!.cUserState != UserState.Suspended;
 
       /// <summary>Copies this row's identity number to the clipboard.</summary>
       public void CopyRecordIdCommand() => Clipboard.SetText(Data!.cUserId);
@@ -761,11 +803,20 @@ namespace Em.Ui.Wpf.Navigations
 
       /// <summary>
       /// Sets a new password for this account. The password is handed to the server as-is - the server hashes
-      /// and stores it, because a password hash must never leave there. Both password boxes are emptied after
+      /// and stores it, because a password hash must never leave there. The password boxes are emptied after
       /// success so the password is not left on screen.
+      /// <para>
+      /// While <see cref="IsCurrentPasswordRequired"/> the change goes through the action that checks the
+      /// current password first. Changing the signed-in account's own password ends every session of that
+      /// account on the server, so this session is ended afterwards and the login screen asks for the new
+      /// password.
+      /// </para>
       /// </summary>
       public async Task SetPasswordCommand() {
          if (Data == null) return;
+
+         var own = IsOwnAccount;
+         var changed = false;
 
          try {
             WaiterText = "Updating password...";
@@ -773,8 +824,18 @@ namespace Em.Ui.Wpf.Navigations
             RaiseCommandsChanged();
 
             var services = EmApp!.ServiceProvider.GetRequiredService<ICredentialServices>();
-            await services.PostMeta_ResetPassword(Data.cUserId, NewPassword);
+            if (IsCurrentPasswordRequired)
+               await services.PostMeta_ChangeMyPassword(CurrentPassword, NewPassword);
+            else
+               await services.PostMeta_ResetPassword(Data.cUserId, NewPassword);
+
             ClearPassword();
+            changed = true;
+         }
+         catch (ActionException x) {
+            // A refusal - a wrong current password above all - is an answer, not a breakdown, so it is
+            // shown as a message rather than as exception detail.
+            AlertError(x);
          }
          catch (Exception x) {
             x.ViewExceptionDetail();
@@ -783,16 +844,27 @@ namespace Em.Ui.Wpf.Navigations
             IsBusy = InWaiting = false;
             RaiseRecordChanged();
          }
+
+         if (!changed || !own) return;
+
+         try {
+            await EmApp!.EndSessionAfterOwnPasswordChangeAsync();
+         }
+         catch (Exception x) {
+            AlertError(x);
+         }
       }
 
       /// <summary>
       /// May only run for an account whose row already exists in the database - a password is attached to an
       /// account, so the account must have been saved first - and when both password boxes are the same and
       /// the length is enough. The remaining three rules are only shown through the password strength meter,
-      /// they do not hold anything back.
+      /// they do not hold anything back. While <see cref="IsCurrentPasswordRequired"/> the current password
+      /// must be filled in as well, and the new one has to differ from it.
       /// </summary>
       public bool SetPasswordCommandAllowed() =>
-         IsNotBusy && IsStored && PasswordsMatch && PasswordMeetsPolicy;
+         IsNotBusy && IsStored && PasswordsMatch && PasswordMeetsPolicy
+         && (!IsCurrentPasswordRequired || (CurrentPassword.Length > 0 && CurrentPassword != NewPassword));
 
       /// <summary>
       /// Opens and closes the display of the new password. Always allowed: what changes is only how the input
@@ -866,6 +938,10 @@ namespace Em.Ui.Wpf.Navigations
          NotifyChanged(nameof(IsStateSuspended));
          NotifyChanged(nameof(IsStateInactive));
          NotifyChanged(nameof(IsSystemAccount));
+         NotifyChanged(nameof(IsCurrentUserProfile));
+         NotifyChanged(nameof(IsOwnAccount));
+         NotifyChanged(nameof(IsCurrentPasswordRequired));
+         NotifyChanged(nameof(CanEditAccess));
 
          RaiseRolesChanged();
       }
@@ -879,6 +955,7 @@ namespace Em.Ui.Wpf.Navigations
       // Clearing the two values is only half the job: the boxes on screen hold their own copy, and
       // a password left revealed would carry over to whatever record is opened next.
       private void ClearPassword() {
+         CurrentPassword = string.Empty;
          NewPassword = string.Empty;
          RepeatPassword = string.Empty;
          IsPasswordRevealed = false;

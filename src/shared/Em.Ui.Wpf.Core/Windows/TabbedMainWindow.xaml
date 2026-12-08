@@ -112,6 +112,37 @@
                 </Setter>
             </Style>
 
+            <!-- The identity row of the account menu. Like a menu row, but it does not dim while it cannot
+                 be clicked: for an account without a profile it is still the line that says who is signed in. -->
+            <Style x:Key="menuIdentityRowStyle" TargetType="Button" BasedOn="{StaticResource menuRowStyle}">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="highlight"
+                                    CornerRadius="6"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}">
+                                <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                  HorizontalAlignment="Stretch"
+                                                  VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="highlight" Property="Background" Value="{StaticResource stateHoverBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="highlight" Property="Background" Value="{StaticResource statePressedBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Cursor" Value="Arrow" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <Style x:Key="menuPopupBorderStyle" TargetType="Border">
                 <Setter Property="Margin" Value="8,0,8,8" />
                 <Setter Property="Padding" Value="6" />
@@ -1084,28 +1115,36 @@
                    IsOpen="{Binding IsUserMenuOpen, Mode=TwoWay}">
                 <Border Width="250" Style="{StaticResource menuPopupBorderStyle}">
                     <StackPanel>
-                        <Grid Margin="4,6,4,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0"
-                                    Width="38" Height="38"
-                                    CornerRadius="19"
-                                    Background="{Binding UserAvatarBrush}">
-                                <TextBlock Text="{Binding UserInitials}"
-                                           FontSize="14" FontWeight="SemiBold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding UserDisplayName}"
-                                           FontSize="13" FontWeight="SemiBold"
-                                           TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding UserAccount}"
-                                           FontSize="11" Opacity="0.7"
-                                           TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </Grid>
+                        <!-- The identity is a button: clicking the name opens the account's own profile.
+                             An account without a stored record keeps the row, only it cannot be clicked. -->
+                        <Button Margin="0,0,0,4"
+                                MinHeight="50"
+                                Command="{Binding Commands[OpenProfileCommand]}"
+                                ToolTip="Current User Profile"
+                                Style="{StaticResource menuIdentityRowStyle}">
+                            <Grid Margin="-6,6,-6,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0"
+                                        Width="38" Height="38"
+                                        CornerRadius="19"
+                                        Background="{Binding UserAvatarBrush}">
+                                    <TextBlock Text="{Binding UserInitials}"
+                                               FontSize="14" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding UserDisplayName}"
+                                               FontSize="13" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding UserAccount}"
+                                               FontSize="11" Opacity="0.7"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
                         <Border Height="1" Margin="0,0,0,6" Background="{StaticResource dividerBrush}" />
                         <Button Command="{Binding Commands[ChangePasswordCommand]}"
                                 Style="{StaticResource menuRowStyle}">
