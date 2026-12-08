@@ -1075,12 +1075,12 @@
                                        </Grid>
                                     </Border>
 
-                                    <!-- Giving the role to somebody needs a way of picking an account,
-                                         which is the same piece of screen the Add claim button is
-                                         waiting for. Both arrive together. -->
+                                    <!-- Opens the shared user search. The accounts picked there land
+                                         on the list below as part of the wanted state, and are written
+                                         by the save at the foot of the pane like everything else. -->
                                     <Button Style="{StaticResource compactFilledButtonStyle}" Margin="8,0,0,0"
-                                            IsEnabled="False"
-                                            ToolTip="Not built yet: giving this role to an account">
+                                            Command="{Binding Commands[AssignUserCommand]}"
+                                            ToolTip="Search for accounts and give them this role">
                                        <StackPanel Orientation="Horizontal">
                                           <fa:FontAwesome Icon="Solid_UserPlus" Style="{StaticResource buttonIconStyle}" />
                                           <TextBlock Text="Assign user" VerticalAlignment="Center" />

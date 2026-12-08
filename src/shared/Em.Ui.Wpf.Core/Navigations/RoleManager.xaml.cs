@@ -6,6 +6,7 @@ using Em.Api.Core.Models;
 using Em.Shared;
 using Em.Ui.Core.Shared;
 using Em.Ui.Wpf.Core;
+using Em.Ui.Wpf.Dialogs;
 using Em.Ui.Wpf.Shared;
 using Application = System.Windows.Application;
 using MessageBoxResult = System.Windows.MessageBoxResult;
@@ -115,6 +116,7 @@ namespace Em.Ui.Wpf.Navigations
          RegisterCommand<ClaimItemVm?>(nameof(RevokeClaimCommand), RevokeClaimCommand, RevokeClaimCommandAllowed);
          RegisterCommand<ClaimGroupVm?>(nameof(RevokeModuleCommand), RevokeModuleCommand, RevokeModuleCommandAllowed);
          RegisterCommand<object?>(nameof(GrantDroppedCommand), GrantDroppedCommand, GrantDroppedCommandAllowed);
+         RegisterCommand(nameof(AssignUserCommand), AssignUserCommand, AssignUserCommandAllowed);
          RegisterCommand<MemberRowVm?>(nameof(RemoveMemberCommand), RemoveMemberCommand, RemoveMemberCommandAllowed);
          RegisterCommand(nameof(DisableRoleCommand), DisableRoleCommand, DisableRoleCommandAllowed);
          RegisterCommand(nameof(DeleteRoleCommand), DeleteRoleCommand, DeleteRoleCommandAllowed);
@@ -682,6 +684,42 @@ namespace Em.Ui.Wpf.Navigations
          _dropFeedbackTimer?.Stop();
          DropFeedbackCaption = string.Empty;
       }
+
+      /// <summary>
+      /// Opens the user search and adds the chosen accounts to the open role - on screen only, like granting
+      /// a right. The assignments are written when the save button is pressed.
+      /// </summary>
+      public void AssignUserCommand() {
+         if (EmApp == null || SelectedRole is not { IsBlank: false }) return;
+
+         var owner = DialogOwner;
+         if (owner == null) return;
+
+         var held = MemberRows.Select(r => r.User.cUserId).ToHashSet(StringComparer.Ordinal);
+         var dialog = new UserPickerDialog(EmApp, user => held.Contains(user.cUserId) ? "Already a member" : null) {
+            Owner = owner,
+            Title = "Assign users"
+         };
+         if (dialog.ShowDialog() != true) return;
+
+         var added = false;
+         foreach (var user in dialog.Vm.SelectedUsers) {
+            if (!held.Add(user.cUserId)) continue;
+
+            // A member that was taken off and is picked again before saving gets its stored period back, so
+            // undoing a removal through the search reads as no change instead of as a rescheduled assignment.
+            _baselineMembers.TryGetValue(user.cUserId, out var assignment);
+            MemberRows.Add(new MemberRowVm(User.Build(EmApp, user), assignment, _serverNow));
+            added = true;
+         }
+         if (!added) return;
+
+         RefreshPendingState();
+         RaiseRoleDerived();
+      }
+
+      /// <summary>May only run for a role that has been saved: an assignment points at the id of its role.</summary>
+      public bool AssignUserCommandAllowed() => SelectedRole is { IsBlank: false } && !IsBusy;
 
       /// <summary>
       /// Removes one member from the open role - on screen only, like revoking a right.
