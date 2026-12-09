@@ -1,8 +1,8 @@
 using System.IO;
 using System.Text;
-using Em.Ui.Wpf.Shared;
+using Em.Ui.Core.Shared;
 
-namespace Em.Ui.Wpf.Core.Tests;
+namespace Em.Ui.Core.Tests;
 
 public sealed class ObjectCacheTests : IDisposable
 {
@@ -83,6 +83,17 @@ public sealed class ObjectCacheTests : IDisposable
       cache.Clear();
       Assert.Equal(0, cache.SizeBytes());
    }
+
+   [Fact]
+   public void SameFolderGivesSameInstance() =>
+      Assert.Same(ObjectCache.At(_root), ObjectCache.At(_root + Path.DirectorySeparatorChar));
+
+   [Theory]
+   [InlineData("https://obm.example.com:5132", "https___obm.example.com_5132")]
+   [InlineData("  ..  ", "_")]
+   [InlineData("Osha.Obm", "Osha.Obm")]
+   public void FolderSegmentIsAValidFolderName(string value, string expected) =>
+      Assert.Equal(expected, ObjectCache.FolderSegment(value));
 
    [Fact]
    public void RootMustBeAbsolute() =>

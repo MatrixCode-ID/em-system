@@ -17,7 +17,7 @@ solutions, tests and NuGet packaging are covered in [Build and packaging](build.
 | [NuGet server (NuPak)](engine-nupak.md) | NuGet V3 feeds, prefixes, recycle bin, NuGet Manager |
 | [Object storage](engine-object-storage.md) ([Indonesia](engine-object-storage.id.md)) | Buckets, versions, deduplicated blobs on volumes, policies, `IObjectStore`, `/store`, Object Storage Manager |
 | [Image Storage](engine-image-storage.md) | Originals and generated variants, profiles, `IImageStore`, public `/image-store` links, `ImageView`, image picker, Image Storage Manager |
-| [Object cache (WPF)](engine-object-cache.md) | `.cache` folder that keeps immutable downloads on the user's disk, `OpenCachedAsync`, 1 GiB limit |
+| [Object cache (WPF and MAUI)](engine-object-cache.md) | `.cache` folder that keeps immutable downloads on the user's disk, `OpenCachedAsync`, 1 GiB limit |
 | [NuPak multi-feed upgrade](engine-nupak-multifeed-upgrade.md) | Runbook for older single-feed installations |
 | [Storage settings](engine-storage-settings.md) | Managing CDN, registry and NuGet stores from the UI |
 | [SMTP](engine-smtp.md) | Named SMTP profiles, default email service, compatibility and tabular SMTP Manager |

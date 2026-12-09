@@ -1,10 +1,8 @@
 using System.Collections.Concurrent;
-using System.IO;
 using System.Security.Cryptography;
 using System.Text;
-using Em.Ui.Wpf.Core;
 
-namespace Em.Ui.Wpf.Shared;
+namespace Em.Ui.Core.Shared;
 
 /// <summary>
 /// Disk cache for downloaded content that never changes once it has an id, such as an object storage ULID or a
@@ -14,14 +12,15 @@ namespace Em.Ui.Wpf.Shared;
 /// Only cache content whose key is immutable: a key must never point at different bytes later. Files are stored
 /// as they are, unencrypted, under one folder per server scope. When the total size passes
 /// <see cref="LimitBytes"/>, the files used least recently are removed first. A file larger than the limit is
-/// handed to the caller but not kept. See <c>doc/engine/engine-object-cache.md</c>.
+/// handed to the caller but not kept. WPF and MAUI reach the cache through their <c>OpenCachedAsync</c> extension
+/// on <c>EmApp</c>. See <c>doc/engine/engine-object-cache.md</c>.
 /// </remarks>
 public sealed class ObjectCache
 {
    /// <summary>Default size limit of a cache folder: 1 GiB.</summary>
    public const long DefaultLimitBytes = 1L << 30;
 
-   /// <summary>Name of the cache folder below the application's local data folder.</summary>
+   /// <summary>Name of the cache folder below the application's data folder.</summary>
    public const string FolderName = ".cache";
 
    private const string PartialSuffix = ".partial";
@@ -36,7 +35,7 @@ public sealed class ObjectCache
       if (string.IsNullOrWhiteSpace(root) || !Path.IsPathFullyQualified(root))
          throw new ArgumentException("The cache folder must be an absolute path.", nameof(root));
       ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limitBytes);
-      Root = Path.GetFullPath(root);
+      Root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
       LimitBytes = limitBytes;
    }
 
@@ -47,15 +46,29 @@ public sealed class ObjectCache
    public long LimitBytes { get; }
 
    /// <summary>
-   /// The cache of a running application: <c>%LOCALAPPDATA%\&lt;app_id&gt;\.cache</c>, falling back to the
-   /// application name for hosts without an app_id. One instance is shared per folder.
+   /// The cache kept in <paramref name="root"/> with the default limit. Every caller asking for the same folder
+   /// gets the same instance, so trimming never runs twice at once on one folder.
    /// </summary>
-   /// <param name="app">Running application.</param>
-   public static ObjectCache For(EmApp app) {
-      ArgumentNullException.ThrowIfNull(app);
-      var owner = SafeSegment(string.IsNullOrWhiteSpace(app.AppId) ? app.ApplicationName : app.AppId!);
-      var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), owner, FolderName);
-      return ByRoot.GetOrAdd(Path.GetFullPath(root), r => new ObjectCache(r));
+   /// <param name="root">Absolute folder of the cache.</param>
+   public static ObjectCache At(string root) {
+      if (string.IsNullOrWhiteSpace(root) || !Path.IsPathFullyQualified(root))
+         throw new ArgumentException("The cache folder must be an absolute path.", nameof(root));
+      return ByRoot.GetOrAdd(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)), r => new ObjectCache(r));
+   }
+
+   /// <summary>
+   /// Turns any text (an app_id, a server address) into one folder name: characters a file name cannot hold
+   /// become <c>_</c>, and the result is at most 80 characters.
+   /// </summary>
+   /// <param name="value">Text to convert.</param>
+   public static string FolderSegment(string value) {
+      ArgumentNullException.ThrowIfNull(value);
+      var invalid = Path.GetInvalidFileNameChars();
+      var builder = new StringBuilder(value.Length);
+      foreach (var c in value.Trim()) builder.Append(invalid.Contains(c) || c is ':' or '/' or '\\' ? '_' : c);
+      var text = builder.ToString().Trim('.', ' ');
+      if (text.Length == 0) text = "_";
+      return text.Length > 80 ? text[..80] : text;
    }
 
    /// <summary>
@@ -73,7 +86,7 @@ public sealed class ObjectCache
       ArgumentNullException.ThrowIfNull(download);
       string folder, target;
       try {
-         folder = Path.Combine(Root, SafeSegment(scope));
+         folder = Path.Combine(Root, FolderSegment(scope));
          target = Path.Combine(folder, FileName(key));
          if (TryOpen(target) is { } hit) return hit;
          Directory.CreateDirectory(folder);
@@ -181,34 +194,4 @@ public sealed class ObjectCache
    // The key is hashed so any text (slashes, colons, long ids) becomes one safe, fixed-length file name.
    private static string FileName(string key) =>
       Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
-
-   private static string SafeSegment(string value) {
-      var invalid = Path.GetInvalidFileNameChars();
-      var builder = new StringBuilder(value.Length);
-      foreach (var c in value.Trim()) builder.Append(invalid.Contains(c) || c is ':' or '/' or '\\' ? '_' : c);
-      var text = builder.ToString().Trim('.', ' ');
-      if (text.Length == 0) text = "_";
-      return text.Length > 80 ? text[..80] : text;
-   }
-}
-
-/// <summary>Loads immutable server content through the application's <see cref="ObjectCache"/>.</summary>
-public static class ObjectCacheExtensions
-{
-   /// <summary>
-   /// Opens the content stored under <paramref name="key"/> for the active server, downloading it once through
-   /// <paramref name="download"/>. Without an active connection the content is downloaded without caching.
-   /// </summary>
-   /// <param name="app">Running application; its app_id picks the cache folder.</param>
-   /// <param name="key">Immutable id of the content, e.g. a ULID or <c>contentId/version</c>.</param>
-   /// <param name="download">Fetches the content from the server on a miss.</param>
-   /// <param name="ct">Cancellation.</param>
-   public static Task<Stream> OpenCachedAsync(this EmApp app, string key, Func<CancellationToken, Task<Stream>> download,
-      CancellationToken ct = default) {
-      ArgumentNullException.ThrowIfNull(app);
-      ArgumentNullException.ThrowIfNull(download);
-      var host = app.ActiveConnection?.Host;
-      if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(key)) return download(ct);
-      return ObjectCache.For(app).OpenAsync(host, key, download, ct);
-   }
 }
