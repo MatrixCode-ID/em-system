@@ -41,6 +41,15 @@ namespace Em.Test.Models
       /// <summary>The managed object storage bucket the test module declares.</summary>
       const string FilesBucket = "emtest-files";
 
+      /// <summary>Claim of the image sample: store and view images of the test module through its own actions.</summary>
+      const string ImagesClaim = "Use Test Images";
+
+      /// <summary>Application name the images of the test module are stored under.</summary>
+      const string ImageOwner = "Em Test";
+
+      /// <summary>Image profile the test module declares: a web size and an icon.</summary>
+      const string ArtworkProfile = "emtest-artwork";
+
       #region Tables
 
       #region TestItem
@@ -176,6 +185,30 @@ namespace Em.Test.Models
 
       /// <summary>The base PDF of a test document (without stamps), for the Source document button and the viewer.</summary>
       Task<Stream> GetMeta_TestDocPdf(string cTestDocId);
+
+      /// <summary>Folders and totals of the images of the test module.</summary>
+      Task<Em.Api.Core.Models.ImageTree> GetMeta_TestImageTree();
+
+      /// <summary>One page of the images of the test module.</summary>
+      Task<Em.Api.Core.Models.ImagePage> GetMeta_TestImages(string? folderId, bool unfiled, string? search, string? tag, int page, int pageSize);
+
+      /// <summary>One image of the test module with its variants.</summary>
+      Task<Em.Api.Core.Models.ImageInfo> GetMeta_TestImage(string imageId);
+
+      /// <summary>Tags used by the images of the test module.</summary>
+      Task<Em.Api.Core.Models.ImageTagInfo[]> GetMeta_TestImageTags();
+
+      /// <summary>The original or a variant of an image of the test module.</summary>
+      Task<Stream> GetMeta_TestImageDownload(string imageId, string? variant, bool asPng);
+
+      /// <summary>The small preview of an image of the test module.</summary>
+      Task<Stream> GetMeta_TestImageThumbnail(string imageId);
+
+      /// <summary>Stores an image for the test module; application and profile are set by the server.</summary>
+      Task<Em.Api.Core.Models.ImageInfo> PostGetMeta_TestImageUpload(Em.Api.Core.Models.ImageUploadRequest request, Stream content);
+
+      /// <summary>Deletes an image of the test module.</summary>
+      Task PostMeta_TestImageDelete(string imageId);
 
       #endregion
 

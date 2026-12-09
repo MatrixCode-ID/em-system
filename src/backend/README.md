@@ -60,4 +60,6 @@ NuGet prerequisites: run em-system `doc/sqlscript/mssql/tables/040-nupak.sql` an
 
 Object storage prerequisites: run `doc/sqlscript/mssql/tables/060-objectstore.sql` and `views/vi_Store*.sql`. The sample host enables `AddObjectStorage()` unless `"modules": { "objectStorage": false }` or `EM_MODULE_OBJECTSTORAGE=false` is set. See `doc/engine/engine-object-storage.md`.
 
+Image Storage prerequisites: run `doc/sqlscript/mssql/tables/130-image.sql` and `views/vi_Image*.sql` (MySQL versions are in `doc/sqlscript/mysql/`); it stores its files through Object Storage, so keep `AddObjectStorage()` on. The sample host enables `AddImageStorage()` unless `"modules": { "imageStorage": false }` or `EM_MODULE_IMAGESTORAGE=false` is set. See `doc/engine/engine-image-storage.md`.
+
 Log engine prerequisites: run `doc/sqlscript/mssql/tables/070-log-audit.sql` and `071-log-store.sql` (MySQL and PostgreSQL versions are in `doc/sqlscript/mysql/` and `doc/sqlscript/postgresql/`). The sample host enables `AddLogServer()` unless `"modules": { "logServer": false }` or `EM_MODULE_LOGSERVER=false` is set. `EM_LOG_DB_CONNECTION` (with `EM_LOG_DB_PROVIDER`) overrides the log write store. See `doc/engine/engine-log.md`.

@@ -17,9 +17,9 @@
       </ResourceDictionary>
    </UserControl.Resources>
    <StackPanel>
-      <StackPanel Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="1 to 100 lowercase letters, digits and hyphens, for example 'web' or 'icon'. 'original' is reserved. The name cannot change later.">
+      <StackPanel Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="1 to 50 lowercase letters, digits and hyphens, for example 'web' or 'icon'. 'original' is reserved. The name cannot change later.">
          <TextBlock Text="Name" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
-         <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" IsEnabled="{Binding CanRename}" Tag="web" AutomationProperties.Name="Variant name"/>
+         <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="50" IsEnabled="{Binding CanRename}" Tag="web" AutomationProperties.Name="Variant name"/>
       </StackPanel>
       <Grid Margin="0,14,0,0">
          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>

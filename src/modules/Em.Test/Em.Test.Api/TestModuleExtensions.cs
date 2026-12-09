@@ -29,7 +29,8 @@ namespace Em.Test.Api
             ClaimAction.Create<TestServices>(ITestServices.EditItemsClaim),
             ClaimAction.Create<TestServices>(ITestServices.DeleteItemsClaim),
             ClaimAction.Create<TestServices>(ITestServices.ProbeClaim),
-            ClaimAction.Create<TestServices>(ITestServices.ApproveItemClaim));
+            ClaimAction.Create<TestServices>(ITestServices.ApproveItemClaim),
+            ClaimAction.Create<TestServices>(ITestServices.ImagesClaim));
 
          builder.AddDataApproval<TestDocDataApproval>();
          builder.AddDataApproval<TestItemDataApproval>();
@@ -45,6 +46,11 @@ namespace Em.Test.Api
                o.KeepVersions = 5;
                o.MaxObjectBytes = 20L * 1024 * 1024;
             });
+
+         // Image profile example: created at startup when Image Storage is on, ignored when it is off.
+         builder.AddImageProfile(ITestServices.ArtworkProfile, "Sample profile of the Em Test module: a web size and a square icon.", p => p
+            .Variant("web", v => { v.Format = Em.Api.Core.Models.ImageOutputFormat.Jpeg; v.Width = 1600; v.Fit = Em.Api.Core.Models.ImageFit.Inside; })
+            .Variant("icon", v => { v.Format = Em.Api.Core.Models.ImageOutputFormat.Png; v.Width = 128; v.Height = 128; v.Fit = Em.Api.Core.Models.ImageFit.Cover; }));
       }
 
    }

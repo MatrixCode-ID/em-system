@@ -1,4 +1,5 @@
 using Em.Api.Core;
+using Em.Shared;
 using Em.Api.Core.ImageStorage;
 using Em.Api.Core.Models;
 using Em.Api.Core.ObjectStorage;

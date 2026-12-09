@@ -35,6 +35,9 @@ namespace Em.Test.Wpf
          builder.AddNavigation<TestService>(Manager("test.ui", "Test UI Lab", "PDF viewer, navigation, dialogs, controls",
             140, BodyType.Of<TestUiLab>(), EFontAwesomeIcon.Solid_Palette, "Tools"), ITestServices.RunClaim);
 
+         builder.AddNavigation<TestService>(Manager("test.images", "Test Images", "Image Storage through a module client",
+            145, BodyType.Of<TestImages>(), EFontAwesomeIcon.Solid_Images, "Tools"), ITestServices.ImagesClaim);
+
          builder.AddNavigation<TestService>(Editor("test.items.editor", "Test Item Editor", "Edit one test item",
             BodyType.Of<TestItemEditor>(), EFontAwesomeIcon.Solid_PenToSquare), ITestServices.RunClaim);
          builder.AddNavigation<TestService>(Editor("test.ui.child", "Test Child", "A navigation lifecycle probe",

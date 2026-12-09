@@ -149,6 +149,25 @@ namespace Em.Test.Wpf
       public Task<Stream> GetMeta_TestDocPdf(string cTestDocId) =>
          GetStreamAsync(nameof(GetMeta_TestDocPdf), cTestDocId);
 
+      public Task<Em.Api.Core.Models.ImageTree> GetMeta_TestImageTree() => GetAsync<Em.Api.Core.Models.ImageTree>(nameof(GetMeta_TestImageTree));
+
+      public Task<Em.Api.Core.Models.ImagePage> GetMeta_TestImages(string? folderId, bool unfiled, string? search, string? tag, int page, int pageSize) =>
+         GetAsync<Em.Api.Core.Models.ImagePage>(nameof(GetMeta_TestImages), folderId!, unfiled, search!, tag!, page, pageSize);
+
+      public Task<Em.Api.Core.Models.ImageInfo> GetMeta_TestImage(string imageId) => GetAsync<Em.Api.Core.Models.ImageInfo>(nameof(GetMeta_TestImage), imageId);
+
+      public Task<Em.Api.Core.Models.ImageTagInfo[]> GetMeta_TestImageTags() => GetAsync<Em.Api.Core.Models.ImageTagInfo[]>(nameof(GetMeta_TestImageTags));
+
+      public Task<Stream> GetMeta_TestImageDownload(string imageId, string? variant, bool asPng) =>
+         GetStreamAsync(nameof(GetMeta_TestImageDownload), imageId, variant!, asPng);
+
+      public Task<Stream> GetMeta_TestImageThumbnail(string imageId) => GetStreamAsync(nameof(GetMeta_TestImageThumbnail), imageId);
+
+      public Task<Em.Api.Core.Models.ImageInfo> PostGetMeta_TestImageUpload(Em.Api.Core.Models.ImageUploadRequest request, Stream content) =>
+         PostStreamAsync<Em.Api.Core.Models.ImageInfo>(nameof(PostGetMeta_TestImageUpload), content, request);
+
+      public Task PostMeta_TestImageDelete(string imageId) => PostAsync(nameof(PostMeta_TestImageDelete), imageId);
+
       #endregion
 
       #endregion

@@ -1,6 +1,7 @@
 # Both build and runtime use the upstream Alpine image, not Microsoft images.
 ARG ALPINE_VERSION=3.23
 FROM alpine:${ALPINE_VERSION} AS base
+# Image Storage needs no extra package: Magick.NET ships its own native library for musl (linux-musl-x64).
 RUN apk add --no-cache aspnetcore10-runtime icu-data-full tzdata krb5 \
     iputils traceroute nano
 ENV ASPNETCORE_URLS=http://+:8080 \

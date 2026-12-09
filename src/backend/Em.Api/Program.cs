@@ -17,6 +17,12 @@ var app = EmApp.BuildApp(args, builder => {
       builder.AddObjectStorage();
    }
 
+   // Image Storage (originals, variants, public links below /image-store); needs tables/130-image.sql, its views
+   // and Object Storage. Turn off with "modules": { "imageStorage": false } or EM_MODULE_IMAGESTORAGE=false.
+   if (config.IsModuleEnabled("imageStorage", true)) {
+      builder.AddImageStorage();
+   }
+
    // Log engine (telemetry, audit, Log Manager); needs tables/070-log-audit.sql and 071-log-store.sql.
    // Turn off with "modules": { "logServer": false } or EM_MODULE_LOGSERVER=false.
    if (config.IsModuleEnabled("logServer", true)) {
