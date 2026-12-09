@@ -25,5 +25,6 @@ public partial class EmAppBuilder {
    internal void RegisterDefaultSkins() {
       Services.TryAddSingleton<IEmCdnSkin, DefaultCdnSkin>();
       Services.TryAddSingleton<IEmHomeSkin, DefaultHomeSkin>();
+      Services.TryAddSingleton<Em.Api.Core.ImageStorage.IEmImageStoreSkin, Em.Api.Core.ImageStorage.DefaultImageStoreSkin>();
    }
 }

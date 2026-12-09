@@ -326,6 +326,7 @@
   ],
   "owned": [
     "THIRD-PARTY-NOTICES.md",
+    "licenses/Magick.NET-NOTICE.txt",
     "src/shared/Em.Libs/Em.Libs.csproj",
     "src/shared/Em.Libs/Properties/DocumentsAccess.cs",
     "src/shared/Em.Ui.Wpf.Controls/Em.Ui.Wpf.Controls.csproj",

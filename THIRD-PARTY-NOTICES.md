@@ -24,3 +24,11 @@ another project keep their `Ported from ...` header. Both are packed with `EmSys
   `licenses/WordCraft-LICENSE-MIT.txt`, `licenses/WordCraft-LICENSE-APACHE.txt` and `licenses/WordCraft-NOTICE.txt`.
 - **PdfCraft**. Copyright (c) 2026 ArtCraft Team and the PdfCraft contributors. MIT OR Apache-2.0; see
   `licenses/PdfCraft-LICENSE-MIT.txt`, `licenses/PdfCraft-LICENSE-APACHE.txt` and `licenses/PdfCraft-NOTICE.txt`.
+
+## Image processing
+
+- **Magick.NET** (`Magick.NET-Q8-AnyCPU` 15.1.2). Copyright Dirk Lemstra. Apache License 2.0. It carries the native
+  **ImageMagick** library (ImageMagick License, copyright ImageMagick Studio LLC) and the libraries ImageMagick is built
+  with; the notice shipped in the package is kept unchanged in `licenses/Magick.NET-NOTICE.txt`. Referenced as a NuGet
+  package by `Em.Api.Core` and used only by Image Storage to read image sizes and to generate variants. The notice is
+  packed with `EmSys.Libs` and `EmSys.Api.Core`.

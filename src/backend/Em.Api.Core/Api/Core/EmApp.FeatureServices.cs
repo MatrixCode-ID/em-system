@@ -37,9 +37,13 @@ public partial class EmApp {
          var feature = http.Request.Path.StartsWithSegments("/cdn") ? "Cdn"
             : http.Request.Path.StartsWithSegments("/nuget") ? "NuPak"
             : http.Request.Path.StartsWithSegments("/store") ? "ObjectStorage"
+            // Image files live in object storage, so the public image path follows the same service switch.
+            : http.Request.Path.StartsWithSegments("/image-store") ? "ObjectStorage"
             : http.Request.Path.StartsWithSegments("/v2") ? "Ctn" : null;
          if (feature is not null && !await _featureServices.AllowPublicAsync(feature, http)) {
             if (feature == "Cdn") await _skinPages.CdnNotFoundAsync(http, assetsAvailable: false);
+            // A CDN in front of the image path must not keep this answer after the service is switched on again.
+            else if (http.Request.Path.StartsWithSegments("/image-store")) http.Response.Headers.CacheControl = "no-store";
             return;
          }
          await next(http);

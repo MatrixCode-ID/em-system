@@ -16,6 +16,7 @@ internal static class SystemAuditCatalog
    public const string Registry = "System.Registry";
    public const string NuPak = "System.NuPak";
    public const string ObjectStorage = "System.ObjectStorage";
+   public const string ImageStorage = "System.ImageStorage";
 
    private const string Admin = Defaults.AdministrativeToolsModuleName + ":";
    private const string LogClaims = Defaults.LogModuleName + ":";
@@ -111,6 +112,15 @@ internal static class SystemAuditCatalog
          .Entry("version.purged", "Purged object version")
          .Entry("policy.deleted", "Deleted policy")
          .Entry("volume.deleted", "Deleted volume"));
+      // Image Storage has no claim of its own: its manager is for administrators, so its trail is read with the audit claim.
+      yield return Group(ImageStorage, "Image storage", [LogClaims + ILogServices.AuditReadClaim], g => g
+         .Entry("image.created", "Stored image")
+         .Entry("image.deleted", "Deleted image")
+         .Entry("image.restored", "Restored image")
+         .Entry("image.purged", "Permanently deleted image")
+         .Entry("image.link.changed", "Changed public link")
+         .Entry("profile.changed", "Changed image profile")
+         .Entry("settings.changed", "Changed Image Storage settings"));
    }
 
    private static AuditGroupDefinition Group(string name, string title, string[] readClaims, Action<AuditGroupBuilder> configure) {
