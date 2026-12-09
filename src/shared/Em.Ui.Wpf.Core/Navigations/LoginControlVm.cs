@@ -433,21 +433,34 @@ namespace Em.Ui.Wpf.Navigations
       /// Aligns the connection choice with the latest content of <see cref="ApiConnections"/>. Priority order:
       /// the profile chosen on this screen earlier, then the connection active in the application
       /// (<see cref="Core.EmApp.ActiveConnection"/>) - so the user's choice survives even if the login screen
-      /// is created again - then the default debug connection.
-      /// <para>
-      /// If none of them matches, the choice is deliberately left empty and the user must choose: sign in is
-      /// not allowed before there is a connection (<see cref="SignInCommandAllowed"/>), so choosing the first
-      /// profile just like that would only hide a decision that should be the user's.
-      /// </para>
+      /// is created again - then the default debug connection, and finally the first profile in the list.
+      /// The choice is empty only when the list itself is empty.
       /// </summary>
       public void SyncSelectedConnection() {
          if (EmApp is null) return;
 
-         SelectedConnection =
+         var connection =
             FindConnection(_selectedProfileName)
             ?? FindConnection(EmApp.ActiveConnection?.ProfileName)
             ?? EmApp.DefaultDebugConnection;
+
+         if (connection is not null) {
+            SelectedConnection = connection;
+            return;
+         }
+
+         // The first profile is only a default, not the user's pick: it must not be remembered as
+         // _selectedProfileName, or it would outrank the profile a restored session moves to later.
+         _isDefaultPick = true;
+         try {
+            SelectedConnection = EmApp.UIConnections.FirstOrDefault();
+         }
+         finally {
+            _isDefaultPick = false;
+         }
       }
+
+      private bool _isDefaultPick;
 
       /// <summary>
       /// Opens the API connection configuration dialog (<see cref="Dialogs.ConnectionConfig"/>). The login
@@ -479,7 +492,7 @@ namespace Em.Ui.Wpf.Navigations
       private void OnSelectedConnectionChanged(ApiConnection? connection) {
          // A rebuild empties the selection for a moment. The remembered name is deliberately left
          // untouched then, so SyncSelectedConnection can put the same profile back afterwards.
-         if (connection is not null) _selectedProfileName = connection.ProfileName;
+         if (connection is not null && !_isDefaultPick) _selectedProfileName = connection.ProfileName;
 
          if (EmApp is not null) EmApp.ActiveConnection = connection;
 
