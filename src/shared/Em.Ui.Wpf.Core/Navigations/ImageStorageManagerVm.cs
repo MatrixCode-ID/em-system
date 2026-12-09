@@ -102,6 +102,10 @@ public sealed partial class ImageStorageManagerVm : MvvmModelBase
    private ImageTree? _tree;
    private bool _loaded;
 
+   /// <summary>Creates the view model on a given service instead of the one of the application, for example in a test.</summary>
+   /// <param name="service">Service the screen talks to.</param>
+   public ImageStorageManagerVm(IImageStorageServices service) : this() => _service = service;
+
    /// <summary>Creates the view model.</summary>
    public ImageStorageManagerVm() {
       Tabs = [new("images", "Images"), new("links", "Public links"), new("profiles", "Profiles"), new("settings", "Settings")];

@@ -129,12 +129,29 @@ internal static class ImageInspector
          findings.Add("content that could not be checked completely");
       }
       if (!isSvg) return null;
+      if (HasInternalSubset(content)) findings.Add("a document type with its own declarations");
       var warning = findings.Count == 0
          ? null
          : "This SVG contains " + string.Join(", ", findings) + ". It is stored as uploaded; open its public link only where that is acceptable.";
       var w = (int)Math.Clamp(Math.Ceiling(width ?? 300), 1, 100000);
       var h = (int)Math.Clamp(Math.Ceiling(height ?? 150), 1, 100000);
       return new ImageInspection(ImageFormat.Svg, ImageNames.MimeOf(ImageFormat.Svg), w, h, warning);
+   }
+
+   /// <summary>
+   /// Whether the document type carries declarations of its own (<c>&lt;!DOCTYPE svg [ ... ]&gt;</c>). The reader skips the
+   /// document type entirely, so the start of the text is looked at directly; a document type must come before the root element.
+   /// </summary>
+   private static bool HasInternalSubset(Stream content) {
+      content.Position = 0;
+      var buffer = new byte[64 * 1024];
+      var read = content.ReadAtLeast(buffer, buffer.Length, false);
+      // UTF-16 text has a zero byte next to each ASCII character; dropping them makes one search fit both encodings.
+      var text = Encoding.Latin1.GetString(buffer, 0, read).Replace(" ", "");
+      var at = text.IndexOf("<!DOCTYPE", StringComparison.OrdinalIgnoreCase);
+      if (at < 0) return false;
+      var end = text.IndexOfAny(['[', '>'], at);
+      return end < 0 || text[end] == '[';
    }
 
    private static (double? Width, double? Height) SvgSize(XmlReader reader) {
