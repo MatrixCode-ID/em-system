@@ -71,6 +71,10 @@ public sealed record GridColumn(string Key, string Header, GridValueKind Kind)
     public bool SearchWhenHidden { get; init; }
     /// <summary>Gets an optional format for the total and group summaries of the column, other than Count. When null, the summaries use <see cref="DisplayFormat"/>.</summary>
     public string? SummaryFormat { get; init; }
+    /// <summary>Gets whether total and group summaries show their operation name before the value (for example <c>Sum = 130</c>). The default is true; when false only the value is shown, for dense grids where the meaning is clear from the column.</summary>
+    public bool ShowSummaryLabel { get; init; } = true;
+    /// <summary>Gets whether the header shows its sort indicator and filter button only while the column is sorted or filtered. The default is false, which shows the idle sort indicator always and the filter button on hover. In a compact header the sort indicator is a small marker in the header corner, so the caption keeps its full width. Compact headers suit narrow numeric columns: clicking the header sorts instead of hitting the filter button, the filter stays available from the header context menu, and best fit leaves no room for either glyph.</summary>
+    public bool CompactHeader { get; init; }
     /// <summary>Gets whether in-place editing is blocked for this column even when the grid is editable.</summary>
     public bool IsReadOnly { get; init; }
     /// <summary>Gets whether the column stays pinned at the leading edge while the grid scrolls horizontally.</summary>

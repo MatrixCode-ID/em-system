@@ -20,8 +20,10 @@ public sealed partial class MatrixGrid
     private WpfGrid? _surfaceHost;
     private const double HeaderInset = 12;
     private const double HeaderGap = 6;
+    private const double FooterCellPadding = 12;
     private const double FilterIconWidth = 20;
     private const double SortIconWidth = 20;
+    private const double CompactSortIconWidth = 12;
 
     private FrameworkElement BuildSurface()
     {
@@ -247,6 +249,9 @@ public sealed partial class MatrixGrid
             : new Thickness(HeaderInset, 0, filterInset, 0);
     }
 
+    private string SortIconName(int sortIndex) =>
+        sortIndex < 0 ? "SortNone" : Query.Sort[sortIndex].Descending ? "SortDesc" : "SortAsc";
+
     private string HeaderSortRank(int sortIndex) => sortIndex >= 0 && Query.Sort.Length > 1
         ? (sortIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)
         : string.Empty;
@@ -272,8 +277,11 @@ public sealed partial class MatrixGrid
             Margin = numeric ? new Thickness(0, 0, HeaderGap, 0) : new Thickness(HeaderGap, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
-        sort.Children.Add(Material.Icon(sortIndex < 0 ? "SortNone" : Query.Sort[sortIndex].Descending ? "SortDesc" : "SortAsc", SortIconWidth));
-        var rank = HeaderSortRank(sortIndex);
+        if (column.CompactHeader)
+            sort.Margin = new Thickness(0);
+        else
+            sort.Children.Add(Material.Icon(SortIconName(sortIndex), SortIconWidth));
+        var rank = column.CompactHeader ? string.Empty : HeaderSortRank(sortIndex);
         if (rank.Length != 0)
         {
             var index = new TextBlock
@@ -384,6 +392,15 @@ public sealed partial class MatrixGrid
 
         var header = new WpfGrid { Width = WidthFor(column), Height = HeaderHeight };
         header.Children.Add(button);
+        if (column.CompactHeader && sortIndex >= 0)
+        {
+            var marker = Material.Icon(SortIconName(sortIndex), CompactSortIconWidth);
+            marker.IsHitTestVisible = false;
+            marker.VerticalAlignment = VerticalAlignment.Top;
+            marker.HorizontalAlignment = column.EffectiveAlignment == GridColumnAlignment.Right ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            marker.Margin = new Thickness(2);
+            header.Children.Add(marker);
+        }
         bool active = FilterTree.ForColumn(Query.Filter, column.Key) is not null;
         var filter = Material.IconButton(active ? "FilterActive" : "Filter", $"Filter {column.Header}", FilterIconWidth);
         bool numeric = column.EffectiveAlignment == GridColumnAlignment.Right;
@@ -405,7 +422,7 @@ public sealed partial class MatrixGrid
 
         void UpdateFilter()
         {
-            bool visible = active || header.IsMouseOver || header.IsKeyboardFocusWithin;
+            bool visible = active || !column.CompactHeader && (header.IsMouseOver || header.IsKeyboardFocusWithin);
             filter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             button.Padding = HeaderPadding(column, visible);
         }

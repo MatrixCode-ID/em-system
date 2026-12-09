@@ -277,15 +277,18 @@ public sealed partial class MatrixGrid
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var captionFace = new Typeface(FontFamily, FontStyles.Normal, FontWeights.Medium, FontStretches.Normal);
         var cellFace = new Typeface(FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        var padding = HeaderPadding(column, showFilter: true);
+        var padding = HeaderPadding(column, showFilter: !column.CompactHeader);
         double width = Measure(column.Header, FontSize, captionFace, TextOptions.GetTextFormattingMode(this))
-            + SortIconWidth + HeaderGap + padding.Left + padding.Right;
+            + (column.CompactHeader ? 0 : SortIconWidth + HeaderGap) + padding.Left + padding.Right;
         var rank = HeaderSortRank(SortIndex(column.Key));
         if (rank.Length != 0)
             width += Measure(rank, 11, captionFace, TextOptions.GetTextFormattingMode(this));
         foreach (var row in rows)
             width = Math.Max(width, Measure(Display(row, column), CellFontSize, cellFace, TextFormattingMode.Ideal)
                 + 2 * GridRowView.CellPadding);
+        if (!column.ShowSummaryLabel)
+            width = Math.Max(width, Measure(SummaryText(_totals, column, SummaryScope.Total), CellFontSize, cellFace,
+                TextFormattingMode.Ideal) + 2 * FooterCellPadding);
         return WidthFor(column with { Width = (Math.Ceiling(width * dpi) + 1) / dpi });
 
         double Measure(string text, double size, Typeface typeface, TextFormattingMode mode) =>
@@ -299,8 +302,8 @@ public sealed partial class MatrixGrid
     internal string SummaryText(IReadOnlyDictionary<string, GridValue> values, GridColumn column, SummaryScope scope) =>
         string.Join("  ·  ", Query.Summaries.Where(item => item.ColumnKey == column.Key && item.Scope == scope)
             .Where(item => values.ContainsKey(item.Key))
-            .Select(item => $"{item.Operation} = {values[item.Key].Format(System.Globalization.CultureInfo.CurrentCulture,
-                item.Operation is SummaryOperation.Count ? null : column.SummaryFormat ?? column.Editor?.DisplayFormat)}"));
+            .Select(item => (column.ShowSummaryLabel ? $"{item.Operation} = " : "") + values[item.Key].Format(System.Globalization.CultureInfo.CurrentCulture,
+                item.Operation is SummaryOperation.Count ? null : column.SummaryFormat ?? column.Editor?.DisplayFormat)));
 
     private int GroupIndex(string key)
     {
@@ -473,7 +476,7 @@ public sealed partial class MatrixGrid
             var text = new TextBlock
             {
                 Text = SummaryText(_totals, column, SummaryScope.Total), Width = width,
-                Height = FooterHeight, Padding = new Thickness(12, (FooterHeight - CellFontSize * 1.3) / 2, 12, 0),
+                Height = FooterHeight, Padding = new Thickness(FooterCellPadding, (FooterHeight - CellFontSize * 1.3) / 2, FooterCellPadding, 0),
                 FontSize = CellFontSize,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 TextAlignment = TextAlignmentFor(column)

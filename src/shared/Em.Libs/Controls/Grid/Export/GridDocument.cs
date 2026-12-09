@@ -285,8 +285,8 @@ public static class GridDocument
     {
         var cells = columns.Select(column => DocumentCell.Text(string.Join(" · ", query.Summaries
             .Where(summary => summary.Scope == scope && summary.ColumnKey == column.Key && values.ContainsKey(summary.Key))
-            .Select(summary => $"{summary.Operation} = {values[summary.Key].Format(culture,
-                summary.Operation == SummaryOperation.Count ? null : column.SummaryFormat ?? column.DisplayFormat)}")))).ToImmutableArray();
+            .Select(summary => (column.ShowSummaryLabel ? $"{summary.Operation} = " : "") + values[summary.Key].Format(culture,
+                summary.Operation == SummaryOperation.Count ? null : column.SummaryFormat ?? column.DisplayFormat))))).ToImmutableArray();
         return new DocumentRow(cells, DocumentRowKind.Summary, level);
     }
 
