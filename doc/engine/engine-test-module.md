@@ -65,6 +65,7 @@ and refused for everyone, administrators and debug mode included. With the modul
 | `Edit Items` | Adding and changing items and documents (including batch) |
 | `Delete Items` | Deleting items and documents |
 | `Run Probes` | Probe actions narrower than module access |
+| `Use Test Images` | The image sample: listing, uploading, showing and deleting the module's images |
 | `Approve Item Change` | Approving proposed item changes; holders save directly |
 | `Prepared By`, `QA Check`, `Approved By A`, `Approved By B`, `View EmTestDoc` | Steps and reader of the document flow (registered automatically) |
 
@@ -94,6 +95,7 @@ a pass).
 | Dialogs: message box, text input, password, exception details | Test UI Lab > Dialogs |
 | Controls: NumericBox, wait overlay, waiting button | Test UI Lab > Controls |
 | Drag and drop: files from Explorer (PDF only), between controls | Test UI Lab > Drag & drop |
+| Image Storage through a module: own claim and owner, declared profile `emtest-artwork`, `ImageView` through the module's own `IImageClient` ([guide](engine-image-storage.md)) | Test Images |
 | Light/dark theme and branding | Test UI Lab |
 
 ## Automated tests

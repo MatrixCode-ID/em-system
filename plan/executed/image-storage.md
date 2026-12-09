@@ -1,6 +1,6 @@
 # Plan — Image Storage
 
-Status: **belum dieksekusi** — semua keputusan sudah final (pengguna, 2026-12-09).
+Status: **dieksekusi 2026-12-09** — laporan di bagian 9. Semua keputusan final (pengguna, 2026-12-09).
 Dibuat: 2026-12-09.
 Repo: `em-system` (engine). Branch kerja: `work-bench`.
 
@@ -410,3 +410,86 @@ Setiap langkah ditutup build yang relevan dan satu commit lokal di `work-bench`.
 - Watermark, AVIF, penggantian original, kuota per pemilik, CDN/cache eksternal, S3.
 - Lebih dari satu instance API per database.
 - Uji visual/GUI dan push.
+
+---
+
+## 9. Laporan eksekusi (2026-12-09)
+
+Semua langkah 0–J dikerjakan di `work-bench`, tanpa push. Kode A–H ditulis dulu, baru tes, review dan dokumen.
+
+### Commit
+
+| Commit | Isi |
+| --- | --- |
+| `051d6fe` | Skema MSSQL + MySQL (langkah A) |
+| `ced1a1a` | Kontrak dan entity `Em.Libs` (B) |
+| `3f0c1b1` | Backend: store, worker variant, endpoint publik (C, D, E digabung) |
+| `2817fbf` | Client `Em.Ui.Core`, `ImageView` WPF, picker (F) |
+| `0675f4a` | Image Storage Manager dan Image Editor (G) |
+| `03dc591` | `ImageView` MAUI, saklar host, contoh `Em.Test` (H) |
+| `c2e7b93` | Tes + perbaikan warning SVG ber-DOCTYPE (I) |
+| commit penutup | Guide, release note, laporan ini (J) |
+
+### Hasil verifikasi (RunBay, app `em-system`)
+
+| Pemeriksaan | Hasil | Run |
+| --- | --- | --- |
+| Build `Em.Api.slnx` | lulus | `20261209-085823-build-image-backend-50b5` |
+| Build `Em.Ui.Wpf.slnx` | lulus | `20261209-085914-build-wpf-solution-3ca5` |
+| Build `Em.Ui.Maui.slnx` | lulus, 0 error | `20261209-085809-build-maui-solution-a388` |
+| Tes image backend: `ImageNamesTests` 46, `ImageProcessingTests` 36, `ImageStoreTests` + `MySqlImageStoreTests` 17 (SQL Server dan MySQL lokal) | semua lulus | `20261209-090733-test-image-backend-9009` |
+| Tes image UI: `ImageLoaderTests` 5, `ImageStorageTests` 9 | semua lulus | `20261209-091024-test-image-ui-cd83` |
+| Regresi backend penuh: `Em.Libs.Tests` 282, `Em.Api.Core.Tests` 322, `Em.Api.Core.IntegrationTests` 181 (4 skip) | lulus | `20261209-091511-test-multi-database-regression-8237` |
+| Regresi UI penuh: `Em.Ui.Core.Tests` 102, `Em.Ui.Wpf.Core.Tests` 395 lulus; `Em.Ui.Wpf.Controls.Tests` 115 lulus, **1 gagal** | lihat catatan | `20261209-091823-test-ui-full-regression-56f6` |
+| Smoke HTTP `image-storage-smoke`, 39 cek (unggah TIFF, variant profile dan manual, unduh, thumbnail, 415, public link beserta header/Range/304, halaman folder, redirect, sitemap, 404 `no-store`, jalur modul, hapus, restore, purge) | semua lulus | `20261209-091439-smoke-image-storage-0b11` |
+| Skema ke target development remote | terpasang, 8 tabel + 2 view | `20261209-091639-install-image-sql-dev-…-9658` |
+
+Catatan kegagalan regresi: `DocumentsBoundaryTests.Documents_assembly_references_only_framework_and_engine_assemblies`
+menolak referensi FontAwesome pada assembly `Em.Ui.Wpf.Controls`. Proyek itu dan tesnya tidak disentuh plan ini
+(tidak ada diff sejak sebelum langkah A); kegagalan sudah ada sebelumnya dan tidak diperbaiki di sini.
+
+### Belum diverifikasi
+
+- Render dan interaksi GUI WPF (Image Storage Manager, Image Editor, picker, `ImageView`, layar Test Images): tidak
+  dijalankan sesuai aturan uji visual.
+- `ImageView` MAUI di perangkat/emulator: hanya build.
+- Image container (Alpine) dengan Magick.NET: tidak di-build; Dockerfile hanya mendapat komentar.
+- HEIC: hanya deteksi header yang dites, tanpa berkas HEIC sungguhan.
+- `Em.Api` terhadap database lokal yang sudah ada: keduanya belum menjalankan
+  `updates/20261021-CtnDeployImageRef.sql` (di luar plan), sehingga smoke memakai database sementara yang dibuat dari
+  skrip instalasi lengkap lalu dihapus.
+
+### Skema terpasang
+
+`tables/130-image.sql`, `views/vi_Image.sql`, `views/vi_ImageVariant.sql` pada SQL Server lokal (dua database), MySQL
+lokal dan target development remote. Target yang diperlakukan sebagai produksi **tidak** disentuh; host di sana wajib
+menjalankan tiga skrip itu sebelum memakai backend baru.
+
+### Keputusan di luar plan
+
+- Nama bucket dapat diatur host: `ImageStorageOptions.BucketName` (bawaan `image-storage`).
+- `ImageStorageDbContext` tersendiri; `ImageStorageServices` hanya `RequireAdmin()` lalu meneruskan ke `IImageStore`.
+- Claim penanda `Image Storage Manager Access` hanya untuk menampilkan menu di client; tidak memberi hak. Navigasi
+  Image Editor tanpa claim, kemampuannya dari `IImageClient`.
+- Variant `Outdated` tetap melayani hasil lama sampai hasil baru siap; `Processing` dipulihkan saat startup.
+- Kunci object: `<imageId>/original`, `<imageId>/v/<variantId>`, `<imageId>/thumb`.
+- Keunikan nama diperiksa di kode; variant profile yang diedit per image menjadi Manual; ganti format variant yang
+  punya public link ditolak 409; batch maksimal 500; tag huruf kecil.
+- Setelan tambahan `AreaLimitMegapixels` dan `DiskLimitMb`.
+- Jalur publik mengikuti saklar service Object Storage; 404 dari gerbang itu juga `Cache-Control: no-store`.
+- `licenses/Magick.NET-NOTICE.txt` didaftarkan `owned` di peta sync dan ikut dipaketkan ke `EmSys.Api.Core`.
+- `ImageView` mendapat properti tambahan `IsThumbnail`, `Version`, `State`; picker menampilkan tile.
+- Daftar di manager memakai ListBox bertema (bukan MatrixGrid); aksi Tags satu dialog teks; Move public folder
+  meminta teks path; editor variant berupa panel kanan sempit; crop digambar dengan drag; editor profile tanpa
+  pratinjau crop.
+- Contoh `Em.Test`: unggah/lihat/hapus saja, claim `Use Test Images`, owner `Em Test`, profile `emtest-artwork`.
+- Tes endpoint publik berada di `Em.Api.Core.IntegrationTests` (endpoint butuh database), bukan `Em.Api.Core.Tests`.
+- Penolakan non-admin dites di tingkat service (403/401).
+- Bug yang ditemukan tes: warning SVG untuk internal subset DOCTYPE tidak pernah muncul karena XML reader melewati
+  DTD; ditambah pemindaian teks `HasInternalSubset`.
+- Konstruktor publik `ImageStorageManagerVm(IImageStorageServices)` ditambahkan untuk tes.
+- Langkah C, D, E satu commit.
+- Release note: versi tertinggi tanpa tag adalah `0.1.0-alpha.22`. Berkas `EmSys.Libs` dan `EmSys.Ui.Wpf.Core` ditambah;
+  `EmSys.Api.Core`, `EmSys.Ui.Core`, `EmSys.Ui.Maui.Core` dibuat baru; `EmSys.Ui.Wpf.Controls` tidak berubah oleh fitur
+  ini. **Akibatnya set release note alpha.22 kini lengkap untuk semua paket: merge ke `main` akan memicu rilis
+  `0.1.0-alpha.22`.**

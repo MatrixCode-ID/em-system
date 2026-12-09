@@ -34,6 +34,7 @@
   // Optional modules; one that is not mentioned is off. Can be overridden by EM_MODULE_<NAME>=true|false (e.g. EM_MODULE_TEST).
   "modules": {
     "test": false,
-    "logServer": true
+    "logServer": true,
+    "imageStorage": true
   }
 }

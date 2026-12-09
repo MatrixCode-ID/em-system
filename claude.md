@@ -998,3 +998,13 @@ database core: core dan modul harus satu provider, satu server dan satu login; c
 provider ditolak saat startup. PostgreSQL belum termasuk; skemanya baru tabel log.
 Rancangan dan status: `doc/ideas/multi-database-runtime.md`,
 `plan/executed/multi-database-runtime.md`.
+
+## Image Storage (2026-12-09)
+
+Plan `plan/executed/image-storage.md` dieksekusi. Fitur engine baru: original disimpan apa adanya, variant dibuat
+worker latar (Magick.NET), public link `/image-store`, `IImageStore` untuk modul, Image Storage Manager + Image Editor
++ picker + `ImageView` di WPF, `ImageView` di MAUI. Host: `builder.AddImageStorage()` bersama `AddObjectStorage()`;
+host contoh menyalakannya secara bawaan (`modules.imageStorage` / `EM_MODULE_IMAGESTORAGE`). Database wajib
+`tables/130-image.sql` lalu `views/vi_Image.sql`, `vi_ImageVariant.sql` (MSSQL dan MySQL). Tes dan smoke HTTP lulus;
+GUI WPF, MAUI di perangkat dan image container belum diuji. Guide: `doc/engine/engine-image-storage.md`; hasil dan
+keputusan di luar plan ada di bagian 9 plan.
