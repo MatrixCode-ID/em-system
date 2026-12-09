@@ -81,6 +81,12 @@ namespace Em.Ui.Wpf.Navigations
                var problems = status.VolumesWithProblems > 0 ? $" · {status.VolumesWithProblems:N0} volume problem(s)" : "";
                tile.StorageCaption = $"Objects: {CdnManagerVm.FormatSize(status.LogicalBytes)} logical · {CdnManagerVm.FormatSize(status.PhysicalBytes)} physical" + problems;
             }
+            else if (tile.Navigation?.Name == EmApp.ImageStorageNavigationName) {
+               var status = await _app.ServiceProvider.GetRequiredService<IImageStorageServices>().GetMeta_ImageStatus();
+               var problems = status.VariantsFailed > 0 ? $" · {status.VariantsFailed:N0} failed variant(s)" : status.VariantsWaiting > 0 ? $" · {status.VariantsWaiting:N0} variant(s) waiting" : "";
+               tile.StorageCaption = !status.StorageAvailable ? "Images: object storage is not available"
+                  : $"Images: {status.Images:N0} · {CdnManagerVm.FormatSize(status.OriginalBytes + status.VariantBytes)} · {status.Links:N0} public link(s)" + problems;
+            }
             else {
                var service = _app.ServiceProvider.GetRequiredService<ICtnServices>();
                var status = await service.GetMeta_CtnStatus();
@@ -158,7 +164,7 @@ namespace Em.Ui.Wpf.Navigations
             Icon = nav.NavigationIcon,
             NavigateCommand = new UiCommandAsync($"{nav.Name}.navigate", _ => _app.NavigateTo(nav), _ => true)
          };
-         if (nav.Name is "admin.container" or "admin.cdn" or "admin.nupak" or "admin.objectstorage") {
+         if (nav.Name is "admin.container" or "admin.cdn" or "admin.nupak" or "admin.objectstorage" or EmApp.ImageStorageNavigationName) {
             tile.RefreshCardCommand = new UiCommandAsync($"{nav.Name}.refreshCard",
                _ => LoadCardStorageAsync(tile), _ => !tile.IsStorageRefreshing);
          }
@@ -463,6 +469,7 @@ namespace Em.Ui.Wpf.Navigations
          "admin.cdn" => "Total public file sizes across all CDN folders. Excludes internal/temporary, hidden/system files, symlinks and filesystem overhead.",
          "admin.nupak" => "Stored packages including recycled versions; excludes database/filesystem overhead.",
          "admin.objectstorage" => "Logical bytes of every kept object version (what quotas count) versus physical bytes of every blob copy on all volumes after deduplication and replication.",
+         EmApp.ImageStorageNavigationName => "Active images, the size of their originals plus generated variants, and the number of public links.",
          "admin.container" => "Stored unique blobs plus manifests, including retained blobs. Excludes temporary uploads and database/filesystem overhead. Based on registry metadata.",
          _ => null
       };

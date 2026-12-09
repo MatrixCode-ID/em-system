@@ -56,6 +56,19 @@ namespace Em.Ui.Wpf.Core
       /// </summary>
       public const string ObjectStorageBucketNavigationName = "admin.objectstorage.bucket";
 
+      /// <summary>
+      /// Name of the Image Storage Manager navigation: images by application, public links, profiles and settings.
+      /// Shown to administrators (and the debugger) when the server has Image Storage turned on.
+      /// </summary>
+      public const string ImageStorageNavigationName = "admin.imagestorage";
+
+      /// <summary>
+      /// Name of the Image Editor navigation: one image with its variants and public links. Opened with
+      /// <see cref="Em.Ui.Wpf.Shared.ImageNavigationPayload"/>. Without a client in the payload it is limited to
+      /// administrators; a module opens it for its own users by passing its own image client.
+      /// </summary>
+      public const string ImageEditorNavigationName = "admin.imagestorage.image";
+
       /// <summary>Navigation name of the Business Module Manager (tenants); needs the Business Module Manager claim.</summary>
       public const string BusinessModuleManagerNavigationName = "admin.business";
       /// <summary>Reusable employee editor opened with an EmployeeNavigationPayload.</summary>
@@ -498,6 +511,22 @@ namespace Em.Ui.Wpf.Core
             RequireParameter = false, IsMenuVisible = false,
             NavigationIcon = EFontAwesomeIcon.Solid_Database.CreateImageSource(System.Windows.Media.Brushes.Gray)
          }, "Administrative Tools:" + IObjectStorageServices.ManagerClaim));
+         app.AddNavigation(RequireClaim(new Navigation {
+            Name = ImageStorageNavigationName, Title = "Image Storage Manager", Subtitle = "Images, variants and public links", OrderIndex = -1,
+            Description = "Manage the images applications store: variants, public links for CDNs and search engines, profiles and processing limits.",
+            BodyType = BodyType.Of<ImageStorageManager>(), Kind = NavigationKind.Manager, EmApp = app,
+            RequireParameter = false, IsMenuVisible = false,
+            NavigationIcon = EFontAwesomeIcon.Solid_Images.CreateImageSource(System.Windows.Media.Brushes.Gray)
+         }, "Administrative Tools:" + IImageStorageServices.ManagerClaim));
+         // The editor carries no claim: a module opens it for its own users with its own image client.
+         // Without such a client it is limited to administrators (see EmApp.CanOpen and ImageEditor).
+         app.AddNavigation(new Navigation {
+            Name = ImageEditorNavigationName, Title = "Image Editor", Subtitle = "Image, variants and public links", OrderIndex = -1,
+            Description = "Edit one image, its variants and its public links.",
+            BodyType = BodyType.Of<ImageEditor>(), Kind = NavigationKind.Editor, EmApp = app,
+            RequireParameter = true, IsMenuVisible = false,
+            NavigationIcon = EFontAwesomeIcon.Solid_Image.CreateImageSource(System.Windows.Media.Brushes.Gray)
+         });
          app.AddNavigation(RequireClaim(new Navigation {
             Name = LogManagerNavigationName, Title = "Log Manager", Subtitle = "Audit, errors and server log", OrderIndex = -1,
             Description = "Search audit entries, security events, grouped errors and the server log; set the log store and retention.",

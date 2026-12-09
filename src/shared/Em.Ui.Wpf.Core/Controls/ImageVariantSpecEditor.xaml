@@ -1,0 +1,72 @@
+<UserControl x:Class="Em.Ui.Wpf.Controls.ImageVariantSpecEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Em.Ui.Wpf.Controls"
+             xmlns:nav="clr-namespace:Em.Ui.Wpf.Navigations">
+   <UserControl.Resources>
+      <ResourceDictionary>
+         <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="pack://application:,,,/Em.Ui.Wpf.Core;component/Styles/MaterialDesign.xaml"/></ResourceDictionary.MergedDictionaries>
+         <BooleanToVisibilityConverter x:Key="boolVisibility"/>
+         <DataTemplate x:Key="optionTemplate"><TextBlock Text="{Binding Caption}" TextTrimming="CharacterEllipsis"/></DataTemplate>
+         <!-- Field help shown on hover: wrapped so a long explanation stays a readable block. -->
+         <Style TargetType="ToolTip">
+            <Setter Property="ContentTemplate">
+               <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="340"/></DataTemplate></Setter.Value>
+            </Setter>
+         </Style>
+      </ResourceDictionary>
+   </UserControl.Resources>
+   <StackPanel>
+      <StackPanel Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="1 to 100 lowercase letters, digits and hyphens, for example 'web' or 'icon'. 'original' is reserved. The name cannot change later.">
+         <TextBlock Text="Name" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+         <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" IsEnabled="{Binding CanRename}" Tag="web" AutomationProperties.Name="Variant name"/>
+      </StackPanel>
+      <Grid Margin="0,14,0,0">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+         <StackPanel Margin="0,0,8,0" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="File format of the result. JPEG has no transparency: transparent areas become white. Changing the format of a variant that has a public link is refused; remove the link first.">
+            <TextBlock Text="Format" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+            <ComboBox Style="{StaticResource fieldComboStyle}" ItemsSource="{x:Static nav:ImageVariantDraft.Formats}" SelectedValuePath="Value" SelectedValue="{Binding Format}" ItemTemplate="{StaticResource optionTemplate}" AutomationProperties.Name="Format"/>
+         </StackPanel>
+         <StackPanel Grid.Column="1" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="1 to 100; higher is larger and closer to the source. Used by JPEG and WebP, ignored by PNG." IsEnabled="{Binding HasQuality}">
+            <TextBlock Text="Quality" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+            <controls:NumericBox Style="{StaticResource fieldNumericBoxStyle}" Minimum="1" Maximum="100" Value="{Binding Quality}" AutomationProperties.Name="Quality"/>
+         </StackPanel>
+      </Grid>
+      <Grid Margin="0,14,0,0">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+         <StackPanel Margin="0,0,8,0" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="Width of the result in pixels, up to 32000. 0 follows the height, or keeps the source size when both are 0. An image is never enlarged with fit Inside.">
+            <TextBlock Text="Width (px)" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+            <controls:NumericBox Style="{StaticResource fieldNumericBoxStyle}" Minimum="0" Maximum="32000" Value="{Binding Width}" AutomationProperties.Name="Width"/>
+         </StackPanel>
+         <StackPanel Grid.Column="1" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="Height of the result in pixels, up to 32000. 0 follows the width, or keeps the source size when both are 0.">
+            <TextBlock Text="Height (px)" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+            <controls:NumericBox Style="{StaticResource fieldNumericBoxStyle}" Minimum="0" Maximum="32000" Value="{Binding Height}" AutomationProperties.Name="Height"/>
+         </StackPanel>
+      </Grid>
+      <Grid Margin="0,14,0,0">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+         <StackPanel Margin="0,0,8,0" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="Inside: the whole image fits within width and height, ratio kept. Cover: width and height are filled and the overflow is cut around the focus point of the image; needs both sizes. Exact: stretched to width and height; needs both sizes.">
+            <TextBlock Text="Fit" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+            <ComboBox Style="{StaticResource fieldComboStyle}" ItemsSource="{x:Static nav:ImageVariantDraft.Fits}" SelectedValuePath="Value" SelectedValue="{Binding Fit}" ItemTemplate="{StaticResource optionTemplate}" AutomationProperties.Name="Fit"/>
+         </StackPanel>
+         <StackPanel Grid.Column="1" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="Turns the image clockwise after the crop and before it is resized.">
+            <TextBlock Text="Rotate" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+            <ComboBox Style="{StaticResource fieldComboStyle}" ItemsSource="{x:Static nav:ImageVariantDraft.Rotations}" SelectedValuePath="Value" SelectedValue="{Binding Rotate}" ItemTemplate="{StaticResource optionTemplate}" AutomationProperties.Name="Rotate"/>
+         </StackPanel>
+      </Grid>
+      <WrapPanel Margin="0,14,0,0">
+         <CheckBox Style="{StaticResource checkBoxStyle}" Content="Flip horizontally" IsChecked="{Binding FlipHorizontal}" Margin="0,0,18,6"/>
+         <CheckBox Style="{StaticResource checkBoxStyle}" Content="Flip vertically" IsChecked="{Binding FlipVertical}" Margin="0,0,18,6"/>
+         <CheckBox Style="{StaticResource checkBoxStyle}" Content="Strip metadata" IsChecked="{Binding StripMetadata}" Margin="0,0,0,6" ToolTip="Removes EXIF, GPS position and other metadata from the result. The colour profile is converted to sRGB either way."/>
+      </WrapPanel>
+      <Grid Margin="0,10,0,0">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+         <CheckBox Style="{StaticResource checkBoxStyle}" Content="Crop first" IsChecked="{Binding HasCrop}" VerticalAlignment="Bottom" Margin="0,0,8,8" ToolTip="Cuts a part out of the source before anything else. Where a preview is shown, drag on it to draw the part."/>
+         <StackPanel Grid.Column="1" IsEnabled="{Binding HasCrop}" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="Ratio the crop keeps while it is drawn. Free keeps whatever is drawn.">
+            <TextBlock Text="Crop ratio" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+            <ComboBox Style="{StaticResource fieldComboStyle}" ItemsSource="{x:Static nav:ImageVariantDraft.Ratios}" SelectedValuePath="Value" SelectedValue="{Binding Ratio}" ItemTemplate="{StaticResource optionTemplate}" AutomationProperties.Name="Crop ratio"/>
+         </StackPanel>
+      </Grid>
+      <TextBlock Text="{Binding CropCaption}" Style="{StaticResource fieldHelpStyle}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+   </StackPanel>
+</UserControl>

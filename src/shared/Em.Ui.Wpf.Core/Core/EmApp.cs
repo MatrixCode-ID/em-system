@@ -252,6 +252,8 @@ namespace Em.Ui.Wpf.Core
       /// <param name="navigation">The navigation about to be opened.</param>
       public bool CanOpen(Navigation navigation) =>
          (navigation.Name != "em.approval.signers" || IsDebugBypass || ActiveUser?.cUserIsAdmin == true) &&
+         // Image Storage Manager is for administrators; its claim only tells that the server has the feature.
+         (navigation.Name != ImageStorageNavigationName || IsDebugBypass || ActiveUser?.cUserIsAdmin == true) &&
          (_containerManagerEnabled || !string.Equals(navigation.Name, "admin.container", StringComparison.OrdinalIgnoreCase)) &&
          (!_serverClaimsLoaded || NavigationAccess.IsDeclared(navigation, _allClaims)) &&
          (IsDebugBypass || NavigationAccess.CanOpen(navigation, ActiveUser));
@@ -320,7 +322,7 @@ namespace Em.Ui.Wpf.Core
 
          var groupEnd = tools.Count;
 
-         foreach (var name in (string[])["admin.users", "admin.roles", "admin.cdn", "admin.tasks", "admin.release", "admin.container", "admin.nupak", "admin.objectstorage", "admin.smtp", BusinessModuleManagerNavigationName, LogManagerNavigationName]) {
+         foreach (var name in (string[])["admin.users", "admin.roles", "admin.cdn", "admin.tasks", "admin.release", "admin.container", "admin.nupak", "admin.objectstorage", ImageStorageNavigationName, "admin.smtp", BusinessModuleManagerNavigationName, LogManagerNavigationName]) {
             var nav = Navigations.Single(r => r.Name == name);
             if (!CanOpen(nav)) continue;
 

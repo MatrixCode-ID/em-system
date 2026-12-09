@@ -1,0 +1,468 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Em.Ui.Wpf.Navigations" xmlns:controls="clr-namespace:Em.Ui.Wpf.Controls" xmlns:fa="http://schemas.fontawesome.com/icons/fonts" x:Class="Em.Ui.Wpf.Navigations.ImageStorageManager" x:Name="managerRoot">
+   <UserControl.DataContext>
+      <local:ImageStorageManagerVm/>
+   </UserControl.DataContext>
+   <UserControl.Resources>
+      <ResourceDictionary>
+         <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="pack://application:,,,/Em.Ui.Wpf.Core;component/Styles/MaterialDesign.xaml"/>
+         </ResourceDictionary.MergedDictionaries>
+         <BooleanToVisibilityConverter x:Key="boolVisibility"/>
+         <Style TargetType="ToolTip">
+            <Setter Property="ContentTemplate">
+               <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="340"/></DataTemplate></Setter.Value>
+            </Setter>
+         </Style>
+         <Style x:Key="imageRowStyle" TargetType="ListBoxItem" BasedOn="{StaticResource listRowStyle}">
+            <EventSetter Event="MouseDoubleClick" Handler="OnImageDoubleClick"/>
+         </Style>
+         <Style x:Key="linkRowStyle" TargetType="ListBoxItem" BasedOn="{StaticResource listRowStyle}">
+            <EventSetter Event="MouseDoubleClick" Handler="OnLinkDoubleClick"/>
+         </Style>
+         <Style x:Key="profileRowStyle" TargetType="ListBoxItem" BasedOn="{StaticResource listRowStyle}">
+            <EventSetter Event="MouseDoubleClick" Handler="OnProfileDoubleClick"/>
+         </Style>
+         <Style x:Key="treeExpanderStyle" TargetType="ToggleButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+               <Setter.Value>
+                  <ControlTemplate TargetType="ToggleButton">
+                     <Border Background="Transparent" Width="22" Height="28">
+                        <fa:FontAwesome x:Name="glyph" Icon="Solid_ChevronRight" FontSize="9" Opacity="0.7" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                     </Border>
+                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                           <Setter TargetName="glyph" Property="Icon" Value="Solid_ChevronDown"/>
+                        </Trigger>
+                     </ControlTemplate.Triggers>
+                  </ControlTemplate>
+               </Setter.Value>
+            </Setter>
+         </Style>
+         <Style x:Key="treeItemStyle" TargetType="TreeViewItem">
+            <Setter Property="Foreground" Value="{DynamicResource themeWindowForegroundBrush}"/>
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+               <Setter.Value>
+                  <ControlTemplate TargetType="TreeViewItem">
+                     <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Border x:Name="header" Margin="0,1" CornerRadius="8" Background="Transparent">
+                           <Grid>
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                              <ToggleButton x:Name="expander" Style="{StaticResource treeExpanderStyle}" ClickMode="Press" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
+                              <ContentPresenter Grid.Column="1" ContentSource="Header"/>
+                           </Grid>
+                        </Border>
+                        <ItemsPresenter x:Name="children" Grid.Row="1" Margin="16,0,0,0" Visibility="Collapsed"/>
+                     </Grid>
+                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True"><Setter TargetName="children" Property="Visibility" Value="Visible"/></Trigger>
+                        <Trigger Property="HasItems" Value="False"><Setter TargetName="expander" Property="Visibility" Value="Hidden"/></Trigger>
+                        <Trigger SourceName="header" Property="IsMouseOver" Value="True"><Setter TargetName="header" Property="Background" Value="{StaticResource stateHoverBrush}"/></Trigger>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="header" Property="Background" Value="{StaticResource statePressedBrush}"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.6"/></Trigger>
+                     </ControlTemplate.Triggers>
+                  </ControlTemplate>
+               </Setter.Value>
+            </Setter>
+         </Style>
+      </ResourceDictionary>
+   </UserControl.Resources>
+   <Grid ClipToBounds="True" PreviewKeyDown="OnPreviewKeyDown">
+      <Grid>
+         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+         </Grid.RowDefinitions>
+         <DockPanel Margin="22,8,22,0">
+            <Button DockPanel.Dock="Right" Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[RefreshCommand]}" ToolTip="Refresh" AutomationProperties.Name="Refresh" VerticalAlignment="Center">
+               <fa:FontAwesome Icon="Solid_ArrowsRotate" FontSize="13"/>
+            </Button>
+            <controls:EmTabStrip ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab, Mode=TwoWay}" TitlePath="Title" CanReorder="False" IsEnabled="{Binding CanBrowse}"/>
+         </DockPanel>
+
+         <!-- Images -->
+         <Grid Grid.Row="1" Visibility="{Binding IsImagesTab, Converter={StaticResource boolVisibility}}">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <ScrollViewer Margin="22,12,22,10" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+               <StackPanel Orientation="Horizontal">
+                  <StackPanel Orientation="Horizontal" Visibility="{Binding IsActiveView, Converter={StaticResource boolVisibility}}">
+                     <Button Style="{StaticResource filledButtonStyle}" Command="{Binding Commands[UploadCommand]}" ToolTip="Store image files. Files can also be dropped on the list.">
+                        <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Upload" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Upload" VerticalAlignment="Center"/></StackPanel>
+                     </Button>
+                     <Border Style="{StaticResource toolbarSeparatorStyle}"/>
+                     <Button Style="{StaticResource outlinedButtonStyle}" Command="{Binding Commands[OpenCommand]}">
+                        <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Image" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Open" VerticalAlignment="Center"/></StackPanel>
+                     </Button>
+                     <Button Style="{StaticResource outlinedButtonStyle}" Margin="8,0,0,0" Command="{Binding Commands[MoveCommand]}" ToolTip="Move the selected images to a folder of their application. Images can also be dragged onto a folder.">
+                        <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_FolderOpen" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Move to folder" VerticalAlignment="Center"/></StackPanel>
+                     </Button>
+                     <Button Style="{StaticResource outlinedButtonStyle}" Margin="8,0,0,0" Command="{Binding Commands[TagsCommand]}">
+                        <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Tags" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Tags" VerticalAlignment="Center"/></StackPanel>
+                     </Button>
+                     <Button Style="{StaticResource outlinedButtonStyle}" Margin="8,0,0,0" Command="{Binding Commands[DeleteCommand]}">
+                        <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_TrashCan" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Delete" VerticalAlignment="Center"/></StackPanel>
+                     </Button>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Visibility="{Binding IsDeletedView, Converter={StaticResource boolVisibility}}">
+                     <Button Style="{StaticResource filledButtonStyle}" Command="{Binding Commands[RestoreCommand]}">
+                        <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_RotateLeft" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Restore" VerticalAlignment="Center"/></StackPanel>
+                     </Button>
+                     <Button Style="{StaticResource outlinedButtonStyle}" Margin="8,0,0,0" Command="{Binding Commands[OpenCommand]}">
+                        <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Image" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Open" VerticalAlignment="Center"/></StackPanel>
+                     </Button>
+                     <Button Style="{StaticResource dangerOutlinedButtonStyle}" Margin="8,0,0,0" Command="{Binding Commands[PurgeCommand]}">
+                        <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_TrashCan" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Delete permanently" VerticalAlignment="Center"/></StackPanel>
+                     </Button>
+                  </StackPanel>
+                  <Border Style="{StaticResource toolbarSeparatorStyle}"/>
+                  <TextBox Style="{StaticResource fieldBoxStyle}" Width="200" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="Search name" KeyDown="OnSearchKeyDown" AutomationProperties.Name="Search name" IsEnabled="{Binding CanBrowse}"/>
+                  <ComboBox Style="{StaticResource fieldComboStyle}" Width="150" Margin="8,0,0,0" ItemsSource="{Binding TagChoices}" SelectedItem="{Binding SelectedTag, Mode=TwoWay}" AutomationProperties.Name="Tag filter" IsEnabled="{Binding CanBrowse}" ToolTip="Show only images that carry this tag."/>
+                  <Button Style="{StaticResource outlinedButtonStyle}" Margin="8,0,0,0" Command="{Binding Commands[SearchCommand]}">
+                     <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_MagnifyingGlass" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Search" VerticalAlignment="Center"/></StackPanel>
+                  </Button>
+               </StackPanel>
+            </ScrollViewer>
+            <Grid Grid.Row="1" Margin="22,0,22,0">
+               <Grid.ColumnDefinitions><ColumnDefinition Width="280" MinWidth="200"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+               <Border Style="{StaticResource cardStyle}" Padding="0" Margin="0,0,12,0">
+                  <Grid>
+                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                     <Grid Margin="16,10,10,6">
+                        <TextBlock Text="APPLICATIONS" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[NewFolderCommand]}" ToolTip="New folder below the selected application or folder" AutomationProperties.Name="New folder"><fa:FontAwesome Icon="Solid_FolderPlus" FontSize="13"/></Button>
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[RenameFolderCommand]}" ToolTip="Rename folder (F2)" AutomationProperties.Name="Rename folder"><fa:FontAwesome Icon="Solid_Pen" FontSize="13"/></Button>
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[DeleteFolderCommand]}" ToolTip="Delete the empty folder" AutomationProperties.Name="Delete folder"><fa:FontAwesome Icon="Solid_TrashCan" FontSize="13"/></Button>
+                        </StackPanel>
+                     </Grid>
+                     <TreeView x:Name="imageTree" Grid.Row="1" Style="{StaticResource surfaceTreeViewStyle}" Foreground="{DynamicResource themeWindowForegroundBrush}" Background="Transparent" BorderThickness="0" Padding="8,0,8,8" ItemsSource="{Binding Nodes}" ItemContainerStyle="{StaticResource treeItemStyle}" IsEnabled="{Binding CanBrowse}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectedItemChanged="OnImageTreeSelected" AllowDrop="True" DragOver="OnTreeDragOver" Drop="OnTreeDrop" PreviewMouseLeftButtonDown="OnTreeMouseDown" PreviewMouseMove="OnTreeMouseMove" AutomationProperties.Name="Applications and folders">
+                        <TreeView.Resources>
+                           <HierarchicalDataTemplate DataType="{x:Type local:ImageTreeNode}" ItemsSource="{Binding Children}">
+                              <Grid MinHeight="30" Background="Transparent">
+                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                 <fa:FontAwesome Icon="{Binding Kind, Converter={x:Static local:ImageStorageManager.NodeIconConverter}}" Width="20" FontSize="13" Opacity="0.7" VerticalAlignment="Center"/>
+                                 <TextBlock Grid.Column="1" Margin="6,0,8,0" Text="{Binding Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Caption}"/>
+                                 <TextBlock Grid.Column="2" Margin="0,0,8,0" Text="{Binding Count, StringFormat=N0}" Opacity="0.6" VerticalAlignment="Center"/>
+                              </Grid>
+                           </HierarchicalDataTemplate>
+                        </TreeView.Resources>
+                     </TreeView>
+                  </Grid>
+               </Border>
+               <Border Grid.Column="1" Style="{StaticResource cardStyle}" Padding="0">
+                  <Grid>
+                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                     <Grid Margin="22,12,16,8">
+                        <TextBlock Text="{Binding ListCaption}" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                           <TextBlock Text="{Binding PageCaption}" Style="{StaticResource fieldHelpStyle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[PreviousPageCommand]}" ToolTip="Previous page" AutomationProperties.Name="Previous page"><fa:FontAwesome Icon="Solid_ChevronLeft" FontSize="12"/></Button>
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[NextPageCommand]}" ToolTip="Next page" AutomationProperties.Name="Next page"><fa:FontAwesome Icon="Solid_ChevronRight" FontSize="12"/></Button>
+                        </StackPanel>
+                     </Grid>
+                     <Grid Grid.Row="1" Margin="22,0,26,6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="56"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="80"/><ColumnDefinition Width="70"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="1" Text="NAME" Style="{StaticResource fieldLabelStyle}"/>
+                        <TextBlock Grid.Column="2" Text="APPLICATION" Style="{StaticResource fieldLabelStyle}"/>
+                        <TextBlock Grid.Column="3" Text="DIMENSIONS" Style="{StaticResource fieldLabelStyle}"/>
+                        <TextBlock Grid.Column="4" Text="SIZE" Style="{StaticResource fieldLabelStyle}"/>
+                        <TextBlock Grid.Column="5" Text="VARIANTS" Style="{StaticResource fieldLabelStyle}"/>
+                        <TextBlock Grid.Column="6" Text="STATUS" Style="{StaticResource fieldLabelStyle}"/>
+                     </Grid>
+                     <ListBox x:Name="imageList" Grid.Row="2" ItemsSource="{Binding Images}" SelectionMode="Extended" Style="{StaticResource surfaceListBoxStyle}" ItemContainerStyle="{StaticResource imageRowStyle}" BorderThickness="0" IsEnabled="{Binding CanBrowse}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" SelectionChanged="OnImageSelectionChanged" AllowDrop="True" DragOver="OnListDragOver" Drop="OnListDrop" PreviewMouseLeftButtonDown="OnListMouseDown" PreviewMouseMove="OnListMouseMove" AutomationProperties.Name="Images">
+                        <ListBox.ItemTemplate>
+                           <DataTemplate>
+                              <Grid Margin="22,6,18,6">
+                                 <Grid.ColumnDefinitions><ColumnDefinition Width="56"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="80"/><ColumnDefinition Width="70"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
+                                 <controls:ImageView Width="44" Height="44" HorizontalAlignment="Left" IsThumbnail="True" ImageId="{Binding Id}" Version="{Binding Version}" Client="{Binding DataContext.Client, ElementName=managerRoot}"/>
+                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal">
+                                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                       <fa:FontAwesome Icon="Solid_Link" FontSize="11" Opacity="0.7" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="This image has a public link" Visibility="{Binding LinkCount, Converter={x:Static local:ImageStorageManager.PositiveVisibilityConverter}}"/>
+                                       <fa:FontAwesome Icon="Solid_TriangleExclamation" FontSize="11" Foreground="{StaticResource warningBrush}" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="{Binding Warning}" Visibility="{Binding Warning, Converter={x:Static local:ImageEditor.NotNullVisibilityConverter}}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding FolderName, TargetNullValue=Unfiled}" Style="{StaticResource fieldHelpStyle}" TextTrimming="CharacterEllipsis"/>
+                                 </StackPanel>
+                                 <TextBlock Grid.Column="2" Text="{Binding Owner}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                 <TextBlock Grid.Column="3" VerticalAlignment="Center"><Run Text="{Binding Width, Mode=OneWay, StringFormat=N0}"/><Run Text=" × "/><Run Text="{Binding Height, Mode=OneWay, StringFormat=N0}"/></TextBlock>
+                                 <TextBlock Grid.Column="4" Text="{Binding Bytes, Converter={x:Static local:ImageEditor.SizeConverter}}" VerticalAlignment="Center"/>
+                                 <TextBlock Grid.Column="5" Text="{Binding VariantCount, StringFormat=N0}" VerticalAlignment="Center"/>
+                                 <Border Grid.Column="6" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="8,1" Style="{Binding Converter={x:Static local:ImageStorageManager.ImageChipConverter}}"><TextBlock Text="{Binding Converter={x:Static local:ImageStorageManager.ImageStatusConverter}}"/></Border>
+                              </Grid>
+                           </DataTemplate>
+                        </ListBox.ItemTemplate>
+                     </ListBox>
+                  </Grid>
+               </Border>
+            </Grid>
+         </Grid>
+
+         <!-- Public links -->
+         <Grid Grid.Row="1" Visibility="{Binding IsLinksTab, Converter={StaticResource boolVisibility}}">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <ScrollViewer Margin="22,12,22,10" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+               <StackPanel Orientation="Horizontal">
+                  <Button Style="{StaticResource filledButtonStyle}" Command="{Binding Commands[EditLinkCommand]}" ToolTip="Change the public folder or the file name of the selected link.">
+                     <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Pen" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Edit link" VerticalAlignment="Center"/></StackPanel>
+                  </Button>
+                  <Button Style="{StaticResource outlinedButtonStyle}" Margin="8,0,0,0" Command="{Binding Commands[RemoveLinksCommand]}" ToolTip="Remove the selected public links. The images and variants stay.">
+                     <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_LinkSlash" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Remove link" VerticalAlignment="Center"/></StackPanel>
+                  </Button>
+                  <Border Style="{StaticResource toolbarSeparatorStyle}"/>
+                  <Button Style="{StaticResource outlinedButtonStyle}" Command="{Binding Commands[CopyUrlCommand]}">
+                     <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Regular_Copy" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Copy URL" VerticalAlignment="Center"/></StackPanel>
+                  </Button>
+                  <Button Style="{StaticResource outlinedButtonStyle}" Margin="8,0,0,0" Command="{Binding Commands[OpenInBrowserCommand]}">
+                     <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_ArrowUpRightFromSquare" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Open in browser" VerticalAlignment="Center"/></StackPanel>
+                  </Button>
+                  <Button Style="{StaticResource outlinedButtonStyle}" Margin="8,0,0,0" Command="{Binding Commands[OpenLinkImageCommand]}">
+                     <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Image" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Open image" VerticalAlignment="Center"/></StackPanel>
+                  </Button>
+                  <Border Style="{StaticResource toolbarSeparatorStyle}"/>
+                  <TextBox Style="{StaticResource fieldBoxStyle}" Width="220" Text="{Binding LinkSearch, UpdateSourceTrigger=PropertyChanged}" Tag="Search path or image" KeyDown="OnLinkSearchKeyDown" AutomationProperties.Name="Search path or image" IsEnabled="{Binding CanBrowse}"/>
+                  <Button Style="{StaticResource outlinedButtonStyle}" Margin="8,0,0,0" Command="{Binding Commands[LinkSearchCommand]}">
+                     <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_MagnifyingGlass" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Search" VerticalAlignment="Center"/></StackPanel>
+                  </Button>
+               </StackPanel>
+            </ScrollViewer>
+            <Grid Grid.Row="1" Margin="22,0,22,0">
+               <Grid.ColumnDefinitions><ColumnDefinition Width="280" MinWidth="200"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+               <Border Style="{StaticResource cardStyle}" Padding="0" Margin="0,0,12,0">
+                  <Grid>
+                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                     <Grid Margin="16,10,10,6">
+                        <TextBlock Text="PUBLIC FOLDERS" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[RenameLinkFolderCommand]}" ToolTip="Rename folder: every address below it changes" AutomationProperties.Name="Rename public folder"><fa:FontAwesome Icon="Solid_Pen" FontSize="13"/></Button>
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[MoveLinkFolderCommand]}" ToolTip="Move folder below another folder: every address below it changes" AutomationProperties.Name="Move public folder"><fa:FontAwesome Icon="Solid_FolderOpen" FontSize="13"/></Button>
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[RemoveLinkFolderCommand]}" ToolTip="Remove every link in the folder and below it" AutomationProperties.Name="Remove links in folder"><fa:FontAwesome Icon="Solid_LinkSlash" FontSize="13"/></Button>
+                        </StackPanel>
+                     </Grid>
+                     <TreeView Grid.Row="1" Style="{StaticResource surfaceTreeViewStyle}" Foreground="{DynamicResource themeWindowForegroundBrush}" Background="Transparent" BorderThickness="0" Padding="8,0,8,8" ItemsSource="{Binding LinkFolders}" ItemContainerStyle="{StaticResource treeItemStyle}" IsEnabled="{Binding CanBrowse}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectedItemChanged="OnLinkTreeSelected" AutomationProperties.Name="Public folders">
+                        <TreeView.Resources>
+                           <HierarchicalDataTemplate DataType="{x:Type local:ImageLinkFolderNode}" ItemsSource="{Binding Children}">
+                              <Grid MinHeight="30" Background="Transparent">
+                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                 <fa:FontAwesome Icon="Solid_Folder" Width="20" FontSize="13" Opacity="0.7" VerticalAlignment="Center"/>
+                                 <TextBlock Grid.Column="1" Margin="6,0,8,0" Text="{Binding Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                 <TextBlock Grid.Column="2" Margin="0,0,8,0" Text="{Binding Count, StringFormat=N0}" Opacity="0.6" VerticalAlignment="Center"/>
+                              </Grid>
+                           </HierarchicalDataTemplate>
+                        </TreeView.Resources>
+                     </TreeView>
+                  </Grid>
+               </Border>
+               <Border Grid.Column="1" Style="{StaticResource cardStyle}" Padding="0">
+                  <Grid>
+                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                     <Grid Margin="22,12,16,8">
+                        <TextBlock Text="{Binding LinkListCaption}" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                           <TextBlock Text="{Binding LinkPageCaption}" Style="{StaticResource fieldHelpStyle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[LinkPreviousPageCommand]}" ToolTip="Previous page" AutomationProperties.Name="Previous page"><fa:FontAwesome Icon="Solid_ChevronLeft" FontSize="12"/></Button>
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[LinkNextPageCommand]}" ToolTip="Next page" AutomationProperties.Name="Next page"><fa:FontAwesome Icon="Solid_ChevronRight" FontSize="12"/></Button>
+                        </StackPanel>
+                     </Grid>
+                     <Grid Grid.Row="1" Margin="22,0,26,6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="56"/><ColumnDefinition Width="4*"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="80"/><ColumnDefinition Width="100"/><ColumnDefinition Width="130"/></Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="1" Text="PATH" Style="{StaticResource fieldLabelStyle}"/>
+                        <TextBlock Grid.Column="2" Text="IMAGE · VARIANT" Style="{StaticResource fieldLabelStyle}"/>
+                        <TextBlock Grid.Column="3" Text="FORMAT" Style="{StaticResource fieldLabelStyle}"/>
+                        <TextBlock Grid.Column="4" Text="SIZE" Style="{StaticResource fieldLabelStyle}"/>
+                        <TextBlock Grid.Column="5" Text="FILE" Style="{StaticResource fieldLabelStyle}"/>
+                        <TextBlock Grid.Column="6" Text="CREATED" Style="{StaticResource fieldLabelStyle}"/>
+                     </Grid>
+                     <ListBox x:Name="linkList" Grid.Row="2" ItemsSource="{Binding Links}" SelectionMode="Extended" Style="{StaticResource surfaceListBoxStyle}" ItemContainerStyle="{StaticResource linkRowStyle}" BorderThickness="0" IsEnabled="{Binding CanBrowse}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" SelectionChanged="OnLinkSelectionChanged" AutomationProperties.Name="Public links">
+                        <ListBox.ItemTemplate>
+                           <DataTemplate>
+                              <Grid Margin="22,6,18,6">
+                                 <Grid.ColumnDefinitions><ColumnDefinition Width="56"/><ColumnDefinition Width="4*"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="80"/><ColumnDefinition Width="100"/><ColumnDefinition Width="130"/></Grid.ColumnDefinitions>
+                                 <controls:ImageView Width="44" Height="44" HorizontalAlignment="Left" IsThumbnail="True" ImageId="{Binding ImageId}" Client="{Binding DataContext.Client, ElementName=managerRoot}"/>
+                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Url}"/>
+                                    <TextBlock Text="{Binding Path, StringFormat=/{0}}" Style="{StaticResource fieldHelpStyle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Url}"/>
+                                 </StackPanel>
+                                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding ImageName, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding VariantName, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Text="{Binding Owner}" Style="{StaticResource fieldHelpStyle}" TextTrimming="CharacterEllipsis"/>
+                                 </StackPanel>
+                                 <TextBlock Grid.Column="3" Text="{Binding Mime}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                 <TextBlock Grid.Column="4" Text="{Binding Bytes, Converter={x:Static local:ImageEditor.SizeConverter}}" VerticalAlignment="Center"/>
+                                 <Border Grid.Column="5" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="8,1" Style="{Binding IsServed, Converter={x:Static local:ImageStorageManager.ServedChipConverter}}" ToolTip="Whether the address serves a file now. A link whose variant is not generated yet, or whose image is deleted, answers 404."><TextBlock Text="{Binding Status}"/></Border>
+                                 <TextBlock Grid.Column="6" Text="{Binding CreatedAt, Converter={x:Static local:ImageEditor.LocalTimeConverter}}" VerticalAlignment="Center"/>
+                              </Grid>
+                           </DataTemplate>
+                        </ListBox.ItemTemplate>
+                     </ListBox>
+                  </Grid>
+               </Border>
+            </Grid>
+         </Grid>
+
+         <!-- Profiles -->
+         <Grid Grid.Row="1" Visibility="{Binding IsProfilesTab, Converter={StaticResource boolVisibility}}">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" Margin="22,12,22,10">
+               <Button Style="{StaticResource filledButtonStyle}" Command="{Binding Commands[NewProfileCommand]}">
+                  <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Plus" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="New profile" VerticalAlignment="Center"/></StackPanel>
+               </Button>
+               <Border Style="{StaticResource toolbarSeparatorStyle}"/>
+               <Button Style="{StaticResource outlinedButtonStyle}" Command="{Binding Commands[EditProfileCommand]}">
+                  <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Pen" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Edit" VerticalAlignment="Center"/></StackPanel>
+               </Button>
+               <Button Style="{StaticResource outlinedButtonStyle}" Margin="8,0,0,0" Command="{Binding Commands[DeleteProfileCommand]}">
+                  <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_TrashCan" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Delete" VerticalAlignment="Center"/></StackPanel>
+               </Button>
+            </StackPanel>
+            <Border Grid.Row="1" Style="{StaticResource cardStyle}" Padding="0" Margin="22,0,22,0">
+               <Grid>
+                  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                  <StackPanel Margin="22,12,22,8">
+                     <TextBlock Text="PROFILES" Style="{StaticResource sectionCaptionStyle}"/>
+                     <TextBlock Text="A profile is a set of variants generated for every image stored with it. Changing a profile regenerates the variants of its images." Style="{StaticResource fieldHelpStyle}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  </StackPanel>
+                  <ListBox Grid.Row="1" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile, Mode=TwoWay}" Style="{StaticResource surfaceListBoxStyle}" ItemContainerStyle="{StaticResource profileRowStyle}" BorderThickness="0" IsEnabled="{Binding CanBrowse}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Profiles">
+                     <ListBox.ItemTemplate>
+                        <DataTemplate>
+                           <Grid Margin="22,10,18,10">
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                              <StackPanel>
+                                 <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                    <Border Style="{StaticResource chipAccentStyle}" Margin="8,0,0,0" Padding="8,1" Visibility="{Binding IsDeclared, Converter={StaticResource boolVisibility}}" ToolTip="A module declares this profile in code. The stored values here win; the declaration only supplies the starting values."><TextBlock Text="DECLARED"/></Border>
+                                    <Border Style="{StaticResource chipMutedStyle}" Margin="8,0,0,0" Padding="8,1" Visibility="{Binding IsActive, Converter={x:Static local:ImageStorageManager.FalseVisibilityConverter}}"><TextBlock Text="INACTIVE"/></Border>
+                                 </StackPanel>
+                                 <TextBlock Text="{Binding Note}" Style="{StaticResource fieldHelpStyle}" TextWrapping="Wrap" Visibility="{Binding Note, Converter={x:Static local:ImageEditor.NotNullVisibilityConverter}}"/>
+                                 <TextBlock Text="{Binding Converter={x:Static local:ImageStorageManager.ProfileVariantsConverter}}" Style="{StaticResource fieldHelpStyle}" TextWrapping="Wrap"/>
+                              </StackPanel>
+                              <TextBlock Grid.Column="1" VerticalAlignment="Center" Opacity="0.7" Text="{Binding ImageCount, StringFormat={}{0:N0} image(s)}"/>
+                           </Grid>
+                        </DataTemplate>
+                     </ListBox.ItemTemplate>
+                  </ListBox>
+               </Grid>
+            </Border>
+         </Grid>
+
+         <!-- Settings -->
+         <ScrollViewer Grid.Row="1" Visibility="{Binding IsSettingsTab, Converter={StaticResource boolVisibility}}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="22,12,22,0">
+            <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+               <Border Style="{StaticResource cardStyle}" Padding="22,16">
+                  <StackPanel>
+                     <Grid>
+                        <TextBlock Text="STORE" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center"/>
+                        <Button Style="{StaticResource rowActionButtonStyle}" HorizontalAlignment="Right" Command="{Binding Commands[RefreshCommand]}" ToolTip="Refresh" AutomationProperties.Name="Refresh store totals"><fa:FontAwesome Icon="Solid_ArrowsRotate" FontSize="13"/></Button>
+                     </Grid>
+                     <TextBlock Text="{Binding StoreCaption}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                  </StackPanel>
+               </Border>
+               <Border Style="{StaticResource cardStyle}" Padding="22,16" Margin="0,12,0,0">
+                  <StackPanel IsEnabled="{Binding CanBrowse}">
+                     <TextBlock Text="PROCESSING" Style="{StaticResource sectionCaptionStyle}"/>
+                     <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,8,0" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="Memory the image processor may use for pixels, 64 to 65536 MB. Beyond it the processor works on disk, which is slower. Applies to the next variant that is generated.">
+                           <TextBlock Text="Memory limit (MB)" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+                           <controls:NumericBox Style="{StaticResource fieldNumericBoxStyle}" Minimum="64" Maximum="65536" Value="{Binding Settings.MemoryLimitMb, Mode=TwoWay}" AutomationProperties.Name="Memory limit"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,8,0" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="Largest image the processor accepts, 1 to 100000 megapixels (width × height ÷ 1,000,000). Larger images are refused when stored.">
+                           <TextBlock Text="Area limit (megapixels)" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+                           <controls:NumericBox Style="{StaticResource fieldNumericBoxStyle}" Minimum="1" Maximum="100000" Value="{Binding Settings.AreaLimitMegapixels, Mode=TwoWay}" AutomationProperties.Name="Area limit"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="0,0,8,0" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="Temporary disk space the processor may use once the memory limit is reached, 64 to 1048576 MB.">
+                           <TextBlock Text="Disk limit (MB)" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+                           <controls:NumericBox Style="{StaticResource fieldNumericBoxStyle}" Minimum="64" Maximum="1048576" Value="{Binding Settings.DiskLimitMb, Mode=TwoWay}" AutomationProperties.Name="Disk limit"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="How often a variant is tried before it is marked Failed, 1 to 10. A failed variant is tried again with Regenerate.">
+                           <TextBlock Text="Attempts" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+                           <controls:NumericBox Style="{StaticResource fieldNumericBoxStyle}" Minimum="1" Maximum="10" Value="{Binding Settings.MaxAttempts, Mode=TwoWay}" AutomationProperties.Name="Attempts"/>
+                        </StackPanel>
+                     </Grid>
+                     <TextBlock Text="PUBLIC ADDRESSES" Style="{StaticResource sectionCaptionStyle}" Margin="0,22,0,0"/>
+                     <StackPanel Margin="0,10,0,0" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="Address used in public URLs, for example the address of a CDN that uses this server as its origin (https://images.example.com). Empty uses the address of this server. http or https, without query or fragment, up to 300 characters.">
+                        <TextBlock Text="Public base URL" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+                        <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding Settings.PublicBaseUrl, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" Tag="https://images.example.com"/>
+                     </StackPanel>
+                     <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,8,0" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="How long a browser keeps a public file before asking again, 0 to 31536000 seconds. The address stays the same when a variant is regenerated, so a browser may show the old file for this long.">
+                           <TextBlock Text="Browser cache (seconds)" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+                           <controls:NumericBox Style="{StaticResource fieldNumericBoxStyle}" Minimum="0" Maximum="31536000" Value="{Binding Settings.MaxAgeSeconds, Mode=TwoWay}" AutomationProperties.Name="Browser cache"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="How long a CDN or proxy keeps a public file, 0 to 31536000 seconds. After a link is changed or removed, the old address keeps answering from the CDN for this long unless the CDN is purged.">
+                           <TextBlock Text="CDN cache (seconds)" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+                           <controls:NumericBox Style="{StaticResource fieldNumericBoxStyle}" Minimum="0" Maximum="31536000" Value="{Binding Settings.SharedMaxAgeSeconds, Mode=TwoWay}" AutomationProperties.Name="CDN cache"/>
+                        </StackPanel>
+                     </Grid>
+                     <CheckBox Style="{StaticResource checkBoxStyle}" Content="Allow search engines to index public images" IsChecked="{Binding Settings.AllowSearchIndexing, Mode=TwoWay}" Margin="0,16,0,0" ToolTipService.ShowDuration="60000" ToolTip="On: public folders are listed in the sitemap and may be indexed. Off: every public file and folder page carries 'noindex' and the sitemap is empty. The files stay reachable by their address either way."/>
+                     <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                        <Button Style="{StaticResource filledButtonStyle}" Command="{Binding Commands[SaveSettingsCommand]}">
+                           <StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_FloppyDisk" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Save settings" VerticalAlignment="Center"/></StackPanel>
+                        </Button>
+                     </StackPanel>
+                     <TextBlock Text="Settings apply at once, without a restart." Style="{StaticResource fieldHelpStyle}" Margin="0,8,0,0"/>
+                  </StackPanel>
+               </Border>
+            </StackPanel>
+         </ScrollViewer>
+
+         <TextBlock Grid.Row="2" Text="{Binding Status}" Margin="22,8,22,14" Style="{StaticResource fieldHelpStyle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+      </Grid>
+
+      <!-- Profile editor -->
+      <Border Background="{StaticResource surfaceStrongBrush}" Opacity="0.55" Visibility="{Binding IsProfileEditorOpen, Converter={StaticResource boolVisibility}}" MouseLeftButtonDown="OnScrimClick"/>
+      <Border Width="560" MaxWidth="{Binding ActualWidth, ElementName=managerRoot}" HorizontalAlignment="Right" Background="{DynamicResource themeWindowBackgroundBrush}" BorderBrush="{StaticResource outlineBrush}" BorderThickness="1,0,0,0" Visibility="{Binding IsProfileEditorOpen, Converter={StaticResource boolVisibility}}">
+         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+               <Border Style="{StaticResource cardStyle}" Padding="22,16">
+                  <StackPanel IsEnabled="{Binding IsNotBusy}">
+                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="{Binding ProfileEditorTitle}" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource chipAccentStyle}" Margin="10,0,0,0" Padding="8,1" Visibility="{Binding ProfileIsDeclared, Converter={StaticResource boolVisibility}}"><TextBlock Text="DECLARED"/></Border>
+                     </StackPanel>
+                     <StackPanel Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="Name modules and uploads refer to: 1 to 100 lowercase letters, digits and hyphens. The name of a stored profile cannot be changed.">
+                        <TextBlock Text="Name" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+                        <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" IsEnabled="{Binding CanRenameProfile}" Tag="product-photo"/>
+                     </StackPanel>
+                     <StackPanel Margin="0,14,0,0" Background="Transparent" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="60000" ToolTip="What the profile is for, up to 500 characters. Shown in the list of profiles.">
+                        <TextBlock Text="Description" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+                        <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding ProfileNote, UpdateSourceTrigger=PropertyChanged}" MaxLength="500"/>
+                     </StackPanel>
+                     <CheckBox Style="{StaticResource checkBoxStyle}" Content="Active" IsChecked="{Binding ProfileIsActive, Mode=TwoWay}" Margin="0,14,0,0" ToolTipService.ShowDuration="60000" ToolTip="An inactive profile cannot be chosen for new images. Images that already use it keep their variants."/>
+                  </StackPanel>
+               </Border>
+               <Border Style="{StaticResource cardStyle}" Padding="22,16" Margin="0,12,0,0">
+                  <StackPanel IsEnabled="{Binding IsNotBusy}">
+                     <Grid>
+                        <TextBlock Text="VARIANTS" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[AddProfileVariantCommand]}" ToolTip="Add a variant" AutomationProperties.Name="Add variant"><fa:FontAwesome Icon="Solid_Plus" FontSize="13"/></Button>
+                           <Button Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[RemoveProfileVariantCommand]}" ToolTip="Remove the shown variant" AutomationProperties.Name="Remove variant"><fa:FontAwesome Icon="Solid_TrashCan" FontSize="13"/></Button>
+                        </StackPanel>
+                     </Grid>
+                     <ListBox ItemsSource="{Binding ProfileVariants}" SelectedItem="{Binding SelectedProfileVariant, Mode=TwoWay}" Style="{StaticResource surfaceListBoxStyle}" ItemContainerStyle="{StaticResource listRowStyle}" BorderThickness="0" Margin="-22,8,-22,0" MaxHeight="170" AutomationProperties.Name="Variants of the profile">
+                        <ListBox.ItemTemplate>
+                           <DataTemplate><TextBlock Text="{Binding Name}" Margin="22,8"/></DataTemplate>
+                        </ListBox.ItemTemplate>
+                     </ListBox>
+                     <controls:ImageVariantSpecEditor DataContext="{Binding SelectedProfileVariant}" Margin="0,14,0,0" Visibility="{Binding DataContext.SelectedProfileVariant, ElementName=managerRoot, Converter={x:Static local:ImageEditor.NotNullVisibilityConverter}}"/>
+                     <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                        <Button Style="{StaticResource filledButtonStyle}" Command="{Binding DataContext.Commands[SaveProfileCommand], ElementName=managerRoot}"><TextBlock Text="Save profile"/></Button>
+                        <Button Style="{StaticResource outlinedButtonStyle}" Command="{Binding DataContext.Commands[CloseProfileEditorCommand], ElementName=managerRoot}" Margin="8,0,0,0"><TextBlock Text="Cancel"/></Button>
+                     </StackPanel>
+                  </StackPanel>
+               </Border>
+               <TextBlock Text="{Binding Status}" Margin="22,10,22,16" Style="{StaticResource fieldHelpStyle}" TextWrapping="Wrap"/>
+            </StackPanel>
+         </ScrollViewer>
+      </Border>
+      <controls:WaitOverlay IsWaiting="{Binding InWaiting}" Caption="{Binding WaiterText}"/>
+   </Grid>
+</UserControl>
