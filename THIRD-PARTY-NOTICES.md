@@ -32,3 +32,11 @@ another project keep their `Ported from ...` header. Both are packed with `EmSys
   with; the notice shipped in the package is kept unchanged in `licenses/Magick.NET-NOTICE.txt`. Referenced as a NuGet
   package by `Em.Api.Core` and used only by Image Storage to read image sizes and to generate variants. The notice is
   packed with `EmSys.Libs` and `EmSys.Api.Core`.
+
+## Push notifications
+
+- **Firebase Cloud Messaging** for Android (`Xamarin.Firebase.Messaging` 126.0.1 and its dependencies). The .NET
+  bindings are MIT licensed by Microsoft; the Firebase Android SDK they carry is Apache License 2.0, copyright Google
+  LLC. Referenced as a NuGet package by `Em.Ui.Maui.Core` and used only by push notifications.
+- **Material Icons** "notifications" glyph, by Google. Apache License 2.0 (license text in
+  `licenses/Roboto-Apache-2.0.txt`). Redrawn as the Android vector drawable `em_notification` in `Em.Ui.Maui.Core`.

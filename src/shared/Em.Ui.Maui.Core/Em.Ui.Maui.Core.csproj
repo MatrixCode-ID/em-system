@@ -12,7 +12,7 @@
         <Description>.NET MAUI UI components for Em System Android clients.</Description>
         <Title>Em System MAUI UI core</Title>
         <PackageTags>em-system;maui;android;ui</PackageTags>
-        <SupportedOSPlatformVersion>21.0</SupportedOSPlatformVersion>
+        <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
         <MauiXamlInflator>SourceGen</MauiXamlInflator>
     </PropertyGroup>
 
@@ -24,11 +24,21 @@
     <ItemGroup>
       <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
       <PackageReference Include="Ulid" Version="1.4.1" />
+      <PackageReference Include="Xamarin.Firebase.Messaging" Version="126.0.1" />
+      <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.1" />
+      <PackageReference Include="Xamarin.AndroidX.Collection.Ktx" Version="1.7.0" />
+      <PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData" Version="2.11.0.1" />
+      <PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData.Core.Ktx" Version="2.11.0.1" />
+      <PackageReference Include="Xamarin.AndroidX.Lifecycle.Process" Version="2.11.0.1" />
     </ItemGroup>
 
     <ItemGroup>
       <MauiImage Include="Resources\Images\*" />
       <MauiFont Include="Resources\Fonts\*" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <AndroidResource Include="Platforms\Android\Resources\drawable\em_notification.xml" Link="Resources\drawable\em_notification.xml" />
     </ItemGroup>
 
     <!-- The package carries the raw fonts and images; buildTransitive adds them to the consuming app. -->

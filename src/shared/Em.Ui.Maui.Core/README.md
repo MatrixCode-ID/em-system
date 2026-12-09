@@ -6,7 +6,7 @@ Namespace: `Em.Ui.Maui.Core`.
 
 ## Compatibility
 
-Targets .NET 10 for Android (`net10.0-android`) with Android API level 21 or later. Depends on `EmSys.Libs` and `EmSys.Ui.Core`.
+Targets .NET 10 for Android (`net10.0-android`) with Android API level 24 or later. Depends on `EmSys.Libs`, `EmSys.Ui.Core` and the Firebase Cloud Messaging bindings (`Xamarin.Firebase.Messaging`), used by push notifications (`builder.UsePushNotifications`).
 
 The consuming MAUI project must set `<UseMaui>true</UseMaui>` and reference `Microsoft.Maui.Controls` explicitly, as required by the .NET MAUI SDK.
 

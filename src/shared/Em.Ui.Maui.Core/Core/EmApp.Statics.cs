@@ -106,6 +106,7 @@ namespace Em.Ui.Maui.Core
          mauiBuilder.Services.AddSingleton<IEmApp>(this);
          mauiBuilder.Services.AddSingleton<IEmAppUi>(this);
 
+         ConfigurePushNotifications(mauiBuilder);
          configure?.Invoke(mauiBuilder);
          return mauiBuilder.Build();
       }
@@ -198,6 +199,7 @@ namespace Em.Ui.Maui.Core
          app.PasswordPolicy = pars.PasswordPolicy ?? new PasswordPolicy();
 
          pars.Navigations.EachOf(app.AddNavigation);
+         InitPushNotifications(app, pars);
          InitDebugMode(app, pars);
       }
 
