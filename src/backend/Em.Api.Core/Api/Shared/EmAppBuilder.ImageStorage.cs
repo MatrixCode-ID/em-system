@@ -46,6 +46,8 @@ public partial class EmAppBuilder
       Services.AddSingleton(_ => new ImageStorageRuntime { Options = options, DeclaredProfiles = [.. _imageProfiles], ApplicationName = ApplicationName });
       Services.AddScoped<IImageStore, ImageStore>();
       AddService<IImageStorageServices, ImageStorageServices>();
+      // Declares the feature to clients; the actions themselves require an administrator.
+      AddClaims(ClaimAction.Create<ImageStorageServices>(IImageStorageServices.ManagerClaim));
       Services.AddHostedService<ImageVariantWorker>();
       // The prefix is reserved for the engine, so it is added directly instead of through AddPublicEndpoint.
       PublicEndpoints.Add((ImageStorageEndpoint.PublicRequestPath, ImageStorageEndpoint.HandleAsync));

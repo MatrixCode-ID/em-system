@@ -1,0 +1,89 @@
+<windows:EmWindow x:Class="Em.Ui.Wpf.Dialogs.ImagePickerDialog"
+                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:windows="clr-namespace:Em.Ui.Wpf.Windows"
+                  xmlns:local="clr-namespace:Em.Ui.Wpf.Dialogs"
+                  xmlns:controls="clr-namespace:Em.Ui.Wpf.Controls"
+                  xmlns:fa="http://schemas.fontawesome.com/icons/fonts"
+                  Title="Choose image" Width="940" Height="660" MinWidth="720" MinHeight="460"
+                  ShowMinimizeButton="False" ShowMaximizeButton="False">
+   <windows:EmWindow.DataContext><local:ImagePickerVm/></windows:EmWindow.DataContext>
+   <windows:EmWindow.Resources>
+      <ResourceDictionary>
+         <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="pack://application:,,,/Em.Ui.Wpf.Core;component/Styles/MaterialDesign.xaml"/></ResourceDictionary.MergedDictionaries>
+         <BooleanToVisibilityConverter x:Key="boolVisibility"/>
+         <DataTemplate x:Key="choiceTemplate"><TextBlock Text="{Binding Caption}" TextTrimming="CharacterEllipsis"/></DataTemplate>
+         <Style x:Key="imageTileStyle" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,0,10,10"/>
+            <Setter Property="Foreground" Value="{DynamicResource themeWindowForegroundBrush}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <EventSetter Event="MouseDoubleClick" Handler="OnRowDoubleClick"/>
+            <Setter Property="Template">
+               <Setter.Value>
+                  <ControlTemplate TargetType="ListBoxItem">
+                     <Border x:Name="frame" Width="156" CornerRadius="10" BorderThickness="2" BorderBrush="Transparent" Background="{StaticResource surfaceBrush}">
+                        <ContentPresenter/>
+                     </Border>
+                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="frame" Property="Background" Value="{StaticResource stateHoverBrush}"/></Trigger>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="frame" Property="BorderBrush" Value="{DynamicResource themeAccentBrush}"/></Trigger>
+                     </ControlTemplate.Triggers>
+                  </ControlTemplate>
+               </Setter.Value>
+            </Setter>
+         </Style>
+      </ResourceDictionary>
+   </windows:EmWindow.Resources>
+   <Grid Margin="22,12,22,22">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Grid IsEnabled="{Binding IsNotBusy}">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="190"/><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <StackPanel Margin="0,0,8,0">
+            <TextBlock Text="Application" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+            <ComboBox Style="{StaticResource fieldComboStyle}" ItemsSource="{Binding Applications}" SelectedItem="{Binding SelectedApplication, Mode=TwoWay}" ItemTemplate="{StaticResource choiceTemplate}" IsEnabled="{Binding CanChooseApplication}" AutomationProperties.Name="Application"/>
+         </StackPanel>
+         <StackPanel Grid.Column="1" Margin="0,0,8,0">
+            <TextBlock Text="Folder" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+            <ComboBox Style="{StaticResource fieldComboStyle}" ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder, Mode=TwoWay}" ItemTemplate="{StaticResource choiceTemplate}" AutomationProperties.Name="Folder"/>
+         </StackPanel>
+         <StackPanel Grid.Column="2" Margin="0,0,8,0">
+            <TextBlock Text="Tag" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+            <ComboBox Style="{StaticResource fieldComboStyle}" ItemsSource="{Binding Tags}" SelectedItem="{Binding SelectedTag, Mode=TwoWay}" ItemTemplate="{StaticResource choiceTemplate}" AutomationProperties.Name="Tag"/>
+         </StackPanel>
+         <StackPanel Grid.Column="3" Margin="0,0,8,0">
+            <TextBlock Text="Name" Style="{StaticResource fieldLabelStyle}" Margin="0,0,0,4"/>
+            <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="Part of the image name" AutomationProperties.Name="Image name">
+               <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding Commands[SearchCommand]}"/></TextBox.InputBindings>
+            </TextBox>
+         </StackPanel>
+         <Button Grid.Column="4" VerticalAlignment="Bottom" Style="{StaticResource filledButtonStyle}" Command="{Binding Commands[SearchCommand]}"><StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_MagnifyingGlass" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Search" VerticalAlignment="Center"/></StackPanel></Button>
+         <Button Grid.Column="5" VerticalAlignment="Bottom" Margin="8,0,0,0" Style="{StaticResource outlinedButtonStyle}" Command="{Binding Commands[UploadCommand]}" Visibility="{Binding CanUpload, Converter={StaticResource boolVisibility}}" ToolTip="Store new images in the chosen application and folder."><StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Upload" Style="{StaticResource buttonIconStyle}"/><TextBlock Text="Upload" VerticalAlignment="Center"/></StackPanel></Button>
+      </Grid>
+      <TextBlock Grid.Row="1" Text="{Binding Status}" Margin="0,8,0,8" Style="{StaticResource fieldHelpStyle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+      <Border Grid.Row="2" Style="{StaticResource cardStyle}" Padding="12,12,2,2">
+         <Grid>
+            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow, Mode=TwoWay}" IsEnabled="{Binding IsNotBusy}" Style="{StaticResource surfaceListBoxStyle}" ItemContainerStyle="{StaticResource imageTileStyle}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Images">
+               <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+               <ListBox.ItemTemplate>
+                  <DataTemplate>
+                     <StackPanel Margin="6" ToolTip="{Binding Name}">
+                        <controls:ImageView Height="112" ImageId="{Binding Id}" Version="{Binding Version}" IsThumbnail="True" Client="{Binding DataContext.Client, RelativeSource={RelativeSource AncestorType={x:Type windows:EmWindow}}}"/>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Style="{StaticResource fieldHelpStyle}" TextTrimming="CharacterEllipsis"><Run Text="{Binding Width, Mode=OneWay}"/><Run Text="×"/><Run Text="{Binding Height, Mode=OneWay}"/><Run Text="·"/><Run Text="{Binding Owner, Mode=OneWay}"/></TextBlock>
+                     </StackPanel>
+                  </DataTemplate>
+               </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="No images match the filter." Margin="8" Style="{StaticResource fieldHelpStyle}" Visibility="{Binding IsEmpty, Converter={StaticResource boolVisibility}}"/>
+            <controls:WaitOverlay IsWaiting="{Binding InWaiting}" Caption="{Binding WaiterText}"/>
+         </Grid>
+      </Border>
+      <Grid Grid.Row="3" Margin="0,14,0,0">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <StackPanel Orientation="Horizontal"><Button Content="Previous" Command="{Binding Commands[PreviousPageCommand]}" Style="{StaticResource outlinedButtonStyle}"/><Button Content="Next" Command="{Binding Commands[NextPageCommand]}" Style="{StaticResource outlinedButtonStyle}" Margin="8,0,0,0"/></StackPanel>
+         <TextBlock Grid.Column="1" Text="{Binding PageCaption}" Margin="14,0" VerticalAlignment="Center" Style="{StaticResource fieldHelpStyle}"/>
+         <StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="Cancel" IsCancel="True" Style="{StaticResource outlinedButtonStyle}"/><Button Content="Choose" IsDefault="True" Command="{Binding Commands[ChooseCommand]}" Style="{StaticResource filledButtonStyle}" Margin="8,0,0,0"/></StackPanel>
+      </Grid>
+   </Grid>
+</windows:EmWindow>

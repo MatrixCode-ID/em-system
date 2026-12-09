@@ -30,7 +30,8 @@ namespace Em.Ui.Core.Shared
       private static bool RequiresHostFeature(ClaimAction claim) =>
          string.Equals(claim.ModuleName, Defaults.AdministrativeToolsModuleName, StringComparison.OrdinalIgnoreCase) &&
          new[] { ICdnServices.CdnClaim, ICdnServices.SettingsClaim, INuPakServices.ManagerClaim, INuPakServices.SettingsClaim,
-            ICtnServices.CtnClaim, ICtnServices.SettingsClaim, IObjectStorageServices.ManagerClaim, IObjectStorageServices.SettingsClaim }
+            ICtnServices.CtnClaim, ICtnServices.SettingsClaim, IObjectStorageServices.ManagerClaim, IObjectStorageServices.SettingsClaim,
+            IImageStorageServices.ManagerClaim }
             .Contains(claim.Name, StringComparer.OrdinalIgnoreCase);
 
       /// <summary>

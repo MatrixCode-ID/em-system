@@ -13,6 +13,13 @@ namespace Em.Api.Core.Models;
 /// </remarks>
 public interface IImageStorageServices : IServices
 {
+   /// <summary>
+   /// Claim name declared by a server that has Image Storage turned on, written without its module name. Clients
+   /// use it to show Image Storage Manager only when the server offers the feature. It grants nothing by itself:
+   /// every action of this service requires an administrator.
+   /// </summary>
+   const string ManagerClaim = "Image Storage Manager Access";
+
    /// <summary>Counters of the feature and whether its storage is available.</summary>
    Task<ImageStatus> GetMeta_ImageStatus();
 

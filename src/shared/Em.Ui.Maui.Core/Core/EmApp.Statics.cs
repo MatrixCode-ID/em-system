@@ -135,6 +135,11 @@ namespace Em.Ui.Maui.Core
          app.Services.AddSingleton<ITenantAttCodeServices>(provider => new Em.Ui.Core.TenantAttCodeClientService(app, app.GetActiveApiClient));
          app.Services.AddSingleton<IPublicHolidayServices>(provider => new Em.Ui.Core.PublicHolidayClientService(app, app.GetActiveApiClient));
          app.Services.AddSingleton<IContactAttachmentServices>(provider => new Em.Ui.Core.ContactAttachmentClientService(app, app.GetActiveApiClient));
+         var imageStorage = new Em.Ui.Core.ImageStorageClientService(app, app.GetActiveApiClient);
+         app.Services.AddSingleton<IImageStorageServices>(imageStorage);
+         // Image controls without a client of their own use the administrator client.
+         Em.Ui.Core.Images.AdminImageClient.Default = new Em.Ui.Core.Images.AdminImageClient(() => imageStorage);
+         app.Services.AddSingleton(Em.Ui.Core.Images.AdminImageClient.Default);
          app.Services.AddSingleton<IUnitServices>(provider => new Em.Ui.Core.UnitClientService(app, app.GetActiveApiClient));
          app.Services.AddSingleton<ITenantProductTypeServices>(provider => new Em.Ui.Core.TenantProductTypeClientService(app, app.GetActiveApiClient));
          app.Services.AddSingleton<ITenantProductServices>(provider => new Em.Ui.Core.TenantProductClientService(app, app.GetActiveApiClient));
