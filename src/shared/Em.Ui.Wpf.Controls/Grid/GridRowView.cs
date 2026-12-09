@@ -18,17 +18,16 @@ internal sealed class GridRowView : Canvas
         new PropertyMetadata(null, (element, _) => ((GridRowView)element).Synchronize()));
 
     internal const double CellPadding = 12;
-    internal const double CellFontSize = 14;
     private string? _contextColumn;
     private readonly Dictionary<string, ContentPresenter> _cellTemplates = new(StringComparer.Ordinal);
     private ContentPresenter? _details;
     private Control? _editor;
     private string? _editorColumn;
-    private double _dataHeight = MatrixGrid.RowHeight;
+    private double _dataHeight = MatrixGrid.StandardRowHeight;
 
     public GridRowView()
     {
-        Height = MatrixGrid.RowHeight;
+        Height = MatrixGrid.StandardRowHeight;
         ClipToBounds = true;
         DataContextChanged += (_, _) => Synchronize();
         ToolTipOpening += OnCellToolTipOpening;
@@ -388,7 +387,7 @@ internal sealed class GridRowView : Canvas
                 y = padding;
                 clipped = text.Height + padding > rowHeight - 1;
                 if (clipped)
-                    text.MaxTextHeight = Math.Max(rowHeight - padding - 1, CellFontSize * 1.4);
+                    text.MaxTextHeight = Math.Max(rowHeight - padding - 1, (Owner?.CellFontSize ?? 14) * 1.4);
             }
         }
         else
@@ -473,7 +472,7 @@ internal sealed class GridRowView : Canvas
 
     /// <summary>Gets where the more button of a clipped cell sits, or null when the cell is too narrow for it.</summary>
     private Rect? MoreButton(double x, double width) =>
-        width >= 48 ? new Rect(x + width - 30, (Math.Min(_dataHeight, MatrixGrid.RowHeight) - 22) / 2, 24, 22) : null;
+        width >= 48 ? new Rect(x + width - 30, (Math.Min(_dataHeight, Owner?.RowHeight ?? MatrixGrid.StandardRowHeight) - 22) / 2, 24, 22) : null;
 
     /// <summary>Opens the whole content of the clipped cell under a point when the point is on its more button.</summary>
     internal bool TryOpenMore(Point point)

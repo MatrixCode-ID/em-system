@@ -399,6 +399,8 @@ public sealed partial class MatrixGrid
         var frame = new Border { Child = header, BorderThickness = new Thickness(0, 0, 0, 1) };
         frame.SetResourceReference(Border.BorderBrushProperty, "MatrixGrid.Brush.OutlineVariant");
         frame.SetResourceReference(BackgroundProperty, "MatrixGrid.Brush.SurfaceContainer");
+        if (BandPresentationFor(column)?.Background is { } bandBackground)
+            frame.Background = bandBackground;
         return frame;
 
         void UpdateFilter()

@@ -62,7 +62,7 @@ public sealed class GridHostRestyleTests
         Assert.Equal(body.HorizontalOffset, header.HorizontalOffset);
         var realized = FindAll<GridRowView>(list).Where(row => row.IsVisible).ToArray();
         Assert.True(realized.Length > 5, $"Only {realized.Length} rows are realized.");
-        Assert.All(realized, row => Assert.Equal(MatrixGrid.RowHeight, row.ActualHeight));
+        Assert.All(realized, row => Assert.Equal(MatrixGrid.StandardRowHeight, row.ActualHeight));
         body.ScrollToHorizontalOffset(0);
         list.UpdateLayout();
     }

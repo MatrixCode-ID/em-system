@@ -23,8 +23,29 @@ namespace Em.Ui.Wpf.Controls;
 [TemplatePart(Name = "PART_Host", Type = typeof(ContentPresenter))]
 public sealed partial class MatrixGrid : Control
 {
-    internal const double RowHeight = 36;
-    private const double HeaderHeight = 44;
+    internal const double StandardRowHeight = 36;
+    internal const double CompactRowHeight = 26;
+    internal double RowHeight => Density == GridDensity.Compact ? CompactRowHeight : StandardRowHeight;
+    private double HeaderHeight => Density == GridDensity.Compact ? 28 : 44;
+    internal double BandHeight => Density == GridDensity.Compact ? 24 : 26;
+    internal double FooterHeight => Density == GridDensity.Compact ? 30 : 40;
+    internal double CellFontSize => Density == GridDensity.Compact ? 12 : 14;
+
+    /// <summary>Identifies the <see cref="Density"/> dependency property.</summary>
+    public static readonly DependencyProperty DensityProperty = DependencyProperty.Register(
+        nameof(Density), typeof(GridDensity), typeof(MatrixGrid),
+        new PropertyMetadata(GridDensity.Standard, (element, _) => ((MatrixGrid)element).OnDensityChanged()));
+
+    /// <summary>
+    /// Gets or sets how tightly rows, headers, bands and the total footer are drawn. <see cref="GridDensity.Standard"/>
+    /// keeps the default sizes; <see cref="GridDensity.Compact"/> uses 26 DIP rows, a 28 DIP header, 24 DIP bands,
+    /// a 30 DIP footer and 12 DIP cell text, for dense planning screens.
+    /// </summary>
+    public GridDensity Density
+    {
+        get => (GridDensity)GetValue(DensityProperty);
+        set => SetValue(DensityProperty, value);
+    }
     private const string ColumnDragFormat = "MatrixGrid.ColumnKey";
 
     /// <summary>Identifies the <see cref="ItemsSource"/> dependency property.</summary>
@@ -82,6 +103,7 @@ public sealed partial class MatrixGrid : Control
                 RebuildColumns();
         };
         CellPresentations.CollectionChanged += (_, _) => RefreshPresentations();
+        BandPresentations.CollectionChanged += (_, _) => { RebuildHeader(); RenderTotalFooter(); RenderBands(); };
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         _searchTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(140), DispatcherPriority.Background,

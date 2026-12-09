@@ -26,6 +26,24 @@ public sealed partial class MatrixGrid
 
     /// <summary>Gets the per-column cell templates and backgrounds.</summary>
     public ObservableCollection<GridCellPresentation> CellPresentations { get; } = [];
+
+    /// <summary>Gets the per-band header colours. A band without an entry keeps the default look.</summary>
+    public ObservableCollection<GridBandPresentation> BandPresentations { get; } = [];
+
+    internal GridBandPresentation? BandPresentationFor(GridColumn column) =>
+        string.IsNullOrWhiteSpace(column.Band) ? null : BandPresentations.LastOrDefault(item => item.Band == column.Band);
+
+    private void OnDensityChanged()
+    {
+        if (_header is not null)
+            _header.Height = HeaderHeight;
+        if (_bands is not null)
+            _bands.Height = BandHeight;
+        if (_footer is not null)
+            _footer.Height = FooterHeight;
+        RebuildColumns(refreshFinderFilter: false);
+        RenderBands();
+    }
     /// <summary>Identifies the <see cref="RowDetailsHeight"/> dependency property.</summary>
     public static readonly DependencyProperty RowDetailsHeightProperty = DependencyProperty.Register(
         nameof(RowDetailsHeight), typeof(double), typeof(MatrixGrid),
@@ -130,7 +148,7 @@ public sealed partial class MatrixGrid
 
     private FrameworkElement HeaderStack()
     {
-        _bands = new Canvas { Height = 26, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left };
+        _bands = new Canvas { Height = BandHeight, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left };
         _bands.SetResourceReference(BackgroundProperty, "MatrixGrid.Brush.SurfaceContainerLow");
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
         stack.Children.Add(_bands);
@@ -157,9 +175,20 @@ public sealed partial class MatrixGrid
                 TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0, 8, 0)
             };
             label.SetResourceReference(ForegroundProperty, "MatrixGrid.Brush.OnSurfaceVariant");
-            var band = new Border { Child = label, Width = entry.Width, Height = 26, BorderThickness = new Thickness(0, 0, 1, 1) };
+            label.FontSize = Density == GridDensity.Compact ? 11 : 12;
+            var band = new Border { Child = label, Width = entry.Width, Height = BandHeight, BorderThickness = new Thickness(0, 0, 1, 1) };
             band.SetResourceReference(BorderBrushProperty, "MatrixGrid.Brush.OutlineVariant");
             band.SetResourceReference(BackgroundProperty, "MatrixGrid.Brush.SurfaceContainerLow");
+            if (BandPresentations.FirstOrDefault(item => item.Band == entry.Band) is { } look)
+            {
+                if (look.Background is { } background)
+                    band.Background = background;
+                if (look.Foreground is { } foreground)
+                    label.Foreground = foreground;
+                label.FontWeight = look.FontWeight;
+                label.TextAlignment = look.Alignment;
+                label.HorizontalAlignment = HorizontalAlignment.Stretch;
+            }
             Canvas.SetLeft(band, entry.Left);
             Panel.SetZIndex(band, entry.Frozen ? 1 : 0);
             _bands.Children.Add(band);

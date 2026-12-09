@@ -284,7 +284,7 @@ public sealed partial class MatrixGrid
         if (rank.Length != 0)
             width += Measure(rank, 11, captionFace, TextOptions.GetTextFormattingMode(this));
         foreach (var row in rows)
-            width = Math.Max(width, Measure(Display(row, column), GridRowView.CellFontSize, cellFace, TextFormattingMode.Ideal)
+            width = Math.Max(width, Measure(Display(row, column), CellFontSize, cellFace, TextFormattingMode.Ideal)
                 + 2 * GridRowView.CellPadding);
         return WidthFor(column with { Width = (Math.Ceiling(width * dpi) + 1) / dpi });
 
@@ -444,7 +444,7 @@ public sealed partial class MatrixGrid
 
     private ScrollViewer BuildTotalFooter()
     {
-        _footer = new Canvas { Height = 40, HorizontalAlignment = HorizontalAlignment.Left };
+        _footer = new Canvas { Height = FooterHeight, HorizontalAlignment = HorizontalAlignment.Left };
         _footer.PreviewMouseRightButtonDown += (_, e) => _footerColumn = ColumnAt(e.GetPosition(_footer).X)?.Key;
         _footerScroll = new ScrollViewer
         {
@@ -473,13 +473,19 @@ public sealed partial class MatrixGrid
             var text = new TextBlock
             {
                 Text = SummaryText(_totals, column, SummaryScope.Total), Width = width,
-                Height = 40, Padding = new Thickness(12, 11, 12, 0),
+                Height = FooterHeight, Padding = new Thickness(12, (FooterHeight - CellFontSize * 1.3) / 2, 12, 0),
+                FontSize = CellFontSize,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 TextAlignment = TextAlignmentFor(column)
             };
             text.SetResourceReference(ForegroundProperty, "MatrixGrid.Brush.OnSurface");
             if (column.IsFrozen)
                 text.SetResourceReference(TextBlock.BackgroundProperty, "MatrixGrid.Brush.SurfaceContainerLow");
+            var band = BandPresentationFor(column);
+            if (band?.Background is { } footerBackground)
+                text.Background = footerBackground;
+            if (band?.FooterForeground?.Invoke(column) is { } footerForeground)
+                text.Foreground = footerForeground;
             Canvas.SetLeft(text, left);
             _footer.Children.Add(text);
         }

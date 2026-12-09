@@ -22,7 +22,7 @@ public sealed partial class MatrixGrid
     public static readonly DependencyProperty RowMaxHeightProperty = DependencyProperty.Register(
         nameof(RowMaxHeight), typeof(double), typeof(MatrixGrid),
         new PropertyMetadata(double.PositiveInfinity, (element, _) => ((MatrixGrid)element).InvalidateRowHeights()),
-        value => value is double height && !double.IsNaN(height) && height >= RowHeight);
+        value => value is double height && !double.IsNaN(height) && height >= CompactRowHeight);
 
     /// <summary>
     /// Gets or sets the largest height a data row grows to when its <see cref="GridTextFormat.Html"/> cells need more
@@ -177,7 +177,7 @@ public sealed partial class MatrixGrid
     internal FormattedText WrappedCellText(string text, GridColumn column, Brush foreground) =>
         new(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             new Typeface(FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
-            GridRowView.CellFontSize, foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip)
+            CellFontSize, foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip)
         {
             MaxTextWidth = Math.Max(1, WidthFor(column) - 2 * GridRowView.CellPadding),
             TextAlignment = TextAlignmentFor(column)
@@ -200,7 +200,7 @@ public sealed partial class MatrixGrid
             return current.Styles;
         var colors = new HtmlBaseColors(text, canvas, Color("Primary"), Color("OutlineVariant"), Color("SurfaceContainerHigh"),
             Color("SecondaryContainer"), Color("OnSecondaryContainer"));
-        string font = $"font-family: {family}, Arial, sans-serif; font-size: {GridRowView.CellFontSize}px";
+        string font = $"font-family: {family}, Arial, sans-serif; font-size: {CellFontSize}px";
         string css = HtmlBaseCss.Create(colors, font) + """
 
             p { margin-top: 0; margin-bottom: 4px }
