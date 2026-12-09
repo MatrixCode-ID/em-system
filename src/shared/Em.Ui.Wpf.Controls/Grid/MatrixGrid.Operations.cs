@@ -490,6 +490,8 @@ public sealed partial class MatrixGrid
             if (band?.FooterForeground?.Invoke(column) is { } footerForeground)
                 text.Foreground = footerForeground;
             Canvas.SetLeft(text, left);
+            Panel.SetZIndex(text, column.IsFrozen ? 1 : 0);
+            ClipBehindFrozen(text, column.IsFrozen, left, width, FooterHeight);
             _footer.Children.Add(text);
         }
         if (_bodyScroll is { } scroll && scroll.ViewportWidth > 0 && double.IsFinite(scroll.ViewportWidth))

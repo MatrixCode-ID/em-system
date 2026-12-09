@@ -115,6 +115,7 @@ public sealed partial class MatrixGrid
             Panel.SetZIndex(field, column.IsFrozen ? 1 : 0);
             Canvas.SetLeft(field, left + 4);
             Canvas.SetTop(field, 6);
+            ClipBehindFrozen(field, column.IsFrozen, left + 4, field.Width, _autoFilter.Height);
         }
         if (ViewportWidth > 0 && double.IsFinite(ViewportWidth))
         {

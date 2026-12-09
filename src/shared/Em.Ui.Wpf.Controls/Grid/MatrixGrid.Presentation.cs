@@ -146,6 +146,18 @@ public sealed partial class MatrixGrid
     internal double FrozenViewportWidth => FrozenWidth;
     internal double VisualColumnLeft(GridColumn column) => ColumnLeft(column.Key) + (column.IsFrozen ? HorizontalOffset : 0);
 
+    /// <summary>
+    /// Clips the part of a scrolling element that lies under the frozen columns, so it cannot show through frozen
+    /// headers, bands or footer cells whose background is transparent or tinted.
+    /// </summary>
+    private void ClipBehindFrozen(UIElement element, bool frozen, double left, double width, double height)
+    {
+        double covered = frozen ? 0 : Math.Clamp(HorizontalOffset + FrozenWidth - left, 0, Math.Max(0, width));
+        element.Clip = covered > 0
+            ? new RectangleGeometry(new Rect(covered, 0, Math.Max(0, width - covered), Math.Max(0, height)))
+            : null;
+    }
+
     private FrameworkElement HeaderStack()
     {
         _bands = new Canvas { Height = BandHeight, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left };
@@ -167,8 +179,19 @@ public sealed partial class MatrixGrid
         if (_bands.Visibility != Visibility.Visible)
             return;
 
-        foreach (var entry in BandSegments(RenderColumns().OrderBy(item => item.Left)))
+        double frozenEdge = HorizontalOffset + FrozenWidth;
+        foreach (var segment in BandSegments(RenderColumns().OrderBy(item => item.Left)))
         {
+            // A scrolling band starts at the frozen edge, so its caption stays readable and never shows under a
+            // frozen band.
+            var entry = segment;
+            if (!entry.Frozen && entry.Left < frozenEdge)
+            {
+                double cut = frozenEdge - entry.Left;
+                if (cut >= entry.Width)
+                    continue;
+                entry = (entry.Band, frozenEdge, entry.Width - cut, false);
+            }
             var label = new TextBlock
             {
                 Text = entry.Band, VerticalAlignment = VerticalAlignment.Center, FontSize = 12,

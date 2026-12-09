@@ -144,7 +144,7 @@ public sealed partial class MatrixGrid
             _header.Children.Remove(_headers[key]);
             _headers.Remove(key);
         }
-        foreach (var (column, left, _) in visible)
+        foreach (var (column, left, width) in visible)
         {
             if (!_headers.TryGetValue(column.Key, out var header))
             {
@@ -154,6 +154,7 @@ public sealed partial class MatrixGrid
             }
             Canvas.SetLeft(header, left);
             Panel.SetZIndex(header, column.IsFrozen ? 1 : 0);
+            ClipBehindFrozen(header, column.IsFrozen, left, width, HeaderHeight);
         }
         RenderBands();
     }
