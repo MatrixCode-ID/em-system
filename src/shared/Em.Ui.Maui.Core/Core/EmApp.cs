@@ -411,6 +411,7 @@ namespace Em.Ui.Maui.Core
       private async Task GoHomeAsync() {
          await MainStack.NavigateHome();
          await MainStack.Home!.Reload();
+         await RunPendingPushTapAsync();
       }
 
       /// <summary>
@@ -730,6 +731,9 @@ namespace Em.Ui.Maui.Core
          // so what is stored must be overwritten as well - see OnApiClientSessionChanged.
          if (remember) StoreSession();
          else if (!IsSimulatingLogin) SessionStorage.Clear(connection.ProfileName);
+
+         // Not awaited: registering for push notifications must never hold the sign in back.
+         OnPushSessionStarted(token.cUserId);
       }
 
       /// <summary>
@@ -763,6 +767,8 @@ namespace Em.Ui.Maui.Core
          // caller's session is empty - so something that has no session has no one to tell.
          if (notifyServer && client is { HasSession: true }) {
             await FlushLogsBeforeSignOutAsync();
+            // While the session can still prove who is asking, so the server removes the right device row.
+            await OnPushSessionEndingAsync();
             try {
                await ServiceProvider.GetRequiredService<ICredentialServices>().PostMeta_SignOut();
             }
@@ -784,6 +790,9 @@ namespace Em.Ui.Maui.Core
          _rememberSession = false;
 
          SetActiveUser(null);
+         // Every path, including an expired session the server can no longer be told about: the token is deleted
+         // on the device, and the server drops its row once Firebase reports it unregistered or by retention.
+         OnPushSessionEnded();
          if (raiseEnded) SessionEnded?.Invoke(this, new SessionEndedEventArgs(reason));
       }
 
@@ -866,6 +875,8 @@ namespace Em.Ui.Maui.Core
          }
          catch (Exception) {
             SessionStorage.Clear(profileName);
+            // The stored session is gone for good, so its user is no longer registered on this device either.
+            OnPushSessionEnded();
             return false;
          }
       }

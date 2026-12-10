@@ -1,3 +1,5 @@
+using Em.Ui.Core.Push;
+using Em.Ui.Core.Shared;
 using Em.Ui.Maui.Shared;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Storage;
@@ -9,7 +11,7 @@ namespace Em.Ui.Maui.Push;
 /// notification taps. Available as <c>EmApp.PushNotifications</c> when the host called
 /// <see cref="EmAppBuilder.UsePushNotifications"/>. Every event is raised on the UI thread.
 /// </summary>
-public sealed class PushNotificationCenter {
+public sealed class PushNotificationCenter : IPushTokenSource {
    private const string TokenPreferenceKey = "em.push.token";
 
    /// <summary>Id of the notification channel this library creates.</summary>
@@ -19,9 +21,12 @@ public sealed class PushNotificationCenter {
    private Action<IReadOnlyDictionary<string, string>>? _tapped;
    private IReadOnlyDictionary<string, string>? _pendingTap;
 
-   internal PushNotificationCenter(PushNotificationOptions options, int accentColor) {
+   private readonly ClientIdentity _identity;
+
+   internal PushNotificationCenter(PushNotificationOptions options, int accentColor, ClientIdentity identity) {
       Options = options;
       AccentColor = accentColor;
+      _identity = identity;
    }
 
    /// <summary>The center of the running app, or <c>null</c> when push notifications are not used.</summary>
@@ -33,6 +38,12 @@ public sealed class PushNotificationCenter {
 
    /// <summary>Last Firebase token known on this device, or <c>null</c> before Firebase has issued one.</summary>
    public string? Token => Preferences.Default.Get<string?>(TokenPreferenceKey, null);
+
+   /// <summary>Installation id of this app on this device, sent with the push registration.</summary>
+   public string InstallId => _identity.InstallId;
+
+   /// <summary>Raised when the app returns to the foreground; used to refresh the push registration.</summary>
+   internal event Action? Resumed;
 
    /// <summary>
    /// Raised when Firebase issues a token that differs from <see cref="Token"/>. The application sends it
@@ -79,6 +90,31 @@ public sealed class PushNotificationCenter {
       AndroidPushNotifications.RefreshToken(this);
 #endif
    }
+
+   /// <summary>
+   /// Deletes the Firebase token of this device, so messages sent to it are no longer delivered, then forgets it.
+   /// Firebase may issue a new token afterwards; <see cref="TokenChanged"/> reports it as usual.
+   /// </summary>
+   public async Task DeleteTokenAsync() {
+#if ANDROID
+      await AndroidPushNotifications.DeleteTokenAsync();
+#else
+      await Task.CompletedTask;
+#endif
+      Preferences.Default.Remove(TokenPreferenceKey);
+   }
+
+   void IPushTokenSource.RequestToken() => RefreshToken();
+
+   /// <summary>
+   /// Whether a message with <paramref name="data"/> may be shown: a message for another user than the one this
+   /// device is registered for is not.
+   /// </summary>
+   internal static bool IsForRegisteredUser(IReadOnlyDictionary<string, string> data) =>
+      PushRegistrationCoordinator.IsForRegisteredUser(data,
+         Preferences.Default.Get<string?>(PushRegistrationCoordinator.UserKey, null));
+
+   internal void RaiseResumed() => MainThread.BeginInvokeOnMainThread(() => Resumed?.Invoke());
 
    internal void SetToken(string token) {
       if (string.IsNullOrWhiteSpace(token) || token == Token) return;

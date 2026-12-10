@@ -47,6 +47,8 @@ namespace Em.Ui.Maui.Navigations
          Dispatcher.Dispatch(async () => {
             await app.MainStack.NavigateHome();
             await app.MainStack.Home!.Reload();
+            // A notification tap that started the app before anyone signed in opens now, on top of home.
+            await app.RunPendingPushTapAsync();
          });
       }
    }

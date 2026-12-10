@@ -60,11 +60,14 @@ namespace Em.Ui.Maui.Core
          var app = new EmApp(args);
          app.AppId = builder.Method.DeclaringType?.Assembly.GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>()
             .FirstOrDefault(a => a.Key == "EmAppId")?.Value ?? "";
+         InitClientIdentity(app);
 
          InitInternalServices(app);
          InitBuilder(app, builder);
          // After the builder callback: the log engine needs ApplicationName.
          InitClientLog(app);
+         // After the log engine: the push registration logs its failures.
+         InitPushRegistration(app);
 
          // Closed here, not at the end of InitBuilder: from outside, "finished being built" means all of
          // BuildApp has finished, and the only place that may decide that moment is this line.
@@ -127,6 +130,7 @@ namespace Em.Ui.Maui.Core
          app.Services.AddSingleton<ICredentialServices, CredentialService>();
          app.Services.AddSingleton<ISmtpService>(provider => new Em.Ui.Core.SmtpClientService(app, app.GetActiveApiClient));
          app.Services.AddSingleton<ISmtpProfileService>(provider => new Em.Ui.Core.SmtpProfileClientService(app, app.GetActiveApiClient));
+         app.Services.AddSingleton<IPushNotificationServices>(provider => new Em.Ui.Core.PushNotificationClientService(app, app.GetActiveApiClient));
          app.Services.AddSingleton<ITenantServices>(provider => new Em.Ui.Core.TenantClientService(app, app.GetActiveApiClient));
          app.Services.AddSingleton<ITenantDeptServices>(provider => new Em.Ui.Core.TenantDeptClientService(app, app.GetActiveApiClient));
          app.Services.AddSingleton<ITenantEmpServices>(provider => new Em.Ui.Core.TenantEmpClientService(app, app.GetActiveApiClient));
