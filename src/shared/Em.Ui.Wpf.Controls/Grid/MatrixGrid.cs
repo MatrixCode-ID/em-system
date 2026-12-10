@@ -821,7 +821,15 @@ public sealed partial class MatrixGrid : Control
     {
         VisibleRows = rows;
         ApplyPendingSelection();
+        // Replacing the items makes the list panel reset its horizontal offset; keep the column the user scrolled to.
+        double horizontal = HorizontalOffset;
         _list!.ItemsSource = rows;
+        if (horizontal > 0 && _bodyScroll is { } scroll)
+        {
+            _list.UpdateLayout();
+            if (scroll.HorizontalOffset != horizontal)
+                scroll.ScrollToHorizontalOffset(horizontal);
+        }
         ShowMessage(rows.Count == 0 ? "No rows" : null);
         PublishState();
     }
