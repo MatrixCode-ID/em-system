@@ -360,7 +360,11 @@ Send to all devices, Not configured; keputusan 17):
 
 **WPF** (`UserEditor.xaml`): tab **Devices** sesudah Activity, tampil bila `IsStored` dan pemakai
 memegang User Manager Access. Isi: daftar baris instalasi (ikon platform, nama perangkat, aplikasi +
-versi, IP, terakhir aktif, chip "Push" bila token terdaftar, jumlah sesi aktif), tombol refresh, aksi
+versi, IP, terakhir aktif, chip status push yang selalu terisi, jumlah sesi aktif). Status push (tambahan
+pengguna 2026-12-11): **PUSH** bila token terdaftar; **NO PUSH** untuk Android tanpa token atau perangkat
+tanpa info (tooltip: izin notifikasi ditolak atau belum login ulang); **PUSH NOT SUPPORTED** untuk desktop
+Windows (tooltip: aplikasi desktop belum menerima push notification). Tanpa status online, karena server
+tidak punya heartbeat; yang ditampilkan hanya terakhir aktif), tombol refresh, aksi
 **Remove device** (konfirmasi yang menjelaskan: perangkat harus login ulang dan berhenti menerima
 notifikasi). Dimuat saat tab pertama kali dibuka, tidak saat editor dibuka. Tata letak tab dan dialog
 konfirmasi mengikuti mockup `doc/design/PushNotificationManager.figcraft` page `20 User Editor · Devices`

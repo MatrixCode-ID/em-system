@@ -211,7 +211,8 @@ scale). Light frames are at y = 0 and Dark frames 1180 px below. Sample data is 
 - **Page `20 User Editor · Devices`**: the fourth tab of the User Editor, after Activity, for stored users.
   One row per installation: a platform icon (phone, tablet, desktop, or a question mark for sessions from
   before device details were recorded), the device name, OS with app id and version, the last IP and last
-  activity, PUSH and session-count chips, and **Remove device**. The **Remove device** frame shows the
+  activity, a push status chip on every row (PUSH, NO PUSH, or PUSH NOT SUPPORTED for the Windows desktop
+  app), the session-count chip, and **Remove device**. The **Remove device** frame shows the
   confirmation: the device is signed out, its push token is removed, and it can register again at the next
   sign in.
 - New assets in `00 Assets`: `Icon/PaperPlane`, `Icon/MobileScreen`, `Icon/TabletScreenButton`,
