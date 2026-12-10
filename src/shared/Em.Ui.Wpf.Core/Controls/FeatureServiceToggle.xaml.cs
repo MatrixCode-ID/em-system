@@ -53,11 +53,13 @@ public sealed class FeatureServiceToggleVm : MvvmModelBase {
    private Task<FeatureServiceState> ReadAsync() => Feature switch {
       "Cdn" => Service.GetMeta_CdnServiceState(), "Ctn" => Service.GetMeta_CtnServiceState(),
       "NuPak" => Service.GetMeta_NuPakServiceState(), "ObjectStorage" => Service.GetMeta_ObjectStorageServiceState(),
+      "Push" => Service.GetMeta_PushServiceState(),
       _ => throw new InvalidOperationException("Unknown service feature.")
    };
    private Task<FeatureServiceState> SaveAsync(bool enabled) => Feature switch {
       "Cdn" => Service.PostMeta_CdnServiceState(enabled), "Ctn" => Service.PostMeta_CtnServiceState(enabled),
       "NuPak" => Service.PostMeta_NuPakServiceState(enabled), "ObjectStorage" => Service.PostMeta_ObjectStorageServiceState(enabled),
+      "Push" => Service.PostMeta_PushServiceState(enabled),
       _ => throw new InvalidOperationException("Unknown service feature.")
    };
    private async Task UpdateAsync(bool? enabled) {

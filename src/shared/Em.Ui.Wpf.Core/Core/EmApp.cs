@@ -328,9 +328,13 @@ namespace Em.Ui.Wpf.Core
 
          var groupEnd = tools.Count;
 
-         foreach (var name in (string[])["admin.users", "admin.roles", "admin.cdn", "admin.tasks", "admin.release", "admin.container", "admin.nupak", "admin.objectstorage", ImageStorageNavigationName, "admin.smtp", BusinessModuleManagerNavigationName, LogManagerNavigationName]) {
-            var nav = Navigations.Single(r => r.Name == name);
-            if (!CanOpen(nav)) continue;
+         foreach (var name in (string[])["admin.users", "admin.roles", "admin.cdn", "admin.tasks", "admin.release", "admin.container", "admin.nupak", "admin.objectstorage", ImageStorageNavigationName, "admin.smtp", PushNotificationNavigationName, BusinessModuleManagerNavigationName, LogManagerNavigationName]) {
+            // The Push Notification Manager is registered by UseDocuments() in Em.Ui.Wpf.Controls, so a host that does
+            // not call it has no such navigation; every other name here is registered by the engine itself.
+            var nav = name == PushNotificationNavigationName
+               ? Navigations.FirstOrDefault(r => r.Name == name)
+               : Navigations.Single(r => r.Name == name);
+            if (nav is null || !CanOpen(nav)) continue;
 
             tools.Add(new StaticTool {
                Name = nav.Name,

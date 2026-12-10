@@ -70,6 +70,14 @@ namespace Em.Ui.Wpf.Core
       /// </summary>
       public const string ImageEditorNavigationName = "admin.imagestorage.image";
 
+      /// <summary>
+      /// Name of the Push Notification Manager navigation: service account key, registered devices, the send queue and
+      /// its history, and sending a message from the manager. It is registered by <c>UseDocuments()</c> of
+      /// <c>Em.Ui.Wpf.Controls</c>, because its tables are document grids, and needs the
+      /// <c>Push Notification Manager Access</c> claim.
+      /// </summary>
+      public const string PushNotificationNavigationName = "admin.push";
+
       /// <summary>Navigation name of the Business Module Manager (tenants); needs the Business Module Manager claim.</summary>
       public const string BusinessModuleManagerNavigationName = "admin.business";
       /// <summary>Reusable employee editor opened with an EmployeeNavigationPayload.</summary>
