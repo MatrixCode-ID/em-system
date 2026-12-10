@@ -36,7 +36,7 @@ public sealed partial class MatrixGrid
     private SearchCriteria? _rowsSearch;
     private SearchCriteria? _highlightCriteria;
     private SearchMatcher? _highlightMatcher;
-    private bool _finderFilterRows;
+    private bool _finderFilterRows = true;
     private bool _finderCaseSensitive;
     private bool _finderWholeWord;
     private bool _finderRefreshAfterEdit;
@@ -194,7 +194,8 @@ public sealed partial class MatrixGrid
 
     private void SeedFinderFrom(SearchCriteria? search, bool refreshFilter = true)
     {
-        _finderFilterRows = search?.FilterRows == true;
+        // New interactive searches filter matching rows; a host or layout search keeps its own mode.
+        _finderFilterRows = search?.FilterRows ?? true;
         _finderCaseSensitive = search?.CaseSensitive == true;
         _finderWholeWord = search?.MatchWholeWord == true;
         SetFinderText(search?.Text ?? string.Empty);
