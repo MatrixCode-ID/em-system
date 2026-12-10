@@ -89,7 +89,7 @@ internal interface IPushGate
    /// <summary>The current state; the key is cached until <see cref="Invalidate"/>.</summary>
    Task<PushGateState> ReadAsync(CancellationToken ct);
 
-   /// <summary>Forgets the cached key after it was saved or removed.</summary>
+   /// <summary>Forgets the cached key after it was saved or removed, and releases what the transport built from it.</summary>
    void Invalidate();
 }
 
@@ -97,7 +97,8 @@ internal interface IPushGate
 /// <see cref="IPushGate"/> over the feature switch registry and <see cref="PushSettingsStore"/>. Assumes one API
 /// instance per database: a key changed by another instance is seen only after a restart.
 /// </summary>
-internal sealed class PushGate(FeatureServiceRegistry features, PushSettingsStore store, PushRuntime runtime, ILogger<PushGate> logger) : IPushGate
+internal sealed class PushGate(FeatureServiceRegistry features, PushSettingsStore store, IPushTransport transport, PushRuntime runtime,
+   ILogger<PushGate> logger) : IPushGate
 {
    internal const string Feature = "Push";
    private readonly SemaphoreSlim _lock = new(1, 1);
@@ -119,6 +120,8 @@ internal sealed class PushGate(FeatureServiceRegistry features, PushSettingsStor
       _lock.Wait();
       try { _loaded = false; _credential = null; }
       finally { _lock.Release(); }
+      // The Firebase app of the old key is not needed any more.
+      transport.Reset();
    }
 
    private async Task<PushCredentialMaterial?> CredentialAsync(CancellationToken ct) {

@@ -42,6 +42,8 @@
         <!-- Registry deploy to Docker servers: SSH transport and compose file parsing (both MIT). -->
         <PackageReference Include="SSH.NET" Version="2026.0.0"/>
         <PackageReference Include="YamlDotNet" Version="18.1.0"/>
+        <!-- Push notifications: Firebase Cloud Messaging HTTP v1 (Apache-2.0). -->
+        <PackageReference Include="FirebaseAdmin" Version="3.7.1"/>
 
     </ItemGroup>
 

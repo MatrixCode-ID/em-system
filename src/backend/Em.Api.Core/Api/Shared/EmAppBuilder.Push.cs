@@ -12,9 +12,10 @@ public partial class EmAppBuilder
    internal bool PushNotificationsAdded => _pushAdded;
 
    /// <summary>
-   /// Turns on push notifications through Firebase Cloud Messaging: device registration for signed-in users, the
-   /// Push Notification Manager actions of <see cref="IPushNotificationServices"/>, the runtime service switch, and
-   /// background cleanup of inactive devices and old history.
+   /// Turns on push notifications through Firebase Cloud Messaging: device registration for signed-in users,
+   /// <see cref="IPushNotificationSender"/> for modules, the Push Notification Manager actions of
+   /// <see cref="IPushNotificationServices"/>, the runtime service switch, the background sender, and cleanup of
+   /// inactive devices and old history.
    /// </summary>
    /// <remarks>
    /// Requires <c>tables/140-push.sql</c> and <c>views/vi_PushDevice.sql</c> on the core database (SQL Server or
@@ -37,11 +38,16 @@ public partial class EmAppBuilder
       Services.AddSingleton<IPushJobTracker>(sp => sp.GetRequiredService<PushQueue>());
       Services.AddSingleton<PushSettingsStore>();
       Services.AddSingleton<IPushGate, PushGate>();
-      Services.AddSingleton<IPushKeyValidator, StructuralPushKeyValidator>();
+      Services.AddSingleton<IPushKeyValidator, GooglePushKeyValidator>();
+      Services.AddSingleton<IPushTransport, FirebasePushTransport>();
+      Services.AddSingleton<PushDelivery>();
+      Services.AddSingleton<PushHistoryWriter>();
       Services.AddSingleton<PushDispatcher>();
+      Services.AddSingleton<IPushNotificationSender, PushNotificationSender>();
       // Registration needs no claim (a session of a stored user is enough); every manager action names its claim.
       AddService<IPushNotificationServices, PushNotificationServices>(enforceClaims: false);
       AddClaims(ClaimAction.Create<PushNotificationServices>(IPushNotificationServices.ManagerClaim));
       Services.AddHostedService<PushMaintenance>();
+      Services.AddHostedService<PushSendWorker>();
    }
 }

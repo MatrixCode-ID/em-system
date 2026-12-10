@@ -35,6 +35,10 @@ another project keep their `Ported from ...` header. Both are packed with `EmSys
 
 ## Push notifications
 
+- **Firebase Admin .NET SDK** (`FirebaseAdmin` 3.7.1), copyright Google LLC, Apache License 2.0 (license text in
+  `licenses/Roboto-Apache-2.0.txt`), with the Google API client libraries it depends on (`Google.Apis.Auth` and
+  related packages, Apache License 2.0, copyright Google LLC). Referenced as a NuGet package by `Em.Api.Core` and used
+  only by the push notification sender and the service account key check.
 - **Firebase Cloud Messaging** for Android (`Xamarin.Firebase.Messaging` 126.0.1 and its dependencies). The .NET
   bindings are MIT licensed by Microsoft; the Firebase Android SDK they carry is Apache License 2.0, copyright Google
   LLC. Referenced as a NuGet package by `Em.Ui.Maui.Core` and used only by push notifications.

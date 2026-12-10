@@ -60,9 +60,3 @@ internal interface IPushKeyValidator
    /// <param name="ct">Cancellation.</param>
    Task ValidateAsync(PushServiceAccount account, string json, CancellationToken ct);
 }
-
-/// <summary>Accepts every key that passed <see cref="PushServiceAccount.Parse"/>; no request is made to Google.</summary>
-internal sealed class StructuralPushKeyValidator : IPushKeyValidator
-{
-   public Task ValidateAsync(PushServiceAccount account, string json, CancellationToken ct) => Task.CompletedTask;
-}
