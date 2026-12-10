@@ -2226,6 +2226,105 @@
                      </StackPanel>
                   </ScrollViewer>
                </TabItem>
+               <!-- =====================================================
+                    DEVICES
+                    One row per installation of an app the user signs in
+                    with (mockup page "20 User Editor · Devices"): its
+                    active sessions and its push notification token, with
+                    Remove device. Loaded when the tab is first shown;
+                    hidden for a record that is not stored yet, for the
+                    built-in system accounts, and for a viewer without
+                    User Manager Access.
+                    ===================================================== -->
+               <TabItem Header="Devices" Visibility="{Binding IsDevicesTabShown, Converter={StaticResource boolToVisibility}}"
+                        IsSelected="{Binding Devices.IsActive, Mode=TwoWay}">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                     <StackPanel Margin="24,0,24,26" DataContext="{Binding Devices}">
+
+                        <Grid Margin="0,22,0,6">
+                           <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="Auto" />
+                           </Grid.ColumnDefinitions>
+                           <TextBlock Grid.Column="0" Text="SIGNED-IN DEVICES"
+                                      Style="{StaticResource sectionCaptionStyle}" Margin="0"
+                                      VerticalAlignment="Center" />
+                           <Button Grid.Column="1" Style="{StaticResource rowActionButtonStyle}"
+                                   Command="{Binding Commands[RefreshCommand]}" ToolTip="Refresh"
+                                   AutomationProperties.Name="Refresh devices">
+                              <fa:FontAwesome Icon="Solid_ArrowsRotate" FontSize="13" />
+                           </Button>
+                        </Grid>
+
+                        <TextBlock Style="{StaticResource secondaryTextStyle}" TextWrapping="Wrap" Margin="0,0,0,16"
+                                   Text="One row per installation of an app this user signs in with: its active sessions and its push notification token. Remove device signs that installation out and stops its notifications." />
+
+                        <TextBlock Text="{Binding Message}" Style="{StaticResource secondaryTextStyle}" TextWrapping="Wrap"
+                                   Margin="0,0,0,12" Visibility="{Binding HasMessage, Converter={StaticResource boolToVisibility}}" />
+                        <TextBlock Text="This account is not signed in on any device." Style="{StaticResource secondaryTextStyle}"
+                                   Visibility="{Binding IsEmpty, Converter={StaticResource boolToVisibility}}" />
+
+                        <ItemsControl ItemsSource="{Binding Items}">
+                           <ItemsControl.ItemTemplate>
+                              <DataTemplate DataType="{x:Type local:UserDeviceRow}">
+                                 <Border Margin="0,0,0,10" Padding="16,14" CornerRadius="12"
+                                         Background="{StaticResource surfaceBrush}" BorderBrush="{StaticResource outlineBrush}"
+                                         BorderThickness="1">
+                                    <Grid>
+                                       <Grid.ColumnDefinitions>
+                                          <ColumnDefinition Width="Auto" />
+                                          <ColumnDefinition Width="*" />
+                                          <ColumnDefinition Width="Auto" />
+                                       </Grid.ColumnDefinitions>
+
+                                       <Grid Grid.Column="0" Width="40" Height="40" VerticalAlignment="Top">
+                                          <Border CornerRadius="10" Opacity="0.14" Background="{DynamicResource themeAccentBrush}" />
+                                          <fa:FontAwesome Icon="{Binding Icon}" FontSize="16" HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center" Foreground="{DynamicResource themeAccentBrush}" />
+                                       </Grid>
+
+                                       <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
+                                          <TextBlock Text="{Binding Title}" Style="{StaticResource primaryTextStyle}" FontWeight="SemiBold" />
+                                          <TextBlock Text="{Binding DetailLine}" Style="{StaticResource secondaryTextStyle}" Margin="0,3,0,0" />
+                                          <TextBlock Text="{Binding ActivityLine}" Style="{StaticResource secondaryTextStyle}" Margin="0,2,0,0" />
+                                       </StackPanel>
+
+                                       <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                          <Border Margin="0,0,8,0" ToolTip="{Binding PushToolTip}" ToolTipService.ShowOnDisabled="True">
+                                             <Border.Style>
+                                                <Style TargetType="Border" BasedOn="{StaticResource chipMutedStyle}">
+                                                   <Style.Triggers>
+                                                      <DataTrigger Binding="{Binding HasPush}" Value="True">
+                                                         <Setter Property="Opacity" Value="1" />
+                                                         <Setter Property="BorderBrush" Value="{DynamicResource themeAccentBrush}" />
+                                                         <Setter Property="TextElement.Foreground" Value="{DynamicResource themeAccentBrush}" />
+                                                      </DataTrigger>
+                                                   </Style.Triggers>
+                                                </Style>
+                                             </Border.Style>
+                                             <TextBlock Text="{Binding PushCaption}" />
+                                          </Border>
+                                          <Border Margin="0,0,14,0" Style="{StaticResource chipMutedStyle}"
+                                                  ToolTip="{Binding SessionToolTip}">
+                                             <TextBlock Text="{Binding SessionCaption}" />
+                                          </Border>
+                                          <Button Style="{StaticResource outlinedButtonStyle}" Content="Remove device"
+                                                  Command="{Binding DataContext.Commands[RemoveDeviceCommand],
+                                                                    RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                  CommandParameter="{Binding}"
+                                                  AutomationProperties.Name="{Binding Title, StringFormat='Remove {0}'}" />
+                                       </StackPanel>
+                                    </Grid>
+                                 </Border>
+                              </DataTemplate>
+                           </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Style="{StaticResource secondaryTextStyle}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Sessions that expired or were signed out are not listed. Devices that have not been seen for a long time (60 days by default) lose their push token automatically." />
+                     </StackPanel>
+                  </ScrollViewer>
+               </TabItem>
             </TabControl>
          </Border>
       </Grid>

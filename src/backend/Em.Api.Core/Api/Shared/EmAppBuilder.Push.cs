@@ -44,6 +44,8 @@ public partial class EmAppBuilder
       Services.AddSingleton<PushHistoryWriter>();
       Services.AddSingleton<PushDispatcher>();
       Services.AddSingleton<IPushNotificationSender, PushNotificationSender>();
+      // Joins push registrations into the User Editor's device list and removes them with a device.
+      Services.AddSingleton<IUserDeviceSource, PushUserDeviceSource>();
       // Registration needs no claim (a session of a stored user is enough); every manager action names its claim.
       AddService<IPushNotificationServices, PushNotificationServices>(enforceClaims: false);
       AddClaims(ClaimAction.Create<PushNotificationServices>(IPushNotificationServices.ManagerClaim));

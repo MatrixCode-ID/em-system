@@ -198,6 +198,22 @@ namespace Em.Api.Core.Models
       /// </summary>
       Task<UserListPage> PostGetMeta_UserListPage(UserListQuery query);
 
+      /// <summary>
+      /// The installations a stored user signs in with, one per installation id: device details reported by the
+      /// client, active sessions that have not expired and, when push notifications are on, the push registration.
+      /// Requires <c>Administrative Tools:User Manager Access</c>; a built-in system account is refused with 400.
+      /// </summary>
+      /// <param name="cUserId">The user whose devices are listed.</param>
+      Task<UserDeviceInfo[]> GetMeta_UserDevices(string cUserId);
+
+      /// <summary>
+      /// Removes one installation from a user in one transaction: revokes every active session of it, so it has to
+      /// sign in again, and deletes its push registration, so it stops receiving notifications. Audited without
+      /// tokens. Requires <c>Administrative Tools:User Manager Access</c>; a built-in system account is refused with 400.
+      /// </summary>
+      /// <param name="revoke">The user and the installation (or the single session) to remove.</param>
+      Task PostMeta_UserDeviceRevoke(UserDeviceRevoke revoke);
+
       #endregion
    }
 }

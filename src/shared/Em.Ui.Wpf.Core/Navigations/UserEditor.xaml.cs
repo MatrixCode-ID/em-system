@@ -149,6 +149,7 @@ namespace Em.Ui.Wpf.Navigations
       public void AttachApp(EmApp app) {
          EmApp = app;
          Activity.EmApp = app;
+         Devices.EmApp = app;
          RefreshPasswordPolicy();
       }
 
@@ -182,11 +183,29 @@ namespace Em.Ui.Wpf.Navigations
       /// </summary>
       public User? Data {
          get => Get<User?>();
-         private set => Set(value, user => Activity.Reset(user is { IsBlank: false } ? user.cUserId : null));
+         private set => Set(value, user => {
+            Activity.Reset(user is { IsBlank: false } ? user.cUserId : null);
+            Devices.Reset(user is { IsBlank: false } ? user.cUserId : null, user?.cContactFullName);
+         });
       }
 
       /// <summary>The Activity tab: this account's audit history.</summary>
       public UserActivityVm Activity { get; } = new();
+
+      /// <summary>The Devices tab: the installations this account signs in with.</summary>
+      public UserDevicesVm Devices { get; } = new();
+
+      // The claim of the User Manager screen; the Devices tab needs it, the same as the server actions behind it.
+      private const string UserManagerClaimKey = Defaults.AdministrativeToolsModuleName + ":User Manager Access";
+
+      /// <summary>
+      /// Indicates the Devices tab is shown: a stored user that is not a built-in system account, opened by an account
+      /// holding User Manager Access (administrators and the debugger always do).
+      /// </summary>
+      public bool IsDevicesTabShown =>
+         IsStored && !IsSystemAccount && EmApp is { } app &&
+         (app.IsDebugBypass || app.ActiveUser?.cUserIsAdmin == true ||
+          app.ActiveUser?.AvailableClaims.Any(c => string.Equals(c.Key, UserManagerClaimKey, StringComparison.OrdinalIgnoreCase)) == true);
 
       /// <summary>
       /// Indicates there are unsaved changes: on the open row, which already tracks it itself, or on the role
@@ -928,6 +947,7 @@ namespace Em.Ui.Wpf.Navigations
       private void RaiseRecordChanged() {
          NotifyChanged(nameof(HasUnsavedChanges));
          NotifyChanged(nameof(IsStored));
+         NotifyChanged(nameof(IsDevicesTabShown));
          NotifyChanged(nameof(SavedCaption));
          NotifyChanged(nameof(CreatedCaption));
          NotifyChanged(nameof(LastUpdatedCaption));

@@ -1084,6 +1084,46 @@ namespace Em.Api.Core
       }
 
       /// <inheritdoc />
+      [GetAction]
+      public async Task<UserDeviceInfo[]> GetMeta_UserDevices(string cUserId) {
+         var userId = await RequireDeviceTargetAsync(cUserId);
+         var now = DateTime.UtcNow;
+         return await UserDevices.ListAsync(ctx, userId, GetService<IUserDeviceSource>(), now, AbortToken);
+      }
+
+      /// <inheritdoc />
+      [PostAction]
+      public async Task PostMeta_UserDeviceRevoke(UserDeviceRevoke revoke) {
+         if (revoke is null) throw new ActionException("The device to remove is required.", 400);
+         var userId = await RequireDeviceTargetAsync(revoke.UserId);
+         // Not tied to AbortToken: once started, the revocation and the push removal finish together or not at all.
+         await UserDevices.RevokeAsync(ctx, userId, revoke, GetService<IUserDeviceSource>(), AuditWriter, DateTime.UtcNow,
+            CancellationToken.None);
+      }
+
+      // The claim of the User Manager screen, which lives in another module than this service: checked here instead
+      // of on the action attribute, which would name this module's claim.
+      private static readonly ClaimAction UserManagerClaim =
+         new() { ModuleName = Defaults.AdministrativeToolsModuleName, Name = IRobotServices.RobotClaim };
+
+      // Who may see and remove devices, and of which account: a stored user only - a built-in system account has no
+      // user row, and its sessions are not listed here.
+      private async Task<string> RequireDeviceTargetAsync(string? cUserId) {
+         Request.RequireUserId();
+         if (!Request.IsAdmin && !Request.IsDebugRequest &&
+             !Request.Claims.Any(c => string.Equals(c.Key, UserManagerClaim.Key, StringComparison.OrdinalIgnoreCase)))
+            throw new ActionException("Only a holder of User Manager Access may manage the devices of a user.", 403);
+
+         var userId = (cUserId ?? "").Trim();
+         if (userId.Length == 0) throw new ActionException("The user is required.", 400);
+         if (userId is Defaults.AdminUserId or Defaults.DebuggerUserId)
+            throw new ActionException("A built-in system account has no device list.", 400);
+         if (!await ctx.ta_Users.AsNoTracking().AnyAsync(u => u.cUserId == userId, AbortToken))
+            throw new ActionException($"User '{userId}' was not found.", 404);
+         return userId;
+      }
+
+      /// <inheritdoc />
       [PostAction]
       public async Task<UserListPage> PostGetMeta_UserListPage(UserListQuery query) {
          Request.RequireUserId();

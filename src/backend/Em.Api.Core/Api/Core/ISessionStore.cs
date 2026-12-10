@@ -23,8 +23,11 @@ namespace Em.Api.Core
    /// </summary>
    internal interface ISessionStore
    {
-      /// <summary>Opens a new session in the active state.</summary>
-      Task AddAsync(string sessionId, string accountId, string hash, DateTime expiry);
+      /// <summary>
+      /// Opens a new session in the active state, recording <paramref name="client"/> in its <c>json_object</c>
+      /// (see <see cref="SessionClientInfo"/>).
+      /// </summary>
+      Task AddAsync(string sessionId, string accountId, string hash, DateTime expiry, SessionClient client);
 
       /// <summary>Finds a session by its refresh token hash; <c>null</c> when there is none.</summary>
       Task<SessionRecord?> FindByHashAsync(string hash);
@@ -50,7 +53,12 @@ namespace Em.Api.Core
       /// session for no reason; if the order is reversed, the old refresh token briefly lives alongside the
       /// new one.
       /// </summary>
-      Task RotateAsync(string oldSessionId, string newSessionId, string accountId, string hash, DateTime expiry);
+      /// <remarks>
+      /// The replacement carries the <c>json_object</c> of the old row with its client details updated from
+      /// <paramref name="client"/> (see <see cref="SessionClientInfo.ForRotation"/>).
+      /// </remarks>
+      Task RotateAsync(string oldSessionId, string newSessionId, string accountId, string hash, DateTime expiry,
+         SessionClient client);
 
       /// <summary>Revokes every session that is still active for one account.</summary>
       Task RevokeAllAsync(string accountId);

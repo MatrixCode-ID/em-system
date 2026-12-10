@@ -127,6 +127,14 @@ namespace Em
       public const string UserHeader = "X-Em-User";
 
       /// <summary>
+      /// Name of the HTTP header in which the client describes itself: installation id, platform, operating
+      /// system, device name, application id and version. Its content is built and read through
+      /// <see cref="Shared.ClientHeaderProtocol"/>. The server stores it with a session for display only and
+      /// never trusts it for access.
+      /// </summary>
+      public const string ClientHeader = "X-Em-Client";
+
+      /// <summary>
       /// Name of the HTTP header carrying the payload of a streaming action. On such an action the request
       /// body is already used for the raw stream content, so the other parameters - at most one object -
       /// ride in this header. Its content is built and read through

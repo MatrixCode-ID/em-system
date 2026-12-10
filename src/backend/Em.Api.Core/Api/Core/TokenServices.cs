@@ -1,5 +1,6 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -31,10 +32,13 @@ namespace Em.Api.Core
       private readonly ApiCoreContext _ctx;
       private readonly ISessionStore _userSessions;
       private readonly ISessionStore _systemSessions;
+      private readonly IHttpContextAccessor? _http;
 
-      public TokenServices(EmApp app, ApiCoreContext ctx) {
+      // The accessor is optional so the service can be built outside a request; the session then records no client.
+      public TokenServices(EmApp app, ApiCoreContext ctx, IHttpContextAccessor? http = null) {
          App = app;
          _ctx = ctx;
+         _http = http;
          _userSessions = new UserSessionStore(ctx);
          _systemSessions = new SystemSessionStore(ctx);
       }
@@ -49,7 +53,7 @@ namespace Em.Api.Core
          // The session row is written before the access token is signed, so a token never leaves
          // here naming a session that failed to be stored.
          await StoreFor(cUserId).AddAsync(sessionId, cUserId, HashRefreshToken(refreshToken),
-            now.Add(RefreshTokenLifetime));
+            now.Add(RefreshTokenLifetime), CurrentClient(now));
          // Recorded here rather than in each sign-in action, so every way of opening a session is audited.
          await Audit.SignedInAsync(cUserId, await AccountOfAsync(cUserId), sessionId, now.Add(RefreshTokenLifetime), "password");
 
@@ -193,12 +197,15 @@ namespace Em.Api.Core
          // The renewed session inherits the expiry of the one it replaces rather than starting
          // over: otherwise a client that keeps refreshing would never have to sign in again.
          await store.RotateAsync(session.SessionId, newSessionId, session.AccountId,
-            HashRefreshToken(newRefreshToken), session.Expiry);
+            HashRefreshToken(newRefreshToken), session.Expiry, CurrentClient(now));
 
          return await BuildTokenResultAsync(session.AccountId, newSessionId, newRefreshToken, now);
       }
 
       #region Session stores
+
+      // What the client said about itself and where the server saw it, recorded with the session for display only.
+      private SessionClient CurrentClient(DateTime now) => SessionClientInfo.FromRequest(_http?.HttpContext, now);
 
       // The one place the two kinds of session part ways. A system account has no row in the user
       // table, so its session cannot be kept in a table that insists on one.

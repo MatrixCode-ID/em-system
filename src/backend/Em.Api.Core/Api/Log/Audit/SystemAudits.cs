@@ -32,6 +32,7 @@ internal static class SystemAuditCatalog
          .Entry("signout", "Signed out")
          .Entry("signout.all", "Signed out of every device")
          .Entry("session.revoked", "Sessions revoked")
+         .Entry("device.removed", "Device removed")
          .Entry("session.expired", "Session expired")
          .Entry("token.rejected", "Access token rejected")
          .Entry("debug.accepted", "Debug token accepted")

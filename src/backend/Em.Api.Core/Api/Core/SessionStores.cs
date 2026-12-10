@@ -9,8 +9,8 @@ namespace Em.Api.Core
    /// </summary>
    internal sealed class UserSessionStore(ApiCoreContext ctx) : ISessionStore
    {
-      public Task AddAsync(string sessionId, string accountId, string hash, DateTime expiry) {
-         ctx.ta_UserSessions.Add(NewRow(sessionId, accountId, hash, expiry));
+      public Task AddAsync(string sessionId, string accountId, string hash, DateTime expiry, SessionClient client) {
+         ctx.ta_UserSessions.Add(NewRow(sessionId, accountId, hash, expiry, SessionClientInfo.ForNewSession(client)));
          return ctx.SaveChangesAsync();
       }
 
@@ -39,7 +39,7 @@ namespace Em.Api.Core
       }
 
       public async Task RotateAsync(string oldSessionId, string newSessionId, string accountId, string hash,
-         DateTime expiry) {
+         DateTime expiry, SessionClient client) {
          // Tracked for the same reason as above: the old row is revoked by editing it here.
          var old = await ctx.ta_UserSessions.AsTracking()
             .SingleOrDefaultAsync(r => r.cUserSessionId == oldSessionId);
@@ -48,7 +48,8 @@ namespace Em.Api.Core
             old.ustamp = DateTime.UtcNow;
          }
 
-         ctx.ta_UserSessions.Add(NewRow(newSessionId, accountId, hash, expiry));
+         ctx.ta_UserSessions.Add(NewRow(newSessionId, accountId, hash, expiry,
+            SessionClientInfo.ForRotation(old?.json_object, client, old?.datestamp ?? client.SeenAt)));
          await ctx.SaveChangesAsync();
       }
 
@@ -90,7 +91,7 @@ namespace Em.Api.Core
             .ExecuteDeleteAsync();
       }
 
-      private static ta_UserSession NewRow(string sessionId, string accountId, string hash, DateTime expiry) {
+      private static ta_UserSession NewRow(string sessionId, string accountId, string hash, DateTime expiry, string? jsonObject) {
          var now = DateTime.UtcNow;
          return new ta_UserSession {
             cUserSessionId = sessionId,
@@ -100,7 +101,7 @@ namespace Em.Api.Core
             cUserSessionExpiry = expiry,
             ustamp = now,
             datestamp = now,
-            json_object = null
+            json_object = jsonObject
          };
       }
 
@@ -114,8 +115,8 @@ namespace Em.Api.Core
    /// </summary>
    internal sealed class SystemSessionStore(ApiCoreContext ctx) : ISessionStore
    {
-      public Task AddAsync(string sessionId, string accountId, string hash, DateTime expiry) {
-         ctx.ta_SystemSessions.Add(NewRow(sessionId, accountId, hash, expiry));
+      public Task AddAsync(string sessionId, string accountId, string hash, DateTime expiry, SessionClient client) {
+         ctx.ta_SystemSessions.Add(NewRow(sessionId, accountId, hash, expiry, SessionClientInfo.ForNewSession(client)));
          return ctx.SaveChangesAsync();
       }
 
@@ -144,7 +145,7 @@ namespace Em.Api.Core
       }
 
       public async Task RotateAsync(string oldSessionId, string newSessionId, string accountId, string hash,
-         DateTime expiry) {
+         DateTime expiry, SessionClient client) {
          // Tracked for the same reason as above: the old row is revoked by editing it here.
          var old = await ctx.ta_SystemSessions.AsTracking()
             .SingleOrDefaultAsync(r => r.cSystemSessionId == oldSessionId);
@@ -153,7 +154,8 @@ namespace Em.Api.Core
             old.ustamp = DateTime.UtcNow;
          }
 
-         ctx.ta_SystemSessions.Add(NewRow(newSessionId, accountId, hash, expiry));
+         ctx.ta_SystemSessions.Add(NewRow(newSessionId, accountId, hash, expiry,
+            SessionClientInfo.ForRotation(old?.json_object, client, old?.datestamp ?? client.SeenAt)));
          await ctx.SaveChangesAsync();
       }
 
@@ -190,7 +192,7 @@ namespace Em.Api.Core
             .ExecuteDeleteAsync();
       }
 
-      private static ta_SystemSession NewRow(string sessionId, string accountId, string hash, DateTime expiry) {
+      private static ta_SystemSession NewRow(string sessionId, string accountId, string hash, DateTime expiry, string? jsonObject) {
          var now = DateTime.UtcNow;
          return new ta_SystemSession {
             cSystemSessionId = sessionId,
@@ -200,7 +202,7 @@ namespace Em.Api.Core
             cSystemSessionExpiry = expiry,
             ustamp = now,
             datestamp = now,
-            json_object = null
+            json_object = jsonObject
          };
       }
 

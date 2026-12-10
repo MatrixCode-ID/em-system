@@ -281,6 +281,14 @@ namespace Em.Api.Core
       public Task<UserListPage> PostGetMeta_UserListPage(UserListQuery query) =>
          PostAsync<UserListPage>(nameof(PostGetMeta_UserListPage), query);
 
+      /// <inheritdoc />
+      public Task<UserDeviceInfo[]> GetMeta_UserDevices(string cUserId) =>
+         GetAsync<UserDeviceInfo[]>(nameof(GetMeta_UserDevices), cUserId);
+
+      /// <inheritdoc />
+      public Task PostMeta_UserDeviceRevoke(UserDeviceRevoke revoke) =>
+         PostAsync(nameof(PostMeta_UserDeviceRevoke), revoke);
+
       #endregion
 
       #region Helpers

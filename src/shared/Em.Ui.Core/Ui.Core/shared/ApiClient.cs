@@ -94,6 +94,45 @@ namespace Em.Ui.Core.Shared
       /// </remarks>
       public string? ActiveUserAccount { get; set; }
 
+      /// <summary>
+      /// Identity of the running client application, used by clients created after it is set. The host application
+      /// sets it once while it starts, before any connection is made.
+      /// </summary>
+      public static ClientIdentity? DefaultClientIdentity { get; set; }
+
+      /// <summary>
+      /// Identity of the client sent with every request in the <see cref="Defaults.ClientHeader"/> header, so the
+      /// server can show which installation a session belongs to. Taken from <see cref="DefaultClientIdentity"/>
+      /// when the client is created; <c>null</c> sends no header.
+      /// </summary>
+      public ClientIdentity? ClientIdentity {
+         get => _clientIdentity;
+         set {
+            _clientIdentity = value;
+            _clientHeader = null;
+         }
+      }
+
+      private ClientIdentity? _clientIdentity = DefaultClientIdentity;
+      private string? _clientHeader;
+
+      // Built once per identity: the values do not change while the application runs, and reading the installation
+      // id touches local storage the first time.
+      private string ClientHeaderValue {
+         get {
+            if (_clientHeader is not null) return _clientHeader;
+            if (_clientIdentity is not { } identity) return _clientHeader = "";
+            try {
+               return _clientHeader = ClientHeaderProtocol.Create(identity.InstallId, identity.Platform, identity.OsVersion,
+                  identity.DeviceName, identity.AppId, identity.AppVersion);
+            }
+            catch (Exception) {
+               // Display information only: a store that cannot be read must never stop a request.
+               return _clientHeader = "";
+            }
+         }
+      }
+
       #endregion
 
       #region Session
@@ -469,6 +508,10 @@ namespace Em.Ui.Core.Shared
 
          if (UserHeaderProtocol.Create(ActiveUserId, ActiveUserAccount) is { Length: > 0 } identity) {
             request.Headers.TryAddWithoutValidation(Defaults.UserHeader, identity);
+         }
+
+         if (ClientHeaderValue is { Length: > 0 } client) {
+            request.Headers.TryAddWithoutValidation(Defaults.ClientHeader, client);
          }
 
          return request;

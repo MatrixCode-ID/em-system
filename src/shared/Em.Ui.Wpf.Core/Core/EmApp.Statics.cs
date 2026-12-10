@@ -100,6 +100,8 @@ namespace Em.Ui.Wpf.Core
 
          InitInternalServices(app);
          InitBuilder(app, builder);
+         // After the builder callback: the installation id lives under the host's Registry root.
+         InitClientIdentity(app);
          // After the builder callback: the log folder is named after ApplicationName.
          InitClientLog(app);
          // After the log (a failed Registry write is logged) and before the first window, so the login screen

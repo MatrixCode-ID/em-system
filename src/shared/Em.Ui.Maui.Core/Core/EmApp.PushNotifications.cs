@@ -26,9 +26,12 @@ public partial class EmApp {
    // A tap that arrived before a session of a stored user started; opened once one has, when its user matches.
    private IReadOnlyDictionary<string, string>? _pendingPushTap;
 
-   private static void InitClientIdentity(EmApp app) =>
+   // Also handed to every API client, which sends it in the client header so sessions are told apart per installation.
+   private static void InitClientIdentity(EmApp app) {
       app.ClientIdentity = new ClientIdentity(new PreferencesInstallIdStore(), ClientIdentity.AndroidPlatform,
          () => DeviceInfo.Current.VersionString, ReadDeviceName, app.AppId);
+      ApiClient.DefaultClientIdentity = app.ClientIdentity;
+   }
 
    // Manufacturer and model, followed by the name the user gave the device when there is one.
    private static string ReadDeviceName() {
