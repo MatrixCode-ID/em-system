@@ -10,6 +10,14 @@ namespace Em.Api.Core.Models
       public DbSet<ta_Meta> ta_Metas => Set<ta_Meta>();
       /// <summary>Named SMTP configurations; raw credential rows stay on the server.</summary>
       public DbSet<ta_Smtp> ta_Smtps => Set<ta_Smtp>();
+      /// <summary>Devices registered for push notifications; addresses stay on the server.</summary>
+      public DbSet<ta_PushDevice> ta_PushDevices => Set<ta_PushDevice>();
+      /// <summary>Push devices without their address, with the owning user.</summary>
+      public DbSet<vi_PushDevice> vi_PushDevices => Set<vi_PushDevice>();
+      /// <summary>History of processed push messages.</summary>
+      public DbSet<ta_PushMessage> ta_PushMessages => Set<ta_PushMessage>();
+      /// <summary>Result of each push message on each device.</summary>
+      public DbSet<ta_PushMessageDevice> ta_PushMessageDevices => Set<ta_PushMessageDevice>();
       /// <summary>Tenants of the business module manager.</summary>
       public DbSet<ta_Tenant> ta_Tenants => Set<ta_Tenant>();
       /// <summary>Tenants with their parent name and child count.</summary>
@@ -134,6 +142,22 @@ namespace Em.Api.Core.Models
             smtp.Property(x => x.ustamp).HasColumnType("datetime");
             smtp.Property(x => x.datestamp).HasColumnType("datetime");
             smtp.HasIndex(x => x.cSmtpDefault).IsUnique().HasFilter("[cSmtpDefault] = 1");
+         }
+
+         modelBuilder.Entity<ta_PushDevice>().HasIndex(x => x.cPushDeviceInstallId).IsUnique();
+         modelBuilder.Entity<ta_PushDevice>().HasIndex(x => x.cPushDeviceAddressHash).IsUnique();
+         modelBuilder.Entity<ta_PushMessageDevice>().HasOne<ta_PushMessage>().WithMany().HasForeignKey(x => x.cPushMessageId).OnDelete(DeleteBehavior.Cascade);
+         if (Database.IsSqlServer()) foreach (var entity in new[] {
+            modelBuilder.Entity<ta_PushDevice>().Metadata, modelBuilder.Entity<vi_PushDevice>().Metadata,
+            modelBuilder.Entity<ta_PushMessage>().Metadata, modelBuilder.Entity<ta_PushMessageDevice>().Metadata }) {
+            // Every text column of the push tables is varchar except the title and body of a message.
+            foreach (var property in entity.GetProperties().Where(p => p.ClrType == typeof(string)))
+               if (property.Name is not (nameof(ta_PushMessage.cPushMessageTitle) or nameof(ta_PushMessage.cPushMessageBody) or nameof(vi_PushDevice.cvUserName)))
+                  property.SetIsUnicode(false);
+            foreach (var property in entity.GetProperties().Where(p => p.ClrType == typeof(DateTime) || p.ClrType == typeof(DateTime?)))
+               property.SetColumnType("datetime");
+            foreach (var property in entity.GetProperties().Where(p => p.ClrType == typeof(string) && p.Name.EndsWith("Id")))
+               property.SetColumnType("char(26)");
          }
 
          // datetime, not datetime2: the stale check compares ustamp in SQL, and a datetime2 parameter
