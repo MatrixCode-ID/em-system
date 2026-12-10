@@ -23,6 +23,13 @@ var app = EmApp.BuildApp(args, builder => {
       builder.AddImageStorage();
    }
 
+   // Push notifications (device registration, Firebase sender, Push Notification Manager); needs
+   // tables/140-push.sql then views/vi_PushDevice.sql. Turn off with "modules": { "pushNotifications": false } or
+   // EM_MODULE_PUSHNOTIFICATIONS=false.
+   if (config.IsModuleEnabled("pushNotifications", true)) {
+      builder.AddPushNotifications();
+   }
+
    // Log engine (telemetry, audit, Log Manager); needs tables/070-log-audit.sql and 071-log-store.sql.
    // Turn off with "modules": { "logServer": false } or EM_MODULE_LOGSERVER=false.
    if (config.IsModuleEnabled("logServer", true)) {
