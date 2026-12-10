@@ -7,6 +7,7 @@ using System.Windows;
 using FontAwesome6;
 using FontAwesome6.Fonts.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Em.Api.Core.Models;
 using Em.Api.Core;
@@ -93,6 +94,9 @@ namespace Em.Ui.Wpf.Core
          InitBuilder(app, builder);
          // After the builder callback: the log folder is named after ApplicationName.
          InitClientLog(app);
+         // After the log (a failed Registry write is logged) and before the first window, so the login screen
+         // already opens at the stored scale.
+         InitUiScale(app);
 
          // Closed here, not at the end of InitBuilder: from outside, "finished being built" means all of
          // BuildApp has finished, and the only place that may decide that moment is this line.
@@ -202,6 +206,8 @@ namespace Em.Ui.Wpf.Core
          // Every PasswordPolicy property already carries its own default value, so an empty instance is the rule
          // in force when the application never calls UsePasswordPolicy.
          app.PasswordPolicy = pars.PasswordPolicy ?? new PasswordPolicy();
+         // Validated here so a wrong step list stops the application before any window appears.
+         app._uiScaleSteps = pars.UiScale?.ValidateSteps();
 
          // Registered here, after the module callbacks have finished, so its content is complete and no longer
          // changes. Always registered - even when there is no panel at all - so the approval screen does not
@@ -211,6 +217,19 @@ namespace Em.Ui.Wpf.Core
 
          pars.Navigations.EachOf(app.AddNavigation);
          InitDebugMode(app, pars);
+      }
+
+      private IReadOnlyList<int>? _uiScaleSteps;
+
+      private static void InitUiScale(EmApp app) {
+         if (app._uiScaleSteps is not { } steps) return;
+         var logger = app.LoggerFactory.CreateLogger("Em.Ui.UiScale");
+         var service = new UiScaleService(steps, () => app.BaseRegKey,
+            x => logger.LogWarning(x, "The UI scale could not be read from or stored in the Registry."));
+         service.Load();
+         app.UiScale = service;
+         UiScaleService.Current = service;
+         UiScaleService.RegisterClassHandler();
       }
 
       private static void InitDebugMode(EmApp app, EmAppBuilder pars) {

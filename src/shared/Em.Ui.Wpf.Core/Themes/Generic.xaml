@@ -504,6 +504,44 @@
                            <DataTrigger Binding="{Binding IsReady}" Value="True"><Setter TargetName="update" Property="Foreground" Value="{DynamicResource themeAccentBrush}" /><Setter TargetName="icon" Property="Opacity" Value="1" /></DataTrigger>
                         </DataTemplate.Triggers>
                      </DataTemplate>
+                     <!-- UI scale slot, left of the version: 100%; a click opens the steps with the active one checked. -->
+                     <DataTemplate DataType="{x:Type windows:StatusScaleItem}">
+                        <Button x:Name="scale" Padding="2,0" Background="Transparent" BorderThickness="0"
+                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=controls:EmStatusBar}}"
+                                FocusVisualStyle="{x:Null}"
+                                ToolTip="{Binding ToolTip}"
+                                AutomationProperties.Name="{Binding ToolTip}"
+                                windows:StatusMenu.OpensOnClick="True">
+                           <Button.Template>
+                              <ControlTemplate TargetType="Button">
+                                 <Border x:Name="bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,1">
+                                    <ContentPresenter VerticalAlignment="Center" />
+                                 </Border>
+                                 <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                       <Setter TargetName="bd" Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    </Trigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                       <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource themeAccentBrush}" />
+                                    </Trigger>
+                                 </ControlTemplate.Triggers>
+                              </ControlTemplate>
+                           </Button.Template>
+                           <Button.ContextMenu>
+                              <ContextMenu Style="{StaticResource cascadeContextMenuStyle}" ItemsSource="{Binding Options}">
+                                 <ContextMenu.ItemContainerStyle>
+                                    <Style TargetType="MenuItem" BasedOn="{StaticResource cascadeMenuItemStyle}">
+                                       <Setter Property="Header" Value="{Binding Text}" />
+                                       <Setter Property="IsChecked" Value="{Binding IsSelected, Mode=OneWay}" />
+                                       <Setter Property="Command" Value="{Binding SelectCommand}" />
+                                       <Setter Property="CommandParameter" Value="{Binding Percent}" />
+                                    </Style>
+                                 </ContextMenu.ItemContainerStyle>
+                              </ContextMenu>
+                           </Button.ContextMenu>
+                           <TextBlock Text="{Binding Text}" Opacity="0.75" />
+                        </Button>
+                     </DataTemplate>
                      <!-- Product version slot: v1.3.0-alpha.1 or dev; right-click copies the full version. -->
                      <DataTemplate DataType="{x:Type windows:StatusVersionItem}">
                         <TextBlock Text="{Binding Text}"

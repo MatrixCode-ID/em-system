@@ -104,6 +104,9 @@ namespace Em.Ui.Wpf.Windows
          // A dialog wears the application's icon, the one the main window has, unless it was given its own.
          if (ReadLocalValue(IconProperty) == DependencyProperty.UnsetValue &&
              Application.Current?.MainWindow is TabbedMainWindow { Icon: { } appIcon }) Icon = appIcon;
+         // The UI scale goes on before the window is measured again below, so a window that sizes to its
+         // content is measured at its scaled size and is never shown at 100% first.
+         Em.Ui.Wpf.Shared.UiScaleService.Current?.Attach(this);
          FitToContentAfterChrome();
       }
 

@@ -96,6 +96,32 @@ namespace Em.Ui.Wpf.Shared
          PasswordPolicy = policy;
       }
 
+      /// <summary>
+      /// The UI scale settings set through <see cref="UseUiScale"/>, or <c>null</c> when the host never turns
+      /// the feature on.
+      /// </summary>
+      internal UiScaleOptions? UiScale { get; private set; }
+
+      /// <summary>
+      /// Turns on the user-controlled UI scale: a percentage chip in the status bar, left of the version, and
+      /// the Ctrl+= / Ctrl+- / Ctrl+0 shortcuts zoom every window of the application (dialogs and detached
+      /// windows included). The choice is stored per Windows user on this PC. Without this call nothing
+      /// changes. Call it during the application's initial configuration (not a module); a second call
+      /// replaces the first.
+      /// </summary>
+      /// <param name="configure">Optionally changes the steps; see <see cref="UiScaleOptions.Steps"/>.</param>
+      /// <example>
+      /// <code>
+      /// builder.UseUiScale();
+      /// builder.UseUiScale(opt => opt.Steps = [80, 90, 100, 125, 150]);
+      /// </code>
+      /// </example>
+      public void UseUiScale(Action<UiScaleOptions>? configure = null) {
+         var options = new UiScaleOptions();
+         configure?.Invoke(options);
+         UiScale = options;
+      }
+
       internal IServiceCollection Services { get; init; } = null!;
 
       /// <summary>

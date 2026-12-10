@@ -92,6 +92,12 @@ namespace Em.Ui.Wpf.Core
       /// <c>null</c> and its users need no null check.
       /// </summary>
       public PasswordPolicy PasswordPolicy { get; private set; } = null!;
+
+      /// <summary>
+      /// The user-controlled UI scale, or <c>null</c> when the host never called
+      /// <see cref="EmAppBuilder.UseUiScale"/>. Read on the UI thread.
+      /// </summary>
+      public UiScaleService? UiScale { get; private set; }
       /// <summary>The ui connections.</summary>
       public ObservableCollection<ApiConnection> UIConnections { get; } = [];
       /// <summary>The debug connections.</summary>

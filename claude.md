@@ -1008,3 +1008,15 @@ host contoh menyalakannya secara bawaan (`modules.imageStorage` / `EM_MODULE_IMA
 `tables/130-image.sql` lalu `views/vi_Image.sql`, `vi_ImageVariant.sql` (MSSQL dan MySQL). Tes dan smoke HTTP lulus;
 GUI WPF, MAUI di perangkat dan image container belum diuji. Guide: `doc/engine/engine-image-storage.md`; hasil dan
 keputusan di luar plan ada di bagian 9 plan.
+
+## UI scale WPF (keputusan pengguna 2026-12-10)
+
+Engine WPF punya **UI scale** opt-in: host memanggil `builder.UseUiScale()` (langkah bawaan 70, 80, 90, 100, 110,
+120, 130, 150; host boleh memberi daftar sendiri, 50–200, wajib berisi 100). Ini **zoom tampilan oleh pengguna,
+bukan densitas**: style Material bersama tidak diubah, sejalan dengan aturan skala Material di atas. Satu
+`ScaleTransform` dipasang ke semua window (window utama, login, `EmWindow`, detached, window biasa); ContextMenu dan
+ToolTip mendapat transform saat dibuka. Kontrol: chip persen di status bar tepat di kiri slot versi, Ctrl+= /
+Ctrl+- / Ctrl+0. Disimpan per user Windows per PC di `BaseRegKey\UiScale` (`Percent`, DWORD). **WPF saja**: MAUI
+sengaja tidak mendapat fitur ini (memakai font scaling sistem, tanpa status bar). Window yang memulihkan ukuran
+tersimpan sendiri memasang `UiScaleService.ScalesWindowSize="False"`. Guide: `doc/engine/engine-ui-scale.md`;
+plan: `plan/executed/ui-scale.md`.

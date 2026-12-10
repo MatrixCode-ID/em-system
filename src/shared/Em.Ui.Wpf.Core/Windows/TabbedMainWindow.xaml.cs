@@ -76,6 +76,20 @@ namespace Em.Ui.Wpf.Windows
          if (stack != null) Vm.Stack = stack;
          // Pinning any of the application's windows must pin the launcher, not this version's exe.
          LauncherIntegration.AttachToWindow(this, app.ApplicationName);
+
+         // The UI scale zooms the content; the main window and a torn-off window keep their own size.
+         if (app.UiScale is { } scale) {
+            UiScaleService.SetScalesWindowSize(this, false);
+            scale.AddShortcuts(this);
+            if (stack is null) Vm.StatusBar.UseScale(scale);
+         }
+      }
+
+      /// <inheritdoc />
+      /// <remarks>The UI scale is attached here, before the window is first shown, so it never shows at 100% first.</remarks>
+      protected override void OnSourceInitialized(EventArgs e) {
+         base.OnSourceInitialized(e);
+         _app.UiScale?.Attach(this);
       }
 
       /// <summary>The view model of this window, declared in XAML as the <c>DataContext</c>.</summary>

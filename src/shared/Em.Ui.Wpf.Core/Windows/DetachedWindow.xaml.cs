@@ -36,6 +36,12 @@ namespace Em.Ui.Wpf.Windows
          Content = new SpaNavigationHost(app, stack);
 
          stack.Changed += StackChanged;
+
+         // The UI scale zooms the content; a detached window keeps the size it was given or restored.
+         if (app.UiScale is { } scale) {
+            UiScaleService.SetScalesWindowSize(this, false);
+            scale.AddShortcuts(this);
+         }
       }
 
       /// <summary>The stack shown by this window. It has no home.</summary>
