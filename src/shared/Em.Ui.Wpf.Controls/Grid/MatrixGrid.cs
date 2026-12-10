@@ -46,6 +46,46 @@ public sealed partial class MatrixGrid : Control
         get => (GridDensity)GetValue(DensityProperty);
         set => SetValue(DensityProperty, value);
     }
+
+    /// <summary>Identifies the <see cref="GridLines"/> dependency property.</summary>
+    public static readonly DependencyProperty GridLinesProperty = DependencyProperty.Register(
+        nameof(GridLines), typeof(GridLines), typeof(MatrixGrid),
+        new PropertyMetadata(GridLines.Horizontal, (element, _) => ((MatrixGrid)element).OnGridLinesChanged()));
+
+    /// <summary>
+    /// Gets or sets which lines are drawn between data cells. <c>Horizontal</c> (the default)
+    /// draws a line under every data row; <c>Vertical</c> adds a line after every column, through
+    /// the column header and the data rows. Lines use the theme's outline variant colour.
+    /// </summary>
+    public GridLines GridLines
+    {
+        get => (GridLines)GetValue(GridLinesProperty);
+        set => SetValue(GridLinesProperty, value);
+    }
+
+    /// <summary>Identifies the <see cref="GridLineThickness"/> dependency property.</summary>
+    public static readonly DependencyProperty GridLineThicknessProperty = DependencyProperty.Register(
+        nameof(GridLineThickness), typeof(double), typeof(MatrixGrid),
+        new PropertyMetadata(1d, (element, _) => ((MatrixGrid)element).OnGridLinesChanged()),
+        value => value is double thickness && double.IsFinite(thickness) && thickness > 0 && thickness <= 4);
+
+    /// <summary>
+    /// Gets or sets the thickness of the lines chosen by <see cref="GridLines"/>, in device-independent pixels, from
+    /// above 0 to 4. The default is 1; a value below 1 draws a thinner, lighter line.
+    /// </summary>
+    public double GridLineThickness
+    {
+        get => (double)GetValue(GridLineThicknessProperty);
+        set => SetValue(GridLineThicknessProperty, value);
+    }
+
+    private void OnGridLinesChanged()
+    {
+        RebuildHeader();
+        foreach (var row in _realized)
+            row.InvalidateVisual();
+    }
+
     private const string ColumnDragFormat = "MatrixGrid.ColumnKey";
 
     /// <summary>Identifies the <see cref="ItemsSource"/> dependency property.</summary>

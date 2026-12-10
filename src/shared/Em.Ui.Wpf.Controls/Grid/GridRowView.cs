@@ -276,7 +276,28 @@ internal sealed class GridRowView : Canvas
             DrawCell(drawing, grid, row, column, left, width, selected);
         if (ActualHeight > rowHeight)
             drawing.DrawRectangle(Brush("SurfaceContainerLow"), null, new Rect(0, rowHeight, total, ActualHeight - rowHeight));
-        drawing.DrawRectangle(Brush("OutlineVariant"), null, new Rect(0, rowHeight - 1, total, 1));
+        double line = grid.GridLineThickness;
+        if (grid.GridLines.HasFlag(GridLines.Vertical))
+            DrawColumnLines(drawing, grid, rowHeight, line);
+        if (grid.GridLines.HasFlag(GridLines.Horizontal))
+            drawing.DrawRectangle(Brush("OutlineVariant"), null, new Rect(0, rowHeight - line, total, line));
+    }
+
+    /// <summary>Draws the line after every visible column of a data row. Scrolled columns are drawn first and skip
+    /// the area covered by frozen columns, so a frozen column never shows a line from a column behind it.</summary>
+    private void DrawColumnLines(DrawingContext drawing, MatrixGrid grid, double rowHeight, double line)
+    {
+        var brush = Brush("OutlineVariant");
+        double frozenRight = grid.ViewportLeft + grid.FrozenViewportWidth;
+        var columns = grid.RenderColumns().ToArray();
+        foreach (var (column, left, width) in columns.Where(item => !item.Column.IsFrozen))
+        {
+            double x = left + width - line;
+            if (x >= frozenRight)
+                drawing.DrawRectangle(brush, null, new Rect(x, 0, line, rowHeight));
+        }
+        foreach (var (column, left, width) in columns.Where(item => item.Column.IsFrozen))
+            drawing.DrawRectangle(brush, null, new Rect(left + width - line, 0, line, rowHeight));
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)

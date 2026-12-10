@@ -412,6 +412,15 @@ public sealed partial class MatrixGrid
         header.IsKeyboardFocusWithinChanged += (_, _) => UpdateFilter();
         UpdateFilter();
         header.Children.Add(filter);
+        if (GridLines.HasFlag(GridLines.Vertical))
+        {
+            var divider = new Border
+            {
+                Width = GridLineThickness, HorizontalAlignment = HorizontalAlignment.Right, IsHitTestVisible = false
+            };
+            divider.SetResourceReference(Border.BackgroundProperty, "MatrixGrid.Brush.OutlineVariant");
+            header.Children.Add(divider);
+        }
         header.Children.Add(grip);
         var frame = new Border { Child = header, BorderThickness = new Thickness(0, 0, 0, 1) };
         frame.SetResourceReference(Border.BorderBrushProperty, "MatrixGrid.Brush.OutlineVariant");

@@ -13,6 +13,20 @@ public enum GridDensity
     Compact
 }
 
+/// <summary>Which lines a grid draws between its data cells.</summary>
+[Flags]
+public enum GridLines
+{
+    /// <summary>No lines between rows or columns.</summary>
+    None = 0,
+    /// <summary>A line under every data row. This is the default.</summary>
+    Horizontal = 1,
+    /// <summary>A line after every column, through the column header and the data rows.</summary>
+    Vertical = 2,
+    /// <summary>Lines under every data row and after every column.</summary>
+    Both = Horizontal | Vertical
+}
+
 /// <summary>
 /// Customizes how one band is drawn: its header caption, and the background of the column headers and total footer
 /// cells of the columns under it. Cell backgrounds stay with <see cref="GridCellPresentation"/>.
