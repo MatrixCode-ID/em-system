@@ -39,4 +39,10 @@ public sealed class FeatureServiceServices : ServicesBase, IFeatureServiceServic
    /// <inheritdoc />
    [PostAction(claim: ICtnServices.CtnClaim)]
    public Task<FeatureServiceState> PostMeta_CtnServiceState(bool enabled) => Save("Ctn", enabled);
+   /// <inheritdoc />
+   [GetAction(claim: IPushNotificationServices.ManagerClaim)]
+   public Task<FeatureServiceState> GetMeta_PushServiceState() => Read(Push.PushGate.Feature);
+   /// <inheritdoc />
+   [PostAction(claim: IPushNotificationServices.ManagerClaim)]
+   public Task<FeatureServiceState> PostMeta_PushServiceState(bool enabled) => Save(Push.PushGate.Feature, enabled);
 }

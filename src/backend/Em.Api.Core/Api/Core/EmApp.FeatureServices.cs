@@ -26,10 +26,14 @@ public partial class EmApp {
          null, INuPakServices.ManagerClaim, INuPakServices.SettingsClaim);
       Register("ObjectStorage", "Object Storage", builder.ObjectStorageAdded, null,
          IObjectStorageServices.ManagerClaim, IObjectStorageServices.SettingsClaim);
+      // Push has no public path: the switch only decides whether queued messages are sent or skipped.
+      Register(Push.PushGate.Feature, "Push notifications", builder.PushNotificationsAdded, null, IPushNotificationServices.ManagerClaim);
       if (builder.NuPakRegistered && _storageSettings.Active(2).Enabled)
          AddMetaSwitch("NuPak", "NuGet feed", "NuPakEnable");
       if (builder.ObjectStorageAdded)
          AddMetaSwitch("ObjectStorage", "Object Storage", "ObjectStore.ServiceEnabled");
+      if (builder.PushNotificationsAdded)
+         AddMetaSwitch(Push.PushGate.Feature, "Push notifications", Push.PushSettingsStore.ServiceSwitchKey);
       Services.AddSingleton(_featureServices);
    }
    private void MapFeatureServiceGate(WebApplication app) {

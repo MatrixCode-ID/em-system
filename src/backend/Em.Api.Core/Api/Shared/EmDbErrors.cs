@@ -22,6 +22,14 @@ internal static class EmDbErrors
       _ => false
    });
 
+   /// <summary>Whether <paramref name="exception"/> comes from a transaction chosen as a deadlock victim.</summary>
+   public static bool IsDeadlock(Exception exception) => Any(exception, error => error switch {
+      Microsoft.Data.SqlClient.SqlException { Number: 1205 } => true,
+      MySqlConnector.MySqlException { Number: 1213 } => true,
+      Npgsql.PostgresException { SqlState: "40P01" } => true,
+      _ => false
+   });
+
    private static bool Any(Exception exception, Func<Exception, bool> test) {
       for (Exception? error = exception; error is not null; error = error.InnerException)
          if (test(error)) return true;

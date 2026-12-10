@@ -23,4 +23,8 @@ public sealed class FeatureServiceService(EmApp app) : ServiceWpfBase(app), IFea
    public Task<FeatureServiceState> GetMeta_CtnServiceState() => GetAsync<FeatureServiceState>(nameof(GetMeta_CtnServiceState));
    /// <inheritdoc />
    public Task<FeatureServiceState> PostMeta_CtnServiceState(bool enabled) => PostAsync<FeatureServiceState>(nameof(PostMeta_CtnServiceState), enabled);
+   /// <inheritdoc />
+   public Task<FeatureServiceState> GetMeta_PushServiceState() => GetAsync<FeatureServiceState>(nameof(GetMeta_PushServiceState));
+   /// <inheritdoc />
+   public Task<FeatureServiceState> PostMeta_PushServiceState(bool enabled) => PostAsync<FeatureServiceState>(nameof(PostMeta_PushServiceState), enabled);
 }

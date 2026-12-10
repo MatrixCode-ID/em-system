@@ -23,4 +23,8 @@ public interface IFeatureServiceServices : Em.Shared.IServices {
    Task<FeatureServiceState> GetMeta_CtnServiceState();
    /// <summary>Saves the Container Registry service status, administrators only.</summary>
    Task<FeatureServiceState> PostMeta_CtnServiceState(bool enabled);
+   /// <summary>Reads the push notification service status.</summary>
+   Task<FeatureServiceState> GetMeta_PushServiceState();
+   /// <summary>Saves the push notification service status, administrators only. While it is off, messages are skipped.</summary>
+   Task<FeatureServiceState> PostMeta_PushServiceState(bool enabled);
 }

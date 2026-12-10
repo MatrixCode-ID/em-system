@@ -17,6 +17,7 @@ internal static class SystemAuditCatalog
    public const string NuPak = "System.NuPak";
    public const string ObjectStorage = "System.ObjectStorage";
    public const string ImageStorage = "System.ImageStorage";
+   public const string Push = "System.Push";
 
    private const string Admin = Defaults.AdministrativeToolsModuleName + ":";
    private const string LogClaims = Defaults.LogModuleName + ":";
@@ -65,6 +66,8 @@ internal static class SystemAuditCatalog
          .Entry("access.set", "Changed robot access"));
       yield return Group(Settings, "Settings", [LogClaims + ILogServices.SettingsClaim, LogClaims + ILogServices.AuditReadClaim], g => g
          .Entry("smtp.changed", "Changed SMTP settings")
+         .Entry("service.changed", "Changed service availability")
+         .Entry("cdn.limit.changed", "Changed CDN maximum file size")
          .Entry("tenant.created", "Created a tenant")
          .Entry("tenant.changed", "Changed a tenant")
          .Entry("tenant.dept.created", "Created a department")
@@ -121,6 +124,14 @@ internal static class SystemAuditCatalog
          .Entry("image.link.changed", "Changed public link")
          .Entry("profile.changed", "Changed image profile")
          .Entry("settings.changed", "Changed Image Storage settings"));
+      // Never holds the key or a full device token: only the key's identifiers and the last 8 characters of a token.
+      yield return Group(Push, "Push notifications", [Admin + IPushNotificationServices.ManagerClaim, LogClaims + ILogServices.AuditReadClaim], g => g
+         .Entry("key.saved", "Saved service account key")
+         .Entry("key.removed", "Removed service account key")
+         .Entry("device.deleted", "Deleted device")
+         .Entry("sent", "Sent from the manager")
+         .Entry("broadcast.queued", "Queued a message for every device")
+         .Entry("history.cleared", "Cleared the history"));
    }
 
    private static AuditGroupDefinition Group(string name, string title, string[] readClaims, Action<AuditGroupBuilder> configure) {

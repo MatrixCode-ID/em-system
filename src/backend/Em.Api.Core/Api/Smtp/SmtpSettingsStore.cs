@@ -225,27 +225,7 @@ internal sealed class SmtpSettingsStore(IDbContextFactory<ApiCoreContext> factor
 
 internal static class SmtpSecrets
 {
-   // Version(1), nonce(12), tag(16), ciphertext. The key is stored separately in ta_Meta.
-   internal static byte[] Encrypt(byte[] key, string password) {
-      var plain = Encoding.UTF8.GetBytes(password);
-      try {
-         var data = new byte[29 + plain.Length];
-         data[0] = 1;
-         RandomNumberGenerator.Fill(data.AsSpan(1, 12));
-         using var aes = new AesGcm(key, 16);
-         aes.Encrypt(data.AsSpan(1, 12), plain, data.AsSpan(29), data.AsSpan(13, 16));
-         return data;
-      }
-      finally { CryptographicOperations.ZeroMemory(plain); }
-   }
-   internal static string Decrypt(byte[] key, byte[] data) {
-      if (data.Length < 29 || data[0] != 1) throw new CryptographicException("Invalid SMTP secret format.");
-      var plain = new byte[data.Length - 29];
-      try {
-         using var aes = new AesGcm(key, 16);
-         aes.Decrypt(data.AsSpan(1, 12), data.AsSpan(29), data.AsSpan(13, 16), plain);
-         return Encoding.UTF8.GetString(plain);
-      }
-      finally { CryptographicOperations.ZeroMemory(plain); }
-   }
+   // The envelope layout is shared with other engine secrets; see EmSecretBox.
+   internal static byte[] Encrypt(byte[] key, string password) => EmSecretBox.Encrypt(key, password);
+   internal static string Decrypt(byte[] key, byte[] data) => EmSecretBox.Decrypt(key, data, "SMTP");
 }
