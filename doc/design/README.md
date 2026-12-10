@@ -7,6 +7,7 @@ in this folder; screens of engine-owned modules sit at the top level as `<Subjec
 | --- | --- |
 | `_BASELINE/em-wpf.figcraft` | **Em WPF Baseline**: assets (page `00 Assets`), `Em Palette` variables (Light/Dark), Main Window, Login, Context Menu, Buttons & Toolbar |
 | `BusinessModuleManager.figcraft` | **Business Module Manager**: drawer navigation, Tenants, Departments, Positions (with Copy from tenant), Employees, Employee Editor (with Attachments), Attendance (page `30 Attendance`), Products (page `40 Products`) |
+| `PushNotificationManager.figcraft` | **Push Notification Manager** (page `10`): key status, service switch, device list, send to a device, a user or all devices, broadcast confirmation, not-configured state. **User Editor · Devices** tab (page `20`) with the Remove device confirmation |
 
 ## Baseline
 
@@ -173,3 +174,49 @@ Original review notes:
 - Move… has no dialog yet (pick a new parent in the same tenant; no cycles).
 - Whether the tree should show a marker for leaves, and whether the product type filter is single or multi-select.
 - The Copy children code prefix rule is a proposal; codes stay manual and unique per tenant.
+
+## Push Notification Manager and the Devices tab (2026-12-11)
+
+**Status: waiting for review.** `PushNotificationManager.figcraft` holds the screens of the push notification
+plan (`plan/unexecuted/push-notification-server.md`, sections 4.7 and 4.8). The real UI is implemented 1:1
+from these frames once they are approved. Sizes are the engine's default Material Design sizes (no density
+scale). Light frames are at y = 0 and Dark frames 1180 px below. Sample data is fictitious.
+
+- **Page `10 Push Notification Manager`**, opened from Tools:
+  - Toolbar: Refresh (with the last refresh time), Upload key, Remove key, then the **Push service** switch.
+    The switch applies at once; a line under the toolbar says so.
+  - **Status** card with a small refresh button: CONFIGURED / NOT CONFIGURED and SERVICE ON chips; project
+    id, client email, private key id and last change (who, when); five counters since startup (enqueued,
+    sent, failed, skipped, dropped); the last broadcast (time, by whom, devices and users, sent, tokens
+    removed, failed, a DONE or RUNNING chip); the last error. The key itself is never shown.
+  - **Send a message** card: a three-way target (**Selected device**, **User**, **All devices**), the
+    recipient as a read-only box, Title, a multi-line Body and **Send**. Title and body only; a tap opens the
+    app. The result of a device or user send appears under the card.
+  - The right card has two tabs, **Devices** and **Queue**, each with its count.
+  - **Devices** tab: the device list (MatrixGrid) with search, columns Account, Name, Device, Platform, App id,
+    Token (last 8 characters), Last seen and Registered, a delete action on the selected row, and paging. The
+    footer notes the 60-day clean-up.
+  - **Queue** tab (frames `PNM · Queue`, added 2026-12-11): In queue (depth against capacity), Sending now
+    (the running job with a progress bar) and Worker (running or skipping). Below, **History**: From/To,
+    status and search filters, **Clear history**, the message list (queued at, source, target, title, devices,
+    status) with queued and sending items first, paging, and the selected message's detail (title, body, source,
+    target, times, tap target) with the result of
+    every device and its FCM error code. History is stored for 30 days with the title and the body.
+  - **Clear history** frame: the confirmation names the number of messages; queued messages are not affected
+    and the clear is written to the audit log.
+  - **Send to all devices** frame: the confirmation dialog names the number of devices and users, previews
+    the message and sends with **Send to N devices**; the messages are queued in the background.
+  - **Not configured** frame (Light only): the Status card explains how to get a service account key and
+    offers Upload key; Remove key and Send are disabled, and the counters show the skipped messages.
+- **Page `20 User Editor · Devices`**: the fourth tab of the User Editor, after Activity, for stored users.
+  One row per installation: a platform icon (phone, tablet, desktop, or a question mark for sessions from
+  before device details were recorded), the device name, OS with app id and version, the last IP and last
+  activity, PUSH and session-count chips, and **Remove device**. The **Remove device** frame shows the
+  confirmation: the device is signed out, its push token is removed, and it can register again at the next
+  sign in.
+- New assets in `00 Assets`: `Icon/PaperPlane`, `Icon/MobileScreen`, `Icon/TabletScreenButton`,
+  `Icon/Desktop`, `Icon/Upload`, `Icon/ChevronLeft`, `Icon/CircleQuestion`, `Chip/Success`, `Chip/Primary`,
+  `Chip/Muted`, `Chip/Danger`, `Chip/Warning`, `Button/Filled`, `Button/Danger`, `Button/Send`, `Button/Icon`, `Switch/On`,
+  `Switch/Off`, `Field/Text`, `Field/ReadOnly`, `Field/Combo`, `Field/Search`.
+- The confirmations for Remove key and for deleting one device in the manager use the standard dialog and
+  are not drawn.

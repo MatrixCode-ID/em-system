@@ -1,6 +1,8 @@
 # Plan — Push notification per user (server, MAUI, manager)
 
-Status: **belum dieksekusi**. Semua keputusan final (pengguna, 2026-12-11).
+Status: **belum dieksekusi**. Semua keputusan final (pengguna, 2026-12-11). Mockup UI
+`doc/design/PushNotificationManager.figcraft` dibuat 2026-12-11 dan **menunggu persetujuan pengguna**;
+eksekusi dimulai setelah mockup disetujui (keputusan 17).
 Dibuat: 2026-12-11.
 Repo: `em-system` (engine). Branch kerja: `work-bench`.
 
@@ -57,7 +59,7 @@ infrastruktur; pemicu dan isi teks notifikasinya dibahas terpisah (bagian 8).
 | 14 | Satu instance | Satu instance API per database (sama dengan fitur engine lain). |
 | 15 | MySQL | Skrip dual wajib ditulis. Uji jalan di SQL Server; MySQL hanya dites bila pengguna memintanya. |
 | 16 | Commit | **Per langkah** di `work-bench`, setelah build langkah itu lulus. Tanpa push. |
-| 17 | UI | Langsung UI asli tanpa mockup. Ukuran bawaan Material Design engine, tanpa skala densitas. Uji visual/GUI tidak dijalankan. |
+| 17 | UI | **Diubah pengguna 2026-12-11: mockup dulu.** UI asli (Push Notification Manager dan tab Devices) diimplementasikan 1:1 dari mockup yang disetujui di `doc/design/PushNotificationManager.figcraft` (page `10 Push Notification Manager` dan `20 User Editor · Devices`, Light/Dark). Ukuran bawaan Material Design engine, tanpa skala densitas. Uji visual/GUI tidak dijalankan. Menggantikan keputusan awal "langsung UI asli tanpa mockup". |
 | 18 | Tab Devices | Tab baru **Devices** di editor user (sesudah Activity, hanya untuk user tersimpan) berisi **sesi login aktif dan perangkat push** user itu, **digabung per instalasi**: satu baris = satu HP/PC (keputusan pengguna 2026-12-11). |
 | 19 | Info sesi | Setiap sesi login mencatat info klien di `ta_UserSession.json_object` (tanpa ubah tabel): id instalasi, platform, OS, nama perangkat/mesin, app id, versi aplikasi, **alamat IP** yang dilihat server, waktu terakhir. Diperbarui saat sesi dibuat dan setiap rotasi refresh token. |
 | 20 | Hak tab | **`User Manager Access`** cukup untuk melihat dan memakai tab; tidak perlu claim Push Notification Manager. |
@@ -67,6 +69,10 @@ infrastruktur; pemicu dan isi teks notifikasinya dibahas terpisah (bagian 8).
 | 24 | Tanpa fitur push | Bila host tidak memanggil `AddPushNotifications()`, tab Devices tetap ada dan hanya menampilkan sesi. |
 | 25 | Plan | Info sesi dan tab Devices masuk plan ini (bukan plan terpisah). |
 | 26 | Kirim dari manager | Tambahan pengguna 2026-12-11. Target **satu perangkat**, **satu user**, atau **semua perangkat terdaftar**, semuanya dengan **claim manager yang sama** (tanpa claim broadcast terpisah). Satu perangkat/satu user: sinkron, melewati antrean, hasil per perangkat. **Semua perangkat**: dialog konfirmasi menyebut jumlah perangkat, lalu masuk **antrean latar**; manager langsung menerima jumlah yang diantrekan, hasilnya (terkirim, token dihapus, gagal) tampil di kartu Status dan audit. Isi pesan **Title + Body saja**; pilihan navigasi tap ditambahkan saat notifikasi untuk host diimplementasikan. |
+| 27 | Tab Queue | Tambahan pengguna 2026-12-11. Kartu kanan manager menjadi tab **Devices \| Queue**. Queue menampilkan isi antrean dibanding kapasitas, pekerjaan yang sedang dikirim (mis. broadcast 212 dari 412), status worker, lalu daftar pesan: yang masih antre/sedang dikirim (dari memori) di atas, disusul riwayat tersimpan. Memilih satu pesan menampilkan detail dan hasil per perangkat. |
+| 28 | Riwayat sukses/gagal | Keputusan pengguna 2026-12-11: **disimpan di tabel** `ta_PushMessage` + `ta_PushMessageDevice`, **retensi 30 hari** (`HistoryDays`, default 30) lewat pembersihan harian. Ditulis worker **setelah** pesan selesai diproses, jadi bukan outbox: pesan yang masih antre tetap hilang saat restart (keputusan 9 tetap berlaku). |
+| 29 | Clear history | Keputusan pengguna 2026-12-11: riwayat **bisa dikosongkan dari manager** (claim manager), dengan dialog konfirmasi yang menyebut jumlah pesan. Menghapus seluruh riwayat tersimpan beserta hasil per perangkat; antrean dan pesan yang sedang dikirim tidak terpengaruh. Clear dicatat di audit (akun, jumlah). |
+| 30 | Isi riwayat | Keputusan pengguna 2026-12-11: **judul dan body disimpan** di riwayat, sehingga detail pesan menampilkan isi lengkap. Riwayat hanya bisa dibaca pemegang claim manager; retensi 30 hari dan Clear history berlaku untuk keduanya. Data notifikasi (`Data`) tidak disimpan, kecuali tujuan tap (`em.nav`/`em.arg`). Sumber pesan dari parameter opsional `PushNotification.Source` (nama modul, untuk tampilan); pesan dari manager bersumber `Manager · <akun>`. |
 
 ## 3. Aturan eksekusi
 
@@ -112,6 +118,34 @@ sehingga token utuh tidak pernah dikirim ke client.
 
 Skrip idempoten, header sesuai pola `050-smtp.sql`, jalankan setelah `010-core.sql`. Tanpa seed.
 
+**Riwayat (keputusan 28–30)**, di berkas `140-push.sql` yang sama:
+
+`ta_PushMessage` (satu baris per pesan yang selesai diproses):
+
+| Kolom | Tipe | Keterangan |
+| --- | --- | --- |
+| `cPushMessageId` | `char(26)` PK | ULID. |
+| `cPushMessageSource` | `varchar(100)` NOT NULL | Nama modul pemanggil, atau `Manager · <akun>`. Boleh kosong. |
+| `cPushMessageTargetKind` | `int` NOT NULL | 1 = perangkat, 2 = user, 3 = semua perangkat. |
+| `cPushMessageTarget` | `varchar(255)` NOT NULL | Teks target untuk tampilan (akun, nama perangkat, atau "All devices"). |
+| `cUserId` | `char(26)` NULL | User tujuan bila target user/perangkat. FK ke `ta_User` tanpa cascade. |
+| `cPushMessageTitle` | `nvarchar(255)` NOT NULL | Judul. |
+| `cPushMessageBody` | `nvarchar(max)` (MySQL `text`) NOT NULL | Body apa adanya (keputusan 30). |
+| `cPushMessageNavigation` | `varchar(255)` NULL | `em.nav` dan `em.arg` untuk "Tap opens". |
+| `cPushMessageState` | `int` NOT NULL | 1 = sent, 2 = partly sent, 3 = failed, 4 = skipped, 5 = sending (broadcast berjalan). |
+| `cPushMessageDeviceCount`, `cPushMessageSentCount`, `cPushMessageRemovedCount`, `cPushMessageFailedCount` | `int` NOT NULL | Ringkasan hasil. |
+| `cPushMessageQueuedAt`, `cPushMessageFinishedAt` | `datetime` | Masuk antrean; selesai (NULL selama sending). |
+| `datestamp`, `ustamp` | `datetime` NOT NULL | Standar Dahlia. |
+
+`ta_PushMessageDevice` (hasil per perangkat): `cPushMessageDeviceId` `char(26)` PK, `cPushMessageId` FK
+**cascade delete**, `cPushDeviceId` `char(26)` NULL tanpa FK (baris perangkat bisa sudah dihapus),
+`cPushMessageDeviceName` `varchar(255)`, `cPushMessageDeviceTokenTail` `char(8)`, `cPushMessageDeviceResult`
+`int` (1 = sent, 2 = token removed, 3 = failed), `cPushMessageDeviceError` `varchar(100)` NULL (kode FCM),
+`cPushMessageDeviceAttempts` `int`, `datestamp`, `ustamp`.
+
+Index: `ta_PushMessage` pada `cPushMessageQueuedAt` (urutan, retensi) dan `cUserId`; `ta_PushMessageDevice`
+pada `cPushMessageId`.
+
 ### 4.2 Setelan dan kunci (`ta_Meta`)
 
 | Key | Isi | Default bila tidak ada |
@@ -144,6 +178,10 @@ Skrip idempoten, header sesuai pola `050-smtp.sql`, jalankan setelah `010-core.s
 | `PostMeta_PushDeviceDelete(string pushDeviceId)` | manager | Hapus satu baris. |
 | `PostGetMeta_PushManagerSend(PushManagerSendRequest)` | manager | `Target` (`Device` / `User`), `PushDeviceId` atau `UserId`, `Title`, `Body` → `PushSendReport` per perangkat (sent / unregistered-dihapus / error + kode). Sinkron, melewati antrean (keputusan 26). |
 | `PostGetMeta_PushBroadcast(PushBroadcastRequest)` | manager | `Title`, `Body` → `PushBroadcastQueued` (jumlah user dan perangkat yang diantrekan, id broadcast). Masuk antrean latar; ditolak 409 bila broadcast sebelumnya masih berjalan (keputusan 26). |
+| `GetMeta_PushQueue()` | manager | `PushQueueInfo`: isi antrean, kapasitas, pekerjaan berjalan (judul, perangkat terkirim/total, gagal), status worker (running / skipping: service off / skipping: no key), dan item yang masih antre/sedang dikirim (keputusan 27). |
+| `GetMeta_PushHistory(DateTime? from, DateTime? to, int? state, string? search, int page, int pageSize)` | manager | Paging `ta_PushMessage`, terbaru dulu; cari di akun target, judul, sumber. Parameter sederhana (aturan GET). |
+| `GetMeta_PushHistoryMessage(string pushMessageId)` | manager | Satu pesan dengan hasil per perangkat. |
+| `PostGetMeta_PushHistoryClear()` | manager | Menghapus seluruh riwayat (keputusan 29) → jumlah pesan yang dihapus. Audit. |
 
 Saklar layanan memakai kontrak `IFeatureServiceServices` yang ada: tambah
 `GetMeta_PushServiceState` / `PostMeta_PushServiceState(bool)` dan `AddMetaSwitch` di
@@ -156,7 +194,7 @@ Konstanta kunci data: `PushDataKeys` (`Navigation = "em.nav"`, `Argument = "em.a
 ### 4.4 Backend (`src/backend/Em.Api.Core/Api/Push/`)
 
 - `builder.AddPushNotifications(o => ...)`; `PushServerOptions`: `InactiveDeviceDays` (60),
-  `QueueCapacity` (10 000), `TimeToLive` (24 jam), `RetryCount` (3). Mendaftarkan service, claim,
+  `QueueCapacity` (10 000), `TimeToLive` (24 jam), `RetryCount` (3), `HistoryDays` (30). Mendaftarkan service, claim,
   skema check, worker, saklar. Tanpa panggilan ini tidak ada action `core.push` (client menerima
   404 dan menganggap fitur mati).
 - **Cek skema saat startup**: `ta_PushDevice` dan `vi_PushDevice` wajib ada; tidak ada → startup
@@ -172,7 +210,7 @@ Konstanta kunci data: `PushDataKeys` (`Navigation = "em.nav"`, `Argument = "em.a
   - Tambahan bentuk `Task SendToUserAsync(...)` yang membungkus hal yang sama, sesuai nama di
     catatan ide; tidak menunggu FCM.
   - `PushNotification`: `Title`, `Body`, `Data` (dictionary), `Navigation`, `NavigationArgument`,
-    `Tag`. Validasi: judul/isi tidak kosong, kunci data tidak memakai kunci FCM yang dicadangkan
+    `Tag`, `Source` (opsional, nama modul untuk riwayat, maks. 100). Validasi: judul/isi tidak kosong, kunci data tidak memakai kunci FCM yang dicadangkan
     (`from`, `message_type`, `collapse_key`, awalan `google.`/`gcm.`) atau awalan `em.`, total
     payload ≤ 4 KB. Pelanggaran → `ArgumentException` di pemanggil.
 - **Transport**: `IPushTransport` internal yang membungkus FirebaseAdmin, agar tes memakai transport
@@ -196,8 +234,15 @@ Konstanta kunci data: `PushDataKeys` (`Navigation = "em.nav"`, `Argument = "em.a
   broadcast berjalan sekaligus. Pesan dari manager tidak membawa `em.nav`/`em.arg` (tap membuka aplikasi).
 - **Retensi** `PushDeviceRetention`: sehari sekali (dan sekali saat startup setelah jeda singkat)
   `ExecuteDeleteAsync` baris dengan `LastSeen` < now − `InactiveDeviceDays`.
+- **Riwayat** (keputusan 28–30): worker menulis satu baris `ta_PushMessage` dan hasil per perangkat setelah
+  pesan selesai (sukses, sebagian, gagal, atau dilewati), satu transaksi per pesan. Broadcast menulis barisnya
+  saat mulai (state sending), menambah hasil per batch 500, lalu memperbarui ringkasan saat selesai. Gagal
+  menulis riwayat hanya dicatat sebagai warning; pengiriman tidak terpengaruh. Item yang masih antre dan
+  pekerjaan berjalan disimpan di memori untuk `GetMeta_PushQueue`. `PushHistoryRetention` sehari sekali
+  menghapus pesan dengan `cPushMessageQueuedAt` < now − `HistoryDays` (option, default 30; hasil per perangkat
+  ikut terhapus lewat cascade). Clear history menghapus semua baris dalam satu transaksi.
 - **Audit** (bila log server aktif): simpan/hapus kunci, ubah saklar, hapus perangkat oleh manager,
-  kirim dari manager (target, jumlah perangkat). Tanpa isi kunci dan tanpa token utuh (hanya ekor 8 karakter).
+  kirim dari manager (target, jumlah perangkat), clear history (jumlah pesan). Tanpa isi kunci dan tanpa token utuh (hanya ekor 8 karakter).
 - Paket: `FirebaseAdmin` (Apache-2.0) versi stabil terbaru saat eksekusi (minimal 3.7.1), di-pin di
   `Em.Api.Core.csproj`. Perbarui `THIRD-PARTY-NOTICES.md` bila berkas itu mendaftar dependensi NuGet.
 
@@ -252,14 +297,22 @@ Konstanta kunci data: `PushDataKeys` (`Navigation = "em.nav"`, `Argument = "em.a
 ### 4.7 WPF (`src/shared/Em.Ui.Wpf.Core`)
 
 Navigasi `admin.push` (**Push Notification Manager**), Tools, claim manager, ikon lonceng; satu
-layar mengikuti tata letak UserManager/SMTP Manager:
+layar mengikuti tata letak UserManager/SMTP Manager. Tata letak, teks dan susunan mengikuti mockup
+`doc/design/PushNotificationManager.figcraft` page `10 Push Notification Manager` (frame Manager,
+Send to all devices, Not configured; keputusan 17):
 
 - Toolbar: Refresh, Upload key (dialog berkas `.json`, isi dikirim sebagai body), Remove key
   (konfirmasi), `FeatureServiceToggle` push.
 - Kartu **Status** (dengan tombol refresh kecil): configured/not configured, project id, client
   email, private key id, terakhir diubah oleh/kapan, hitungan sejak startup, error terakhir.
-- Tabel **Devices** (MatrixGrid, paging + cari): akun, nama, perangkat, platform, app id, ekor token,
+- Kartu kanan bertab **Devices | Queue** (keputusan 27), masing-masing dengan jumlahnya.
+- Tab **Devices**: tabel (MatrixGrid, paging + cari): akun, nama, perangkat, platform, app id, ekor token,
   terakhir aktif, didaftarkan; menu/aksi Delete device dengan konfirmasi.
+- Tab **Queue** (frame `PNM · Queue`): tiga kartu In queue (isi/kapasitas + bar), Sending now (pekerjaan
+  berjalan + bar), Worker (status); bagian **History** dengan filter From/To, status, cari, tombol **Clear
+  history** (dialog konfirmasi, frame `PNM · Clear history`), daftar pesan (MatrixGrid: waktu antre, sumber,
+  target, judul, jumlah perangkat, status) dengan item antre/sending di atas, paging, dan panel detail pesan
+  terpilih (judul, body, sumber, target, waktu antre/selesai, tujuan tap, hasil per perangkat dengan kode error).
 - Bagian **Send** (keputusan 26): pilihan target **Selected device** (baris terpilih di tabel), **User** (combo
   editable mencari akun aktif; baris perangkat terpilih mengisi akunnya) dan **All devices**; Title, Body,
   Send. Satu perangkat/user menampilkan hasil per perangkat di bawahnya. All devices membuka dialog konfirmasi
@@ -309,7 +362,9 @@ layar mengikuti tata letak UserManager/SMTP Manager:
 memegang User Manager Access. Isi: daftar baris instalasi (ikon platform, nama perangkat, aplikasi +
 versi, IP, terakhir aktif, chip "Push" bila token terdaftar, jumlah sesi aktif), tombol refresh, aksi
 **Remove device** (konfirmasi yang menjelaskan: perangkat harus login ulang dan berhenti menerima
-notifikasi). Dimuat saat tab pertama kali dibuka, tidak saat editor dibuka.
+notifikasi). Dimuat saat tab pertama kali dibuka, tidak saat editor dibuka. Tata letak tab dan dialog
+konfirmasi mengikuti mockup `doc/design/PushNotificationManager.figcraft` page `20 User Editor · Devices`
+(keputusan 17).
 
 **MAUI**: tidak ada tab Devices (User Manager tidak ada di MAUI); hanya mengirim `X-Em-Client`.
 
@@ -328,9 +383,9 @@ notifikasi). Dimuat saat tab pertama kali dibuka, tidak saat editor dibuka.
 | A | Skema 4.1 MSSQL + MySQL; pasang MSSQL ke database tes lokal yang dipakai test integrasi. |
 | B | Kontrak 4.3 di `Em.Libs`, model, `DbSet`, `PushDataKeys`. Build. |
 | C | Backend inti 4.4 tanpa transport nyata: options, builder, cek skema, registrasi, layanan manager, setelan/enkripsi, saklar, audit, retensi. Pengiriman memakai transport kosong yang menghitung `skipped`. Build. |
-| D | Transport FirebaseAdmin, worker, `IPushNotificationSender`, kirim dari manager (perangkat, user, broadcast). Build. |
+| D | Transport FirebaseAdmin, worker, `IPushNotificationSender`, kirim dari manager (perangkat, user, broadcast), riwayat dan antrean (keputusan 27–30). Build. |
 | E | `Em.Ui.Core`: proxy dan `PushRegistrationCoordinator`. MAUI 4.6. Build WPF + MAUI. |
-| F | WPF Push Notification Manager 4.7; registrasi navigasi. Build. |
+| F | WPF Push Notification Manager 4.7 termasuk tab Queue dan Clear history; registrasi navigasi. Build. |
 | G | Host contoh 4.10. Build ketiga solution. |
 | G2 | Info perangkat sesi dan tab Devices 4.8: `ClientIdentity` + header, penulisan `json_object` sesi, `GetMeta_UserDevices`/`PostMeta_UserDeviceRevoke`, provider push, tab WPF. Build ketiga solution. |
 | H | Tes, review seluruh perubahan, perbaikan (bagian 6). |
@@ -356,6 +411,12 @@ Setiap langkah A–G dan I ditutup build yang relevan dan satu commit lokal di `
 - Kirim dari manager: target satu perangkat hanya ke token itu; target user ke semua tokennya; broadcast
   mengantrekan semua perangkat, mengelompokkan per user dengan `em.user` yang benar, memecah per 500 token,
   memperbarui penghitung, menolak broadcast kedua selagi berjalan (409), dan menolak tanpa claim manager.
+- Riwayat dan antrean: pesan selesai menulis satu baris dengan hasil per perangkat (sent, token removed,
+  failed) dan state yang benar (sent/partly/failed/skipped); broadcast berstate sending lalu diperbarui;
+  judul dan body tersimpan apa adanya; gagal menulis riwayat tidak menggagalkan pengiriman; retensi menghapus > 30 hari
+  beserta hasil perangkatnya; clear history menghapus semua dan mengembalikan jumlahnya, menolak tanpa
+  claim manager; `GetMeta_PushQueue` melaporkan isi antrean dan pekerjaan berjalan; filter dan paging
+  `GetMeta_PushHistory` (SQL Server).
 - `Em.Ui.Wpf.Core.Tests`: view model manager dengan client tiruan (status, upload, hapus, daftar,
   kirim ke tiga target termasuk konfirmasi broadcast, busy), load XAML tanpa render.
 - Tab Devices: parser `X-Em-Client` (potong, karakter kontrol, ULID tidak valid); sesi baru dan rotasi
