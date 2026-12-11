@@ -384,6 +384,8 @@ namespace Em.Ui.Maui.Core
          try {
             // Updates first, so an app that holds its users on the permission screen can still receive the fix.
             if (!await CheckForUpdatesAsync()) return;
+            // Nobody stays signed in while a required permission is missing, a stored session included.
+            var signedOutNotice = await SignOutForMissingPermissionsAsync(atStartup: true);
             if (!await EnsureRequiredPermissionsAsync()) return;
             if (IsDebugActive || IsSimulatingLogin && ActiveUser is not null) {
                // Debug mode skips the login screen, so no screen got the chance to choose its server. It is chosen
@@ -401,7 +403,7 @@ namespace Em.Ui.Maui.Core
             // list of connections, and without that list there is no profile that can be restored. If restoring
             // succeeds, the login screen is left right away - NavigateHome releases it together with the whole
             // navigation path.
-            await ShowLoginScreen(null);
+            await ShowLoginScreen(signedOutNotice);
             if (!IsSimulatingLogin && await TryRestoreRememberedSessionAsync()) await GoHomeAsync();
          }
          catch (Exception x) {

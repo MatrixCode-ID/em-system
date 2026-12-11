@@ -318,8 +318,15 @@ builder.RequirePermissions(opt => opt
 - **When.** The screen is shown before the login screen, right after the update check (an app that holds its users
   can still receive a fixed version), and again whenever the app returns to the foreground with a permission missing,
   whoever is signed in. It closes on its own once everything is granted. Back is refused; **Exit** closes the app.
+- **A missing permission signs the user out.** Nobody stays signed in on a device that lacks a required permission.
+  At startup, a stored session is restored without showing home and signed out on the server; on a return to the
+  foreground, the running session is signed out and the login screen replaces it. Signing out on the server also
+  removes the device's push registration. The login screen then shows `EmApp.MissingPermissionsSignOutNotice`, and
+  the user signs in again once everything is granted. When the stored session cannot be restored (no network, expired),
+  it is forgotten on the device only; the server may keep the device row until it is removed.
 - **What is required** is exactly what the host adds: nothing is required by default, and a permission the host adds
   later is required from that version on. Only the host calls `RequirePermissions`, once; modules do not.
+  Every required permission signs the user out the same way, not only notifications.
 - **Allow and Open settings.** Each missing permission shows **Allow** while Android can still show its dialog, and
   **Open settings** once it cannot: a permission without a dialog, or one the user refused twice ("Don't ask again").
   The rule is `RequiredPermissionRule.Decide`. Settings opens the page of that permission for this app where Android

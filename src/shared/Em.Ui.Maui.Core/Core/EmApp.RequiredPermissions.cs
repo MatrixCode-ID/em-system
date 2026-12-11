@@ -14,7 +14,15 @@ public partial class EmApp {
    /// </summary>
    public IReadOnlyList<RequiredPermission> RequiredPermissions { get; private set; } = [];
 
+   /// <summary>
+   /// The note the login screen shows when the session was signed out because a required permission is not allowed.
+   /// </summary>
+   public const string MissingPermissionsSignOutNotice =
+      "You were signed out because a required permission is not allowed. Allow it, then sign in again.";
+
    private RequiredPermissionOptions? _requiredPermissionOptions;
+   // Set while a session is signed out for a missing permission, so a second resume does not sign out twice.
+   private bool _permissionSignOutRunning;
    // The permission screen that is shown, or null; one at a time.
    private RequiredPermissionsPageVm? _permissionGate;
    // Set once the startup check has run, so a resume before that (or during the update check) does not show the screen.
@@ -99,16 +107,55 @@ public partial class EmApp {
          shown.Refresh();
          return;
       }
-      if (!HasMissingRequiredPermissions) return;
+      if (_permissionSignOutRunning || !HasMissingRequiredPermissions) return;
       _ = ShowAgainAsync();
 
       async Task ShowAgainAsync() {
          try {
+            // The session ends first: the login screen takes its place and the permission screen covers it.
+            await SignOutForMissingPermissionsAsync(atStartup: false);
             await ShowRequiredPermissionsAsync();
          }
          catch (Exception ex) {
             LoggerFactory.CreateLogger("Em.Ui.Permissions").LogWarning(ex, "Showing the permission screen failed: {Message}", ex.Message);
          }
+      }
+   }
+
+   /// <summary>
+   /// Signs the user out when a required permission is missing, so nobody stays signed in on a device that lacks it.
+   /// Ends a running session on the server, which also removes the device's push registration. At startup a stored
+   /// session is restored first, without showing home, only to sign it out on the server the same way.
+   /// </summary>
+   /// <param name="atStartup">
+   /// <c>true</c> before the first screen: the stored session is handled too and the login screen is not shown here
+   /// (startup shows it next). <c>false</c> on a return to the foreground: the login screen replaces the session.
+   /// </param>
+   /// <returns>The note for the login screen, or <c>null</c> when nobody was signed out.</returns>
+   private async Task<string?> SignOutForMissingPermissionsAsync(bool atStartup) {
+      if (_permissionSignOutRunning || IsExemptFromRequiredPermissions || !HasMissingRequiredPermissions) return null;
+      _permissionSignOutRunning = true;
+      try {
+         if (_sessionClient is { HasSession: true } || ActiveUser is not null && !IsDebugMode) {
+            await EndSessionCoreAsync(notifyServer: true, MissingPermissionsSignOutNotice, raiseEnded: !atStartup);
+            return MissingPermissionsSignOutNotice;
+         }
+         if (!atStartup || IsDebugMode || IsSimulatingLogin || !RememberSignIn) return null;
+         if (RememberedProfileName is not { Length: > 0 } profileName || SessionStorage.Load(profileName) is null) return null;
+
+         // Restoring needs the list of connections, which the login screen would otherwise build later.
+         RetrieveApiConnections();
+         // A failed restore already forgets the stored session; the user has to sign in again either way.
+         if (await TryRestoreSessionAsync(profileName))
+            await EndSessionCoreAsync(notifyServer: true, MissingPermissionsSignOutNotice, raiseEnded: false);
+         return MissingPermissionsSignOutNotice;
+      }
+      catch (Exception ex) {
+         LoggerFactory.CreateLogger("Em.Ui.Permissions").LogWarning(ex, "Signing out for a missing permission failed: {Message}", ex.Message);
+         return null;
+      }
+      finally {
+         _permissionSignOutRunning = false;
       }
    }
 
