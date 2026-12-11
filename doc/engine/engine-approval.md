@@ -17,6 +17,8 @@ For a new SQL Server database, run `tables/010-core.sql`, then `tables/020-appro
 also run `updates/20261202-ApprovalAttachmentLink.sql` (MySQL: the file of the same name under
 `doc/sqlscript/mysql/updates/`), which adds the nullable linked-object columns to the attachment table and
 is safe to run again.
+Installations created before 11 December 2026 also run `updates/20261211-ApprovalAlternateSet.sql` for
+alternate signer sets (see [Alternate signer sets and Skip](#alternate-signer-sets-and-skip)).
 
 The upgrade **discards old approval requests and their children**, removes their document-type foreign
 key, and creates the new schema. It preserves the application's document-type table. Re-running the
@@ -201,6 +203,45 @@ on-behalf signature, per-step claim, PDF stamping or runtime flow editing.
 The engine automatically declares `core.approval:View {Name}` for readers. The requester, candidate
 users and IsAdmin may also view a System request and its comments. Signing still requires an active
 persisted user and an active step.
+
+### Alternate signer sets and Skip
+
+A System definition may declare **alternate signer sets**: the same steps with other signers, or with
+steps passed over, for requests that name the set. The default route is the **main set** (the signer
+settings above). Alternate sets are opt-in; a definition without them, and a request without a set, work
+exactly as before.
+
+```csharp
+public IReadOnlyList<ApprovalAlternateSet> AlternateSets =>
+    [new("Urgent", "Urgent", "Shorter route for urgent requests. Steps set to Skip are passed over.")];
+
+// Module backend: the module decides the set from its own data; the client never sends it.
+var id = await engine.RequestAsync("Order", key, summary, subSummary, set: urgent ? "Urgent" : null);
+```
+
+- `Name` follows the approval name rule and is unique within the definition; `Title` is required and shown
+  to users; `Description` explains when the set is used.
+- In the System Approval Editor each set is a card (Main first, then each alternate set). Cards can be
+  collapsed; all start expanded. A step of an alternate set takes a user, **DS** or **Skip**, with
+  four-eyes backups for users and DS. Skip has no backups and cannot be dropped on the Main card. A step
+  of an alternate set without a row is **Not set**; the card shows a warning, and Save is still allowed.
+- Submitting with a set name that the definition does not declare fails with 400. Submitting a set that
+  still has a step not set fails with 409 and names the step. A blank set name means the main set.
+- A Skip step is snapshotted with kind `Skip` and status `Skipped`, has no candidates and is ignored when
+  levels advance. A level whose steps are all skipped is passed over; a request whose steps are all
+  skipped completes immediately. `SignImmediately` of DS applies to the first level that is not skipped.
+- The request stores its set in `cApprovalRequestSet` (NULL is the main set), also exposed by
+  `vi_ApprovalRequestStatus`. Reinstate keeps the set of the voided request. `ApprovalRequestDetail.Set`
+  returns the set (name, title, description); viewers show an "{Title} set" chip and Skipped cards with
+  "Passed over by the {Title} set". MAUI shows skipped steps the same way.
+- `GetMeta_ApprovalSignerSettings` returns `AlternateSets` and `Alternates`;
+  `PostMeta_ApprovalSignerSettingSets(name, settings, alternates)` saves the main set and replaces every
+  alternate row in one transaction. The older `PostMeta_ApprovalSignerSettings` saves the main set only
+  and keeps the alternate rows.
+- Schema: tables `ta_ApprovalSignerSettingAlt` (one row per main setting row and set) and
+  `ta_ApprovalSignerSettingAltBackup`, plus the nullable request column. Existing installations run
+  `updates/20261211-ApprovalAlternateSet.sql` (SQL Server and MySQL); it is idempotent and recreates the
+  status view.
 
 ### Link, void and reinstate
 
