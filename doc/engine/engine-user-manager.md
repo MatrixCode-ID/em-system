@@ -1,6 +1,8 @@
-# User Manager: user list, roles and devices of a user
+# User Manager: user list, roles, devices and sessions
 
-User Manager (`Navigations/UserManager.xaml`, WPF) lists the user accounts; its editor
+User Manager (`Navigations/UserManager.xaml`, WPF) has three tabs: **Users**, **Robots** (see
+[Robots](engine-robots.md)) and **Sessions** (every signed-in session, see [Sessions tab](#sessions-tab)). It lists
+the user accounts; its editor
 (`Navigations/UserEditor.xaml`) has the tabs **Profile**, **Roles**, **Activity** (the account's audit history,
 see [Log engine](engine-log.md)) and **Devices**. This guide covers the list, the Roles tab and the Devices tab.
 Roles themselves (their names and the claims they carry) are managed in Role Manager.
@@ -184,6 +186,39 @@ Access on the server; for a debug token request only the SYSTEM DEBUGGER account
 debug token acting as another account (Switch User) follows that account's rights. A built-in system account has no
 device list (400).
 
+## Sessions tab
+
+The **Sessions** tab of User Manager (`Navigations/UserSessionManager.xaml`, view model `UserSessionsVm`) lists every
+active session of a stored user across all accounts, so an administrator can see who is signed in and end a session.
+One row per session: user (full name and account), device (name, operating system, application and version), IP
+address, **Signed in**, **Last active** and **Expires**, newest activity first. The search box filters the loaded
+list by account, name, device or IP address; the chip shows the number of sessions and users. The list loads with
+the rest of User Manager and again with the refresh button.
+
+- **Last active** is when the session was last opened or renewed. A client in use renews its session every few
+  minutes (the access token lives 15 minutes), so this is close to the last time the session was used.
+- Expired and signed-out sessions are not listed. Sessions of the built-in system accounts (administrator,
+  debugger) are not listed or deleted here.
+- The caller's own session is marked **THIS SESSION** and cannot be deleted here; it ends with Sign Out.
+
+### Delete session
+
+**Delete session** (toolbar, the trash button on the row, or the row's context menu) deletes one session after a
+confirmation. **Delete all sessions of user** (toolbar or context menu) deletes every active session of the selected
+row's user, except the caller's own. A deleted session is revoked: it cannot be renewed, and the access token that
+belongs to it is refused at its next request, because the server checks the session on every request. The device
+therefore has to sign in again right away, not when its token expires. Push registrations are not touched; to stop
+the notifications of a device as well, use **Remove device** on the [Devices tab](#devices-tab).
+
+The server writes one audit entry `System.Auth` `session.deleted` per user, listing the deleted session ids and
+device names, without tokens or hashes.
+
+The tab uses `ICredentialServices.GetMeta_UserSessions` and `PostGetMeta_UserSessionDelete` (`UserSessionDelete`:
+`SessionIds`, or `UserId` for every session of a user; at most 500 sessions per request; returns how many were
+deleted). Both check User Manager Access on the server with the same rules as the Devices tab. Errors: 400 when
+nothing is named, the caller's own session is named or a built-in system account is named; 404 when none of the
+sessions is still active.
+
 ## Account menu: Change Password and Current User Profile
 
 The account menu (the avatar button at the top right, in both the multi-tab and the single-page layout) acts on
@@ -245,6 +280,8 @@ Setting the signed-in account's own password ends the session, as described abov
   `cleanup.sql` in the same folder (see its header).
 - Devices tab: view model and XAML load checks in `UserDevicesTests` (`tests/Em.Ui.Wpf.Core.Tests`), server rules in
   `UserDeviceIntegrationTests` (`tests/Em.Api.Core.IntegrationTests/Push`).
+- Sessions tab: view model checks in `UserSessionsTests` (`tests/Em.Ui.Wpf.Core.Tests`), server rules in
+  `UserSessionIntegrationTests` (`tests/Em.Api.Core.IntegrationTests/Push`).
 - Unit tests of the list view model (query sent, status sync, sheet draft, chips, sort cycle, search, role
   badges) and a XAML load check: `UserManagerTests` in `tests/Em.Ui.Wpf.Core.Tests`.
 - Render harness for the list (light/dark: list, sorted + searched + status segment, chips, open sheet,

@@ -289,6 +289,14 @@ namespace Em.Api.Core
       public Task PostMeta_UserDeviceRevoke(UserDeviceRevoke revoke) =>
          PostAsync(nameof(PostMeta_UserDeviceRevoke), revoke);
 
+      /// <inheritdoc />
+      public Task<UserSessionInfo[]> GetMeta_UserSessions() =>
+         GetAsync<UserSessionInfo[]>(nameof(GetMeta_UserSessions));
+
+      /// <inheritdoc />
+      public Task<int> PostGetMeta_UserSessionDelete(UserSessionDelete request) =>
+         PostAsync<int>(nameof(PostGetMeta_UserSessionDelete), request);
+
       #endregion
 
       #region Helpers

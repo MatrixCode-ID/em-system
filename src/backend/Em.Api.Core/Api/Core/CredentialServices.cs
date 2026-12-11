@@ -1101,6 +1101,22 @@ namespace Em.Api.Core
             CancellationToken.None);
       }
 
+      /// <inheritdoc />
+      [GetAction]
+      public async Task<UserSessionInfo[]> GetMeta_UserSessions() {
+         await RequireUserManagerAsync("see the sessions of users");
+         return await UserSessions.ListAsync(ctx, Request.cUserSessionId, DateTime.UtcNow, AbortToken);
+      }
+
+      /// <inheritdoc />
+      [PostAction]
+      public async Task<int> PostGetMeta_UserSessionDelete(UserSessionDelete request) {
+         if (request is null) throw new ActionException("The sessions to delete are required.", 400);
+         await RequireUserManagerAsync("delete the sessions of users");
+         // Not tied to AbortToken: once started, every named session is deleted together or none is.
+         return await UserSessions.DeleteAsync(ctx, request, Request.cUserSessionId, AuditWriter, DateTime.UtcNow, CancellationToken.None);
+      }
+
       // The claim of the User Manager screen, which lives in another module than this service: checked here instead
       // of on the action attribute, which would name this module's claim.
       private static readonly ClaimAction UserManagerClaim =
@@ -1113,10 +1129,7 @@ namespace Em.Api.Core
       // so they are read here; otherwise Switch User to a holder of User Manager Access would be refused while the
       // client shows the Devices tab.
       private async Task<string> RequireDeviceTargetAsync(string? cUserId) {
-         Request.RequireUserId();
-         var debugger = Request.IsDebugRequest && Request.cUserId == Defaults.DebuggerUserId;
-         if (!Request.IsAdmin && !debugger && !await HoldsUserManagerClaimAsync())
-            throw new ActionException("Only a holder of User Manager Access may manage the devices of a user.", 403);
+         await RequireUserManagerAsync("manage the devices of a user");
 
          var userId = (cUserId ?? "").Trim();
          if (userId.Length == 0) throw new ActionException("The user is required.", 400);
@@ -1125,6 +1138,14 @@ namespace Em.Api.Core
          if (!await ctx.ta_Users.AsNoTracking().AnyAsync(u => u.cUserId == userId, AbortToken))
             throw new ActionException($"User '{userId}' was not found.", 404);
          return userId;
+      }
+
+      // Administrators, the debug token acting as the debugger account, and holders of User Manager Access.
+      private async Task RequireUserManagerAsync(string what) {
+         Request.RequireUserId();
+         var debugger = Request.IsDebugRequest && Request.cUserId == Defaults.DebuggerUserId;
+         if (!Request.IsAdmin && !debugger && !await HoldsUserManagerClaimAsync())
+            throw new ActionException($"Only a holder of User Manager Access may {what}.", 403);
       }
 
       private async Task<bool> HoldsUserManagerClaimAsync() {

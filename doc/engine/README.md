@@ -38,7 +38,7 @@ solutions, tests and NuGet packaging are covered in [Build and packaging](build.
 | [Release Manager](engine-release-manager.md) | Preparing, signing and verifying desktop client releases |
 | [Launcher and updates](engine-launcher.md) | Product installer, in-app update preparation, IT Cabinet packages |
 | [Login branding](engine-login-branding.md) | Material/Classic login and background images |
-| [User Manager](engine-user-manager.md) | The user list (search, status/role filters, sorting, role badges), the Roles tab and the Devices tab of the user editor |
+| [User Manager](engine-user-manager.md) | The user list (search, status/role filters, sorting, role badges), the Sessions tab (see and delete sessions of every user), the Roles tab and the Devices tab of the user editor |
 | [Debug mode](engine-debug-mode.md) | Switch User, Simulate Login, Debug Sign In and the debug switches of `EmApp` |
 | [UI scale](engine-ui-scale.md) | Opt-in display zoom (70-150%) for every window: status bar chip, Ctrl+= / Ctrl+- / Ctrl+0, per-user storage |
 | [Tab strip](engine-tab-strip.md) | Reorderable panel tabs, optional leading content and cascading menu styles |

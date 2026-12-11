@@ -29,6 +29,7 @@ namespace Em.Ui.Wpf.Navigations
          InitializeComponent();
          Vm.EmApp = _app;
          robotManager.Vm.EmApp = _app;
+         sessionManager.Vm.EmApp = _app;
       }
 
       /// <summary>The vm.</summary>
@@ -41,6 +42,8 @@ namespace Em.Ui.Wpf.Navigations
       public Task OnNavigatingIn(INavigation sender, NavigatingEventArgs args) {
          robotManager.Vm.NavigationEntry = Vm.NavigationEntry;
          robotManager.Vm.MainWindow = Vm.MainWindow;
+         sessionManager.Vm.NavigationEntry = Vm.NavigationEntry;
+         sessionManager.Vm.MainWindow = Vm.MainWindow;
          return Task.CompletedTask;
       }
 
@@ -53,6 +56,7 @@ namespace Em.Ui.Wpf.Navigations
       public async Task OnReloadRequested(INavigation sender, NavigationEventArgs args) {
          await Vm.ReloadAsync();
          await robotManager.Vm.ReloadAsync();
+         await sessionManager.Vm.ReloadAsync();
       }
 
       /// <inheritdoc />

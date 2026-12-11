@@ -214,6 +214,23 @@ namespace Em.Api.Core.Models
       /// <param name="revoke">The user and the installation (or the single session) to remove.</param>
       Task PostMeta_UserDeviceRevoke(UserDeviceRevoke revoke);
 
+      /// <summary>
+      /// Every active session of a stored user that has not expired, newest activity first, with the account and the
+      /// device details the client reported. Sessions of the built-in system accounts are not listed.
+      /// Requires <c>Administrative Tools:User Manager Access</c>.
+      /// </summary>
+      Task<UserSessionInfo[]> GetMeta_UserSessions();
+
+      /// <summary>
+      /// Deletes sessions of stored users in one transaction: the named sessions, or every active session of one user.
+      /// A deleted session cannot be renewed and its access token is refused at the next request, so the device has to
+      /// sign in again. The caller's own session is never deleted here: naming it is refused with 400, and deleting
+      /// every session of the caller keeps it. Audited per user. Requires <c>Administrative Tools:User Manager Access</c>.
+      /// </summary>
+      /// <param name="request">The sessions, or the user, to delete.</param>
+      /// <returns>How many sessions were deleted; 404 when none of them is active any more.</returns>
+      Task<int> PostGetMeta_UserSessionDelete(UserSessionDelete request);
+
       #endregion
    }
 }
