@@ -138,7 +138,7 @@ menu entry is also hidden while the server does not declare push notifications.
   counters since the API started (Enqueued: messages put in the queue; Sent, Failed and Removed: per device;
   Skipped and Dropped: per message); the last broadcast and the last error.
 - **Send a message**: target **Selected device** (the row selected in the Devices tab), **User** (an account,
-  chosen from active users; a selected device fills in its account) or **All devices**; title and body only, so a
+  chosen from active users that have at least one registered device; a selected device fills in its account) or **All devices**; title and body only, so a
   tap opens the app. One device or one user is sent at once, bypassing the queue, and the result per device is
   shown below; a user without a registered device gets the note *The user has no registered device.* **All
   devices** asks for confirmation with the number of registered devices, then queues one broadcast; only one

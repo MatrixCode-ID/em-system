@@ -415,7 +415,7 @@
                                   ItemsSource="{Binding UserOptions}" ItemTemplate="{StaticResource userOptionTemplate}" TextSearch.TextPath="Account"
                                   SelectedItem="{Binding SelectedUser}" Text="{Binding UserText, UpdateSourceTrigger=PropertyChanged}"
                                   Visibility="{Binding IsUserTarget, Converter={StaticResource boolVisibility}}"
-                                  ToolTip="Type part of an account or a name, then pick an active account. Selecting a row in the Devices list fills in its account." />
+                                  ToolTip="Type part of an account or a name, then pick an active account that has a registered device. Selecting a row in the Devices list fills in its account." />
 
                         <TextBlock Text="Title" Style="{StaticResource fieldLabelStyle}" />
                         <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding SendTitle, UpdateSourceTrigger=PropertyChanged}" MaxLength="255" Margin="0,0,0,10"

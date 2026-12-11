@@ -252,7 +252,7 @@ namespace Em.Ui.Wpf.Controls
       public bool IsFailure => Result == PushDeviceResult.Failed;
    }
 
-   /// <summary>An active account offered by the User target of the Send section.</summary>
+   /// <summary>An active account with a registered device, offered by the User target of the Send section.</summary>
    /// <param name="UserId">Id of the user.</param>
    /// <param name="Account">Account name, the text of the editable box.</param>
    /// <param name="Name">Full name, shown next to the account.</param>

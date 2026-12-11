@@ -14,6 +14,7 @@ namespace Em.Ui.Wpf.Controls
    {
       private const int PageSize = 50;
       private const int UserSuggestions = 50;
+      private const int DeviceOwnerPageSize = 200;
       private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(400);
 
       private EmApp? _app;
@@ -278,6 +279,11 @@ namespace Em.Ui.Wpf.Controls
          Devices.Clear();
          foreach (var device in page.Items) Devices.Add(new PushDeviceRow(device));
          DeviceTotal = page.Total;
+         if (page.AllDevices != AllDevices && _allUsers is not null) {
+            // The device owners may have changed: read the recipient list again.
+            _allUsers = null;
+            if (IsUserTarget) _ = EnsureUsersAsync();
+         }
          AllDevices = page.AllDevices;
          SelectedDevice = Devices.FirstOrDefault(row => row.Id == selectedId);
 
@@ -712,7 +718,7 @@ namespace Em.Ui.Wpf.Controls
       /// <summary>The recipient of the device and all-devices targets.</summary>
       public string RecipientText { get => Get<string>() ?? ""; private set => Set(value); }
 
-      /// <summary>The active accounts offered for the user target, filtered by <see cref="UserText"/>.</summary>
+      /// <summary>The active accounts with at least one registered device offered for the user target, filtered by <see cref="UserText"/>.</summary>
       public ObservableCollection<PushUserOption> UserOptions { get; } = [];
 
       /// <summary>The chosen user.</summary>
@@ -777,7 +783,7 @@ namespace Em.Ui.Wpf.Controls
          }
          SendHelp = !IsConfigured ? "Sending is off until a key is uploaded."
             : SendTarget == PushSendTarget.SelectedDevice && SelectedDevice is null ? "Select a device in the Devices list first."
-            : SendTarget == PushSendTarget.User && SelectedUser is null ? "Pick an active account first."
+            : SendTarget == PushSendTarget.User && SelectedUser is null ? "Pick an active account with a device first."
             : SendTarget == PushSendTarget.AllDevices && AllDevices == 0 ? "No device is registered."
             : string.IsNullOrWhiteSpace(SendTitle) || string.IsNullOrWhiteSpace(SendBody) ? "Write a title and a body first."
             : SendTarget == PushSendTarget.AllDevices ? "Queue the message for every device after a confirmation."
@@ -789,9 +795,11 @@ namespace Em.Ui.Wpf.Controls
          if (_allUsers is not null || _app is null) return;
          try {
             if (_app.ServiceProvider.GetService(typeof(ICredentialServices)) is not ICredentialServices credentials) return;
+            var withDevices = await DeviceOwnersAsync();
             var users = await credentials.GetVi_Users();
             _allUsers = users
                .Where(user => user.cUserState == UserState.Active && user.cUserId != Defaults.DebuggerUserId && user.cUserId != Defaults.AdminUserId)
+               .Where(user => withDevices.Contains(user.cUserId))
                .OrderBy(user => user.cUserAccount, StringComparer.OrdinalIgnoreCase)
                .Select(user => new PushUserOption(user.cUserId, user.cUserAccount, user.cContactFullName))
                .ToList();
@@ -800,6 +808,16 @@ namespace Em.Ui.Wpf.Controls
          }
          catch (Exception ex) {
             StatusLine = ex is ActionException action ? action.Message.Replace("Server Error: ", "") : "The account list could not be read.";
+         }
+      }
+
+      /// <summary>Ids of the users that own at least one registered device, read page by page from the device list.</summary>
+      private async Task<HashSet<string>> DeviceOwnersAsync() {
+         var owners = new HashSet<string>(StringComparer.Ordinal);
+         for (var page = 1; ; page++) {
+            var result = await Service.GetMeta_PushDevices(null, page, DeviceOwnerPageSize);
+            foreach (var device in result.Items) owners.Add(device.cUserId);
+            if (result.Items.Count < DeviceOwnerPageSize || page * DeviceOwnerPageSize >= result.Total) return owners;
          }
       }
 
