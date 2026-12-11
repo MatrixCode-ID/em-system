@@ -190,13 +190,15 @@ internal static class TestEmApp
 internal sealed class FakeGate : IPushGate
 {
    public PushWorkerState State { get; set; } = PushWorkerState.Running;
-   public PushCredentialMaterial Credential { get; } = new(1, "{}", "demo-project");
+   public PushCredentialMaterial Credential { get; set; } = new(1, "{}", "demo-project");
    public int Invalidations { get; private set; }
 
    public Task<PushGateState> ReadAsync(CancellationToken ct) =>
       Task.FromResult(new PushGateState(State, State == PushWorkerState.Running ? Credential : null));
 
-   public void Invalidate() => Invalidations++;
+   public long InvalidatedRevision { get; private set; }
+
+   public void Invalidate(long revision) { Invalidations++; InvalidatedRevision = revision; }
 }
 
 /// <summary>A transport that answers per token from a rule and records every call; never reaches Google.</summary>
@@ -228,7 +230,7 @@ internal sealed class FakeTransport : IPushTransport
       return Task.FromResult(results);
    }
 
-   public void Reset() => Resets++;
+   public void Reset(long currentRevision) => Resets++;
 }
 
 /// <summary>Accepts every key without calling Google; counts the calls.</summary>

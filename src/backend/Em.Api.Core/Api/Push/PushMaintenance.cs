@@ -34,6 +34,23 @@ internal static class PushHistoryRetention
       return await expired.ExecuteDeleteAsync(ct);
    }
 
+   /// <summary>
+   /// Finishes the broadcasts a previous run left in the state sending (the process stopped while sending). The queue
+   /// lives in memory, so after a restart nothing can still be sending. The state follows the counts written so far and
+   /// the finish time is the last progress of the row. Returns how many rows were finished.
+   /// </summary>
+   public static Task<int> FinishAbandonedAsync(ApiCoreContext db, CancellationToken ct) {
+      const int sending = (int)PushMessageState.Sending;
+      const int sent = (int)PushMessageState.Sent;
+      const int partlySent = (int)PushMessageState.PartlySent;
+      const int failed = (int)PushMessageState.Failed;
+      return db.ta_PushMessages.Where(x => x.cPushMessageState == sending).ExecuteUpdateAsync(s => s
+         .SetProperty(x => x.cPushMessageState, x =>
+            x.cPushMessageSentCount > 0 && x.cPushMessageSentCount == x.cPushMessageDeviceCount ? sent
+            : x.cPushMessageSentCount > 0 ? partlySent : failed)
+         .SetProperty(x => x.cPushMessageFinishedAt, x => (DateTime?)x.ustamp), ct);
+   }
+
    /// <summary>Deletes the whole history except <paramref name="keepMessageId"/> in one transaction and returns how many messages were removed.</summary>
    public static async Task<int> ClearAsync(ApiCoreContext db, string? keepMessageId, CancellationToken ct) {
       var keep = keepMessageId ?? "";
@@ -47,7 +64,8 @@ internal static class PushHistoryRetention
 
 /// <summary>
 /// Startup check and daily cleanup of push notifications. At startup the schema must exist, or the host does not
-/// start. Then, shortly after startup and once a day, expired devices and history are removed.
+/// start, and broadcasts left as sending by a previous run are finished. Then, shortly after startup and once a day,
+/// expired devices and history are removed.
 /// </summary>
 internal sealed class PushMaintenance(IDbContextFactory<ApiCoreContext> factory, PushRuntime runtime, IPushJobTracker jobs,
    ILogger<PushMaintenance> logger) : BackgroundService
@@ -70,6 +88,14 @@ internal sealed class PushMaintenance(IDbContextFactory<ApiCoreContext> factory,
          catch (Exception ex) {
             throw new InvalidOperationException($"Push notification schema is unavailable. Run {EmSqlDialects.TryFor(db)?.ScriptFolder}/tables/140-push.sql " +
                "and views/vi_PushDevice.sql on the core database, or remove AddPushNotifications() from the host.", ex);
+         }
+         try {
+            var finished = await PushHistoryRetention.FinishAbandonedAsync(db, ct);
+            if (finished > 0)
+               logger.LogWarning("{Count} push broadcast(s) were still marked as sending from a previous run; they were finished with the counts recorded so far.", finished);
+         }
+         catch (Exception ex) when (ex is not OperationCanceledException) {
+            logger.LogWarning(ex, "Finishing push broadcasts left as sending by a previous run failed.");
          }
       }
       await base.StartAsync(ct);

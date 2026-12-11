@@ -156,8 +156,9 @@ namespace Em.Api.Core.Models
                   property.SetIsUnicode(false);
             foreach (var property in entity.GetProperties().Where(p => p.ClrType == typeof(DateTime) || p.ClrType == typeof(DateTime?)))
                property.SetColumnType("datetime");
+            // Ids are ULIDs, except the application id of a device (a package name such as com.example.app).
             foreach (var property in entity.GetProperties().Where(p => p.ClrType == typeof(string) && p.Name.EndsWith("Id")))
-               property.SetColumnType("char(26)");
+               property.SetColumnType(property.Name == nameof(ta_PushDevice.cPushDeviceAppId) ? "varchar(100)" : "char(26)");
          }
 
          // datetime, not datetime2: the stale check compares ustamp in SQL, and a datetime2 parameter

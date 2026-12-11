@@ -371,6 +371,105 @@ public sealed class PushIntegrationTests(SqlServerDatabase database) : IAsyncLif
       Assert.Equal(501, (await MessageDevicesAsync(queued.MessageId)).Count);
    }
 
+   private async Task AddManyDevicesAsync(string user, int count) {
+      await using var db = _db.Context();
+      var now = DateTime.UtcNow;
+      for (var i = 0; i < count; i++) {
+         var address = Token("p" + i);
+         db.ta_PushDevices.Add(new ta_PushDevice {
+            cPushDeviceId = Ulid.NewUlid().ToString(), cUserId = user, cPushDeviceInstallId = Ulid.NewUlid().ToString(), cPushDeviceAddress = address,
+            cPushDeviceAddressHash = PushDevices.Hash(address), cPushDevicePlatform = "android", cPushDeviceAppId = "a", cPushDeviceName = "d",
+            cPushDeviceLastSeen = now, ustamp = now, datestamp = now
+         });
+      }
+      await db.SaveChangesAsync(Ct);
+   }
+
+   [Fact]
+   public async Task BroadcastStopsWhenTheKeyIsRemovedBeforeTheNextPage() {
+      var h = new PushHarness(_db);
+      var user = await _db.AddUserAsync("keygone");
+      await AddManyDevicesAsync(user, 501);
+      var queued = await h.Dispatcher.QueueBroadcastAsync(Note(), "boss", Ct);
+      var entry = (await h.Queue.TakeAsync(TimeSpan.FromSeconds(5), Ct))!;
+      // The key is removed while the first page is being sent.
+      h.Transport.During = () => h.Gate.State = PushWorkerState.SkippingNoKey;
+      await h.Worker.ProcessAsync(entry, Ct);
+
+      Assert.Equal([500], h.Transport.Calls.Select(c => c.Tokens.Length));
+      var message = await MessageAsync(queued.MessageId);
+      Assert.Equal((int)PushMessageState.PartlySent, message.cPushMessageState);
+      Assert.Equal(501, message.cPushMessageDeviceCount);
+      Assert.Equal(500, message.cPushMessageSentCount);
+      Assert.NotNull(message.cPushMessageFinishedAt);
+      Assert.Equal(500, (await MessageDevicesAsync(queued.MessageId)).Count);
+      Assert.Contains("stopped", h.Status().LastError);
+   }
+
+   [Fact]
+   public async Task BroadcastStopsBeforeTheNextUserWhenTheKeyIsReplaced() {
+      var h = new PushHarness(_db);
+      foreach (var name in new[] { "rep1", "rep2", "rep3" }) await _db.AddDeviceAsync(await _db.AddUserAsync(name), Token(name));
+      var queued = await h.Dispatcher.QueueBroadcastAsync(Note(), "boss", Ct);
+      var entry = (await h.Queue.TakeAsync(TimeSpan.FromSeconds(5), Ct))!;
+      h.Transport.During = () => h.Gate.Credential = new PushCredentialMaterial(2, "{}", "demo-project");
+      await h.Worker.ProcessAsync(entry, Ct);
+
+      Assert.Single(h.Transport.Calls);
+      var message = await MessageAsync(queued.MessageId);
+      Assert.Equal((int)PushMessageState.PartlySent, message.cPushMessageState);
+      Assert.Equal(3, message.cPushMessageDeviceCount);
+      Assert.Equal(1, message.cPushMessageSentCount);
+      Assert.NotNull(message.cPushMessageFinishedAt);
+   }
+
+   [Fact]
+   public async Task BroadcastAbortedByShutdownIsFinishedWithTheCountsSoFar() {
+      var h = new PushHarness(_db);
+      var user = await _db.AddUserAsync("shutdown");
+      await AddManyDevicesAsync(user, 501);
+      var queued = await h.Dispatcher.QueueBroadcastAsync(Note(), "boss", Ct);
+      var entry = (await h.Queue.TakeAsync(TimeSpan.FromSeconds(5), Ct))!;
+      using var shutdown = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+      h.Transport.During = shutdown.Cancel;
+      await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.Worker.ProcessAsync(entry, shutdown.Token));
+
+      var message = await MessageAsync(queued.MessageId);
+      Assert.Equal((int)PushMessageState.PartlySent, message.cPushMessageState);
+      Assert.Equal(500, message.cPushMessageSentCount);
+      Assert.NotNull(message.cPushMessageFinishedAt);
+      Assert.Equal(500, (await MessageDevicesAsync(queued.MessageId)).Count);
+   }
+
+   [Fact]
+   public async Task StartupFinishesBroadcastsLeftAsSending() {
+      var h = new PushHarness(_db);
+      var now = DateTime.UtcNow;
+      ta_PushMessage Row(PushMessageState state, int devices, int sent) => new() {
+         cPushMessageId = Ulid.NewUlid().ToString(), cPushMessageTargetKind = (int)PushTargetKind.AllDevices, cPushMessageTarget = PushDispatcher.AllDevicesTarget,
+         cPushMessageTitle = "T", cPushMessageBody = "B", cPushMessageState = (int)state, cPushMessageDeviceCount = devices, cPushMessageSentCount = sent,
+         cPushMessageQueuedAt = now.AddMinutes(-10), ustamp = now.AddMinutes(-5), datestamp = now.AddMinutes(-10)
+      };
+      var partly = Row(PushMessageState.Sending, 5, 2);
+      var none = Row(PushMessageState.Sending, 5, 0);
+      var all = Row(PushMessageState.Sending, 3, 3);
+      var done = Row(PushMessageState.Sent, 1, 1);
+      await using (var db = _db.Context()) {
+         db.ta_PushMessages.AddRange(partly, none, all, done);
+         await db.SaveChangesAsync(Ct);
+      }
+
+      var maintenance = new PushMaintenance(_db.Factory, h.Runtime, h.Queue, Microsoft.Extensions.Logging.Abstractions.NullLogger<PushMaintenance>.Instance);
+      await maintenance.StartAsync(Ct);
+      await maintenance.StopAsync(Ct);
+
+      Assert.Equal((int)PushMessageState.PartlySent, (await MessageAsync(partly.cPushMessageId)).cPushMessageState);
+      Assert.Equal((int)PushMessageState.Failed, (await MessageAsync(none.cPushMessageId)).cPushMessageState);
+      Assert.Equal((int)PushMessageState.Sent, (await MessageAsync(all.cPushMessageId)).cPushMessageState);
+      foreach (var id in new[] { partly.cPushMessageId, none.cPushMessageId, all.cPushMessageId }) Assert.NotNull((await MessageAsync(id)).cPushMessageFinishedAt);
+      Assert.Null((await MessageAsync(done.cPushMessageId)).cPushMessageFinishedAt);
+   }
+
    [Fact]
    public async Task BroadcastWhileTheServiceIsOffIsWrittenAsSkipped() {
       var h = new PushHarness(_db);
@@ -421,6 +520,33 @@ public sealed class PushIntegrationTests(SqlServerDatabase database) : IAsyncLif
       var other = Ulid.NewUlid().ToString();
       await h.Service(PushHarness.Caller(second)).PostMeta_PushDeviceRegister(new PushDeviceRegistration { InstallId = other, Address = fresh });
       Assert.Equal(other, Assert.Single(await DevicesAsync()).cPushDeviceInstallId);
+   }
+
+   [Fact]
+   public async Task ALongApplicationIdIsStoredAndReadBackWhole() {
+      // Regression: the application id once got the char(26) column type of the ULID ids, which cut it.
+      var h = new PushHarness(_db);
+      var user = await _db.AddUserAsync("longapp");
+      var appId = "com.example.enterprise.mobile.application." + new string('x', 18);
+      Assert.Equal(60, appId.Length);
+      var install = Ulid.NewUlid().ToString();
+      await h.Service(PushHarness.Caller(user)).PostMeta_PushDeviceRegister(new PushDeviceRegistration {
+         InstallId = install, Address = Token("long"), Platform = "android", AppId = appId, DeviceName = "Phone"
+      });
+
+      await using (var connection = new SqlConnection(_db.Connection)) {
+         await connection.OpenAsync(Ct);
+         foreach (var source in new[] { "[dbo].[ta_PushDevice]", "[dbo].[vi_PushDevice]" }) {
+            await using var command = new SqlCommand($"SELECT [cPushDeviceAppId] FROM {source} WHERE [cPushDeviceInstallId] = @install", connection);
+            command.Parameters.AddWithValue("@install", install);
+            Assert.Equal(appId, (string?)await command.ExecuteScalarAsync(Ct));
+         }
+      }
+
+      await using var db = _db.Context();
+      Assert.Equal(appId, (await db.ta_PushDevices.AsNoTracking().SingleAsync(x => x.cPushDeviceAppId == appId, Ct)).cPushDeviceAppId);
+      Assert.Equal(appId, (await db.vi_PushDevices.AsNoTracking().SingleAsync(x => x.cPushDeviceAppId == appId, Ct)).cPushDeviceAppId);
+      Assert.Equal("varchar(100)", db.Model.FindEntityType(typeof(ta_PushDevice))!.FindProperty(nameof(ta_PushDevice.cPushDeviceAppId))!.GetColumnType());
    }
 
    [Fact]
@@ -498,6 +624,7 @@ public sealed class PushIntegrationTests(SqlServerDatabase database) : IAsyncLif
       Assert.Equal("keeper", saved.UpdatedBy);
       Assert.Equal(1, h.Validator.Calls);
       Assert.Equal(1, h.Gate.Invalidations);
+      Assert.Equal(1, h.Gate.InvalidatedRevision);
 
       await using (var db = _db.Context()) {
          var stored = await db.ta_Metas.AsNoTracking().Where(x => x.cMetaKey.StartsWith("Em.Push.")).ToListAsync(Ct);

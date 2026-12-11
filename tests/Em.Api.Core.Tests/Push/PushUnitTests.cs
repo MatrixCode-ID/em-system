@@ -114,6 +114,18 @@ public sealed class PushUnitTests
       }));
    }
 
+   [Fact]
+   public async Task TransportRefusesAKeyOlderThanTheLastReset() {
+      // A send that still holds the removed or replaced key must not create its Firebase app again.
+      using var transport = new FirebasePushTransport(NullLogger<FirebasePushTransport>.Instance);
+      transport.Reset(5);
+      var message = new PushTransportMessage(new Dictionary<string, string> { ["title"] = "T" }, null, TimeSpan.FromMinutes(1));
+      var results = await transport.SendAsync(new PushCredentialMaterial(4, "{}", "demo-project"), message, ["a", "b"],
+         TestContext.Current.CancellationToken);
+      Assert.Equal(2, results.Count);
+      Assert.All(results, r => Assert.Equal(new PushTokenResult(PushTokenOutcome.Failed, FirebasePushTransport.ReplacedCredentialError), r));
+   }
+
    #endregion
 
    #region Key file and envelope

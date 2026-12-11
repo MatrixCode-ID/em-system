@@ -131,6 +131,39 @@ public sealed class UserDeviceIntegrationTests(SqlServerDatabase database) : IAs
    }
 
    [Fact]
+   public async Task SwitchUserFollowsTheRightsOfTheActiveAccount() {
+      // A debug token request carries no loaded rights; the check reads those of the account being acted as.
+      var user = await _db.AddUserAsync("switchtarget");
+      var holder = await _db.AddUserAsync("switchholder");
+      var expired = await _db.AddUserAsync("switchexpired");
+      var plain = await _db.AddUserAsync("switchplain");
+      var now = DateTime.Now;
+      await using (var db = _db.Context()) {
+         db.ta_UserClaims.Add(new ta_UserClaim {
+            cUserClaimId = Ulid.NewUlid().ToString(), cUserId = holder, cUserClaimName = UserManager.Key,
+            cUserClaimStart = now.AddDays(-1), cUserClaimExpiry = now.AddDays(1), datestamp = now
+         });
+         db.ta_UserClaims.Add(new ta_UserClaim {
+            cUserClaimId = Ulid.NewUlid().ToString(), cUserId = expired, cUserClaimName = UserManager.Key,
+            cUserClaimStart = now.AddDays(-10), cUserClaimExpiry = now.AddDays(-1), datestamp = now
+         });
+         await db.SaveChangesAsync(Ct);
+      }
+      ActionRequest ActingAs(string id) => new() { cUserId = id, Source = CallerSource.DebugToken, IsImpersonating = true };
+
+      Assert.Empty(await Credentials(ActingAs(holder)).GetMeta_UserDevices(user));
+      Assert.Equal(404, await StatusOf(() => Credentials(ActingAs(holder)).PostMeta_UserDeviceRevoke(
+         new UserDeviceRevoke { UserId = user, InstallId = Ulid.NewUlid().ToString() })));
+      foreach (var id in new[] { plain, expired }) {
+         Assert.Equal(403, await StatusOf(() => Credentials(ActingAs(id)).GetMeta_UserDevices(user)));
+         Assert.Equal(403, await StatusOf(() => Credentials(ActingAs(id)).PostMeta_UserDeviceRevoke(
+            new UserDeviceRevoke { UserId = user, InstallId = Ulid.NewUlid().ToString() })));
+      }
+      // An access token request is never re-read: its rights were loaded by the gate.
+      Assert.Equal(403, await StatusOf(() => Credentials(new ActionRequest { cUserId = holder, Source = CallerSource.AccessToken }).GetMeta_UserDevices(user)));
+   }
+
+   [Fact]
    public async Task SignInAndRenewalRecordTheClientAndRenewalKeepsOtherContent() {
       var user = await _db.AddUserAsync("signin");
       var install = Ulid.NewUlid().ToString();

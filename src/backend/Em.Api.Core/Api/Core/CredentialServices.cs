@@ -1109,12 +1109,13 @@ namespace Em.Api.Core
       // Who may see and remove devices, and of which account: a stored user only - a built-in system account has no
       // user row, and its sessions are not listed here. The debug bypass is the debug token acting as the debugger
       // account itself, as on the client (IsDebugBypass); a debug token acting as another account follows the rights
-      // of that account.
+      // of that account. Its rights are not loaded for a debug token request (only the access token path loads them),
+      // so they are read here; otherwise Switch User to a holder of User Manager Access would be refused while the
+      // client shows the Devices tab.
       private async Task<string> RequireDeviceTargetAsync(string? cUserId) {
          Request.RequireUserId();
          var debugger = Request.IsDebugRequest && Request.cUserId == Defaults.DebuggerUserId;
-         if (!Request.IsAdmin && !debugger &&
-             !Request.Claims.Any(c => string.Equals(c.Key, UserManagerClaim.Key, StringComparison.OrdinalIgnoreCase)))
+         if (!Request.IsAdmin && !debugger && !await HoldsUserManagerClaimAsync())
             throw new ActionException("Only a holder of User Manager Access may manage the devices of a user.", 403);
 
          var userId = (cUserId ?? "").Trim();
@@ -1124,6 +1125,14 @@ namespace Em.Api.Core
          if (!await ctx.ta_Users.AsNoTracking().AnyAsync(u => u.cUserId == userId, AbortToken))
             throw new ActionException($"User '{userId}' was not found.", 404);
          return userId;
+      }
+
+      private async Task<bool> HoldsUserManagerClaimAsync() {
+         static bool Holds(IEnumerable<ClaimAction> claims) =>
+            claims.Any(c => string.Equals(c.Key, UserManagerClaim.Key, StringComparison.OrdinalIgnoreCase));
+         if (Holds(Request.Claims)) return true;
+         if (!Request.IsDebugRequest) return false;
+         return Holds(await UserClaimLoader.LoadAsync(ctx, Request.cUserId!, await App.GetDateStampAsync(), AbortToken));
       }
 
       /// <inheritdoc />

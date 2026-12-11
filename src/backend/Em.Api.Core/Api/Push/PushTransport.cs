@@ -41,35 +41,45 @@ internal interface IPushTransport
    Task<IReadOnlyList<PushTokenResult>> SendAsync(PushCredentialMaterial credential, PushTransportMessage message, IReadOnlyList<string> tokens,
       CancellationToken ct);
 
-   /// <summary>Releases the Firebase app of the previous key after the key was changed or removed.</summary>
-   void Reset();
+   /// <summary>
+   /// Releases the Firebase app of the previous key after the key was changed or removed. From then on a key with a
+   /// revision below <paramref name="currentRevision"/> is refused instead of getting its app back.
+   /// </summary>
+   /// <param name="currentRevision">The stored revision after the change.</param>
+   void Reset(long currentRevision);
 }
 
 /// <summary>
 /// <see cref="IPushTransport"/> over the Firebase Admin SDK (FCM HTTP v1). One named <see cref="FirebaseApp"/> per key
 /// revision (<c>em-push-&lt;revision&gt;</c>), created when first needed and deleted when the key changes; the default
-/// instance is never used, so a host may keep its own.
+/// instance is never used, so a host may keep its own. A key older than the last <see cref="Reset"/> is refused with
+/// <see cref="ReplacedCredentialError"/>, so a send that still holds the old key cannot create its app again.
 /// </summary>
 internal sealed class FirebasePushTransport(ILogger<FirebasePushTransport> logger) : IPushTransport, IDisposable
 {
    /// <summary>Most tokens Firebase accepts in one multicast call.</summary>
    public const int MaxTokens = 500;
 
+   /// <summary>Error of every token sent with a key that was replaced or removed meanwhile.</summary>
+   public const string ReplacedCredentialError = "CREDENTIAL_REPLACED";
+
    private readonly object _gate = new();
    private FirebaseApp? _app;
    private long _revision = -1;
+   private long _minRevision = long.MinValue;
 
    public async Task<IReadOnlyList<PushTokenResult>> SendAsync(PushCredentialMaterial credential, PushTransportMessage message,
       IReadOnlyList<string> tokens, CancellationToken ct) {
       if (tokens.Count == 0) return [];
       if (tokens.Count > MaxTokens) throw new ArgumentException($"At most {MaxTokens} tokens per call.", nameof(tokens));
-      FirebaseMessaging messaging;
-      try { messaging = FirebaseMessaging.GetMessaging(App(credential)); }
+      FirebaseMessaging? messaging;
+      try { messaging = App(credential) is { } app ? FirebaseMessaging.GetMessaging(app) : null; }
       catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException) {
          // The key was checked when it was saved; reaching this means it was damaged afterwards.
          logger.LogError("The push service account key cannot be used ({Reason}).", ex.GetType().Name);
          return Same(tokens.Count, new PushTokenResult(PushTokenOutcome.Failed, "INVALID_CREDENTIAL"));
       }
+      if (messaging is null) return Same(tokens.Count, new PushTokenResult(PushTokenOutcome.Failed, ReplacedCredentialError));
       var multicast = new MulticastMessage {
          // Registration tokens are the device addresses the clients hand in; FIDs are reserved (address kind 2).
 #pragma warning disable CS0618 // MulticastMessage.Tokens is marked deprecated in favour of Fids, which are not supported yet.
@@ -96,18 +106,27 @@ internal sealed class FirebasePushTransport(ILogger<FirebasePushTransport> logge
       }
    }
 
-   public void Reset() {
+   public void Reset(long currentRevision) {
       lock (_gate) {
-         _app?.Delete();
-         _app = null;
-         _revision = -1;
+         _minRevision = Math.Max(_minRevision, currentRevision);
+         Release();
       }
    }
 
-   public void Dispose() => Reset();
+   public void Dispose() {
+      lock (_gate) Release();
+   }
 
-   private FirebaseApp App(PushCredentialMaterial credential) {
+   private void Release() {
+      _app?.Delete();
+      _app = null;
+      _revision = -1;
+   }
+
+   /// <summary>The app of <paramref name="credential"/>, or <c>null</c> when that key was replaced or removed.</summary>
+   private FirebaseApp? App(PushCredentialMaterial credential) {
       lock (_gate) {
+         if (credential.Revision < _minRevision) return null;
          if (_app is not null && _revision == credential.Revision) return _app;
          _app?.Delete();
          _app = null;

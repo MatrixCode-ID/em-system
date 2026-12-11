@@ -89,8 +89,12 @@ internal interface IPushGate
    /// <summary>The current state; the key is cached until <see cref="Invalidate"/>.</summary>
    Task<PushGateState> ReadAsync(CancellationToken ct);
 
-   /// <summary>Forgets the cached key after it was saved or removed, and releases what the transport built from it.</summary>
-   void Invalidate();
+   /// <summary>
+   /// Forgets the cached key after it was saved or removed, and releases what the transport built from it. Never
+   /// blocks: it is called on a request thread while the sender may be reading the key.
+   /// </summary>
+   /// <param name="revision">The stored revision after the change; a key with a lower revision is no longer used.</param>
+   void Invalidate(long revision);
 }
 
 /// <summary>
@@ -101,9 +105,11 @@ internal sealed class PushGate(FeatureServiceRegistry features, PushSettingsStor
    ILogger<PushGate> logger) : IPushGate
 {
    internal const string Feature = "Push";
+   // Serializes loading the key; Invalidate never takes it, so a request thread never waits for a load.
    private readonly SemaphoreSlim _lock = new(1, 1);
-   private bool _loaded;
-   private PushCredentialMaterial? _credential;
+   // Bumped by Invalidate; a loaded key is cached only for the version it was loaded under.
+   private long _version;
+   private CachedCredential? _cache;
 
    public async Task<PushGateState> ReadAsync(CancellationToken ct) {
       PushGateState state;
@@ -116,28 +122,31 @@ internal sealed class PushGate(FeatureServiceRegistry features, PushSettingsStor
       return state;
    }
 
-   public void Invalidate() {
-      _lock.Wait();
-      try { _loaded = false; _credential = null; }
-      finally { _lock.Release(); }
-      // The Firebase app of the old key is not needed any more.
-      transport.Reset();
+   public void Invalidate(long revision) {
+      Interlocked.Increment(ref _version);
+      // The Firebase app of the old key is not needed any more, and must not be created again for it.
+      transport.Reset(revision);
    }
 
    private async Task<PushCredentialMaterial?> CredentialAsync(CancellationToken ct) {
       await _lock.WaitAsync(ct);
       try {
-         if (_loaded) return _credential;
-         try { _credential = await store.LoadCredentialAsync(ct); }
+         var version = Interlocked.Read(ref _version);
+         if (_cache is { } cache && cache.Version == version) return cache.Credential;
+         PushCredentialMaterial? credential;
+         try { credential = await store.LoadCredentialAsync(ct); }
          catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException) {
             // Logged without the exception text of the payload; the key stays unusable until it is uploaded again.
             logger.LogError("The stored push service account key cannot be decrypted ({Reason}). Upload the key again.", ex.GetType().Name);
             runtime.ReportError("The stored service account key cannot be decrypted. Upload the key again.");
-            _credential = null;
+            credential = null;
          }
-         _loaded = true;
-         return _credential;
+         // Cached under the version read before loading: a change saved meanwhile makes the next read load again.
+         _cache = new CachedCredential(version, credential);
+         return credential;
       }
       finally { _lock.Release(); }
    }
+
+   private sealed record CachedCredential(long Version, PushCredentialMaterial? Credential);
 }

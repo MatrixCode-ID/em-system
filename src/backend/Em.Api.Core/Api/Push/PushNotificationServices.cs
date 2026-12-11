@@ -97,7 +97,7 @@ public sealed class PushNotificationServices : ServicesBase, IPushNotificationSe
       var account = PushServiceAccount.Parse(upload.Json);
       await _validator.ValidateAsync(account, upload.Json, AbortToken);
       var saved = await _settings.SaveAsync(account, upload.Json, upload.ExpectedRevision, Caller, AbortToken);
-      _gate.Invalidate();
+      _gate.Invalidate(saved.Revision);
       await AuditSystemAsync(SystemAuditCatalog.Push, "key", "key.saved", $"Saved the push service account key of project {account.ProjectId}", "settings",
          new { projectId = account.ProjectId, clientEmail = account.ClientEmail, privateKeyId = account.PrivateKeyId, revision = saved.Revision });
       return await StatusAsync(saved);
@@ -107,7 +107,7 @@ public sealed class PushNotificationServices : ServicesBase, IPushNotificationSe
    [PostAction(claim: IPushNotificationServices.ManagerClaim)]
    public async Task<PushStatusInfo> PostGetMeta_PushCredentialDelete(long expectedRevision) {
       var saved = await _settings.DeleteAsync(expectedRevision, Caller, AbortToken);
-      _gate.Invalidate();
+      _gate.Invalidate(saved.Revision);
       await AuditSystemAsync(SystemAuditCatalog.Push, "key", "key.removed", "Removed the push service account key", "settings", new { revision = saved.Revision });
       return await StatusAsync(saved);
    }
