@@ -83,17 +83,17 @@ namespace Em.Ui.Maui.Navigations
       private bool IsSkipped => Step.cApprovalRequestStepStage == ApprovalStepStatus.Skipped;
 
       /// <summary>The readable state of the step.</summary>
-      public string Status => IsSkipped ? "Skipped" : IsSigned ? "Signed" : IsRejected ? "Rejected" : IsMyTurn ? "Your turn" : "Waiting";
+      public string Status => IsSkipped ? "BYPASS" : IsSigned ? "Signed" : IsRejected ? "Rejected" : IsMyTurn ? "Your turn" : "Waiting";
 
       /// <summary>The state icon of the step.</summary>
-      public string Glyph => IsSkipped ? FontIcons.ArrowRight : IsSigned ? FontIcons.CircleCheck : IsRejected ? FontIcons.CircleXmark : IsMyTurn ? FontIcons.PenNib : FontIcons.Clock;
+      public string Glyph => IsSigned || IsSkipped ? FontIcons.CircleCheck : IsRejected ? FontIcons.CircleXmark : IsMyTurn ? FontIcons.PenNib : FontIcons.Clock;
 
       /// <summary>The primary signer and how many backups stand behind them.</summary>
       public string SignerName {
          get {
             var candidates = Detail.Candidates.Where(x => x.cApprovalRequestStepId == Step.cApprovalRequestStepId).ToArray();
             var primary = candidates.FirstOrDefault(x => !x.cApprovalRequestStepCandidateBackup);
-            if (IsSkipped) return $"No signer · passed over by the {Detail.Set?.Title ?? "alternate"} set";
+            if (IsSkipped) return "BYPASS";
             var name = primary is null ? "No signer" : _owner.UserName(primary.cUserId);
             var backups = candidates.Count(x => x.cApprovalRequestStepCandidateBackup);
             return backups > 0 ? $"{name} · {backups} backup{(backups > 1 ? "s" : "")}" : name;

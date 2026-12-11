@@ -232,8 +232,9 @@ var id = await engine.RequestAsync("Order", key, summary, subSummary, set: urgen
   skipped completes immediately. `SignImmediately` of DS applies to the first level that is not skipped.
 - The request stores its set in `cApprovalRequestSet` (NULL is the main set), also exposed by
   `vi_ApprovalRequestStatus`. Reinstate keeps the set of the voided request. `ApprovalRequestDetail.Set`
-  returns the set (name, title, description); viewers show an "{Title} set" chip and Skipped cards with
-  "Passed over by the {Title} set". MAUI shows skipped steps the same way.
+  returns the set (name, title, description); the module may use it. The viewer layout does not
+  change for a set: a set only changes who signs. A skipped step keeps its signer card, which reads **BYPASS**
+  (status and signer line) and never offers Sign or Reject; the signer total counts it as done. MAUI does the same.
 - `GetMeta_ApprovalSignerSettings` returns `AlternateSets` and `Alternates`;
   `PostMeta_ApprovalSignerSettingSets(name, settings, alternates)` saves the main set and replaces every
   alternate row in one transaction. The older `PostMeta_ApprovalSignerSettings` saves the main set only
