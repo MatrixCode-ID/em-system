@@ -365,6 +365,7 @@ namespace Em.Ui.Maui.Core
          // Android calls this again when it recreates the activity while the process lives on; the old host
          // must let go of the events and of the screen body first, since a view can have only one parent.
          (RootPage as SpaNavigationHost)?.Detach();
+         AbandonRequiredPermissionsScreen();
          var host = new SpaNavigationHost(this);
          RootPage = host;
 
@@ -381,7 +382,9 @@ namespace Em.Ui.Maui.Core
       // and this application has no DispatcherUnhandledException - so the exception is caught and shown here.
       private async Task ShowFirstScreenAsync() {
          try {
+            // Updates first, so an app that holds its users on the permission screen can still receive the fix.
             if (!await CheckForUpdatesAsync()) return;
+            if (!await EnsureRequiredPermissionsAsync()) return;
             if (IsDebugActive || IsSimulatingLogin && ActiveUser is not null) {
                // Debug mode skips the login screen, so no screen got the chance to choose its server. It is chosen
                // here, right before home stands up: the active connection is what opens the way to the claim catalog

@@ -36,6 +36,12 @@ public sealed class PushNotificationCenter : IPushTokenSource {
 
    internal int AccentColor { get; }
 
+   /// <summary>
+   /// Set when the host requires the notification permission through the permission screen, which then asks for it;
+   /// the request at start is skipped so the dialog does not appear twice.
+   /// </summary>
+   internal bool PermissionHandledByRequiredPermissions { get; set; }
+
    /// <summary>Last Firebase token known on this device, or <c>null</c> before Firebase has issued one.</summary>
    public string? Token => Preferences.Default.Get<string?>(TokenPreferenceKey, null);
 

@@ -110,8 +110,6 @@ public partial class EmApp {
    private void OnPushTapped(IReadOnlyDictionary<string, string> data) {
       var sessionUser = _pushRegistration?.SessionUserId;
       var tap = PushTapRouter.Decide(data, sessionUser);
-      // Without a navigation the tap only opens the app, which has already happened.
-      if (tap.Action == PushTapAction.OpenApp) return;
       if (tap.Action == PushTapAction.KeepForLater) {
          _pendingPushTap = data;
          return;
@@ -122,7 +120,7 @@ public partial class EmApp {
 
    /// <summary>
    /// Opens a notification tap that arrived before anyone was signed in, once home is shown for a new session. Kept
-   /// while there is still no session of a stored user; dropped when it is meant for another user.
+   /// while there is still no session of a stored user. A tap meant for another user leaves the app on home.
    /// </summary>
    internal Task RunPendingPushTapAsync() {
       if (_pendingPushTap is not { } data) return Task.CompletedTask;
@@ -133,27 +131,50 @@ public partial class EmApp {
    }
 
    // Only the navigation name and its argument reach the target screen; it loads its data with the user's own rights.
+   // Every tap that does not open its screen opens home instead: no navigation, a navigation that is not registered or
+   // that the user may not open, a refused move, and a tap meant for another user.
    private async Task OpenPushTapAsync(PushTap tap) {
       var name = tap.Navigation;
       try {
-         if (tap.Action == PushTapAction.OtherUser) {
-            _pushLogger?.LogInformation("A notification tap for another user was ignored.");
-            return;
+         switch (tap.Action) {
+            case PushTapAction.OpenApp:
+               await OpenHomeFromPushTapAsync();
+               return;
+            case PushTapAction.OtherUser:
+               _pushLogger?.LogInformation("A notification tap for another user opened home instead.");
+               await OpenHomeFromPushTapAsync();
+               return;
+            case PushTapAction.Navigate:
+               break;
+            default:
+               return;
          }
-         if (tap.Action != PushTapAction.Navigate) return;
          if (Navigations.FirstOrDefault(n => n.Name == name) is not { } navigation) {
-            _pushLogger?.LogInformation("A notification tap named the navigation '{Navigation}', which is not registered; it was ignored.", name);
+            _pushLogger?.LogInformation("A notification tap named the navigation '{Navigation}', which is not registered; home was opened.", name);
+            await OpenHomeFromPushTapAsync();
             return;
          }
          if (!CanOpen(navigation)) {
-            _pushLogger?.LogInformation("A notification tap named the navigation '{Navigation}', which the user cannot open; it was ignored.", name);
+            _pushLogger?.LogInformation("A notification tap named the navigation '{Navigation}', which the user cannot open; home was opened.", name);
+            await OpenHomeFromPushTapAsync();
             return;
          }
-         if (!await NavigateTo(navigation, tap.Argument))
-            _pushLogger?.LogInformation("Opening the navigation '{Navigation}' from a notification tap was refused.", name);
+         if (!await NavigateTo(navigation, tap.Argument)) {
+            _pushLogger?.LogInformation("Opening the navigation '{Navigation}' from a notification tap was refused; home was opened.", name);
+            await OpenHomeFromPushTapAsync();
+         }
       }
       catch (Exception ex) {
          _pushLogger?.LogWarning(ex, "Opening the navigation '{Navigation}' from a notification tap failed: {Message}", name, ex.Message);
       }
+   }
+
+   // Home only exists for someone signed in: before a session the login screen stays, and home follows the sign in as
+   // usual. A home that is already shown is left as it is.
+   private async Task OpenHomeFromPushTapAsync() {
+      // Nothing is shown yet while the app starts; its first screen decides between login and home.
+      if (ActiveUser is null || MainStack.Home is not { } home || MainStack.Current is null) return;
+      if (MainStack.Current == home) return;
+      await MainStack.NavigateHome();
    }
 }

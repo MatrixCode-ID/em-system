@@ -35,7 +35,9 @@ public sealed class PushNotificationOptions {
    /// <summary>
    /// Asks for the notification permission (Android 13 and later) when the app starts. Default
    /// <c>true</c>. Turn it off to ask at a better moment through
-   /// <see cref="Em.Ui.Maui.Push.PushNotificationCenter.RequestPermission"/>.
+   /// <see cref="Em.Ui.Maui.Push.PushNotificationCenter.RequestPermission"/>. Ignored when the host requires
+   /// <see cref="AppPermission.Notifications"/> through <see cref="EmAppBuilder.RequirePermissions"/>: the permission
+   /// screen asks for it instead.
    /// </summary>
    public bool RequestPermissionOnStart { get; set; } = true;
 

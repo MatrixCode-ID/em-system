@@ -166,5 +166,13 @@
       public const string Filter = "\uf0b0";
       /// <summary>A clipboard with a completed check.</summary>
       public const string ClipboardCheck = "\uf46c";
+      /// <summary>A shield marking permissions and protection.</summary>
+      public const string ShieldHalved = "\uf3ed";
+      /// <summary>A downward arrow into a tray, marking downloads and installed updates.</summary>
+      public const string Download = "\uf019";
+      /// <summary>A camera.</summary>
+      public const string Camera = "\uf030";
+      /// <summary>An open folder, marking access to files.</summary>
+      public const string FolderOpen = "\uf07c";
    }
 }

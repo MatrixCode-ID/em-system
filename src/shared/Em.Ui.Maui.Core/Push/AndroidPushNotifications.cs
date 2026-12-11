@@ -34,7 +34,8 @@ internal static class AndroidPushNotifications {
       builder.ConfigureLifecycleEvents(events => events.AddAndroid(android => android
          .OnCreate((activity, _) => {
             EnsureChannel(activity, center);
-            if (center.Options.RequestPermissionOnStart) RequestPermission(center, activity);
+            if (center.Options.RequestPermissionOnStart && !center.PermissionHandledByRequiredPermissions)
+               RequestPermission(center, activity);
             RefreshToken(center);
             HandleIntent(center, activity.Intent);
          })

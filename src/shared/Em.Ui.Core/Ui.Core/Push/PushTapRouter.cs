@@ -5,13 +5,19 @@ namespace Em.Ui.Core.Push;
 /// <summary>What the app does with a tap on a push notification.</summary>
 public enum PushTapAction
 {
-   /// <summary>The notification names no navigation: the tap only opens the app, which has already happened.</summary>
+   /// <summary>
+   /// The notification names no navigation: the tap opens the app's home screen when someone is signed in, and the
+   /// login screen otherwise.
+   /// </summary>
    OpenApp,
 
    /// <summary>No session of a stored user is active yet: the tap is kept and decided again when one starts.</summary>
    KeepForLater,
 
-   /// <summary>The notification is meant for another user than the one signed in: the tap is ignored.</summary>
+   /// <summary>
+   /// The notification is meant for another user than the one signed in: its screen is not opened, the app opens its
+   /// home screen instead.
+   /// </summary>
    OtherUser,
 
    /// <summary>Open the navigation <see cref="PushTap.Navigation"/> with <see cref="PushTap.Argument"/>.</summary>
@@ -36,9 +42,10 @@ public readonly record struct PushTap(PushTapAction Action, string Navigation = 
 public static class PushTapRouter
 {
    /// <summary>
-   /// Decides what a tap does. Without <see cref="PushDataKeys.Navigation"/> it only opens the app; without a session
-   /// it is kept for later; a tap naming another user than <paramref name="sessionUserId"/> is ignored; otherwise it
-   /// opens the navigation with <see cref="PushDataKeys.Argument"/>. A notification without
+   /// Decides what a tap does. Without <see cref="PushDataKeys.Navigation"/> it opens the app; without a session it is
+   /// kept for later; a tap naming another user than <paramref name="sessionUserId"/> does not open its screen;
+   /// otherwise it opens the navigation with <see cref="PushDataKeys.Argument"/>. The client opens its home screen for
+   /// every tap that does not end on its screen. A notification without
    /// <see cref="PushDataKeys.User"/> is taken as meant for the signed-in user.
    /// </summary>
    /// <param name="data">The data of the tapped notification.</param>

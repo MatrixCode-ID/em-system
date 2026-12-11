@@ -110,6 +110,7 @@ namespace Em.Ui.Maui.Core
          mauiBuilder.Services.AddSingleton<IEmAppUi>(this);
 
          ConfigurePushNotifications(mauiBuilder);
+         ConfigureRequiredPermissions(mauiBuilder);
          configure?.Invoke(mauiBuilder);
          return mauiBuilder.Build();
       }
@@ -205,6 +206,7 @@ namespace Em.Ui.Maui.Core
          pars.Navigations.EachOf(app.AddNavigation);
          InitPushNotifications(app, pars);
          InitDebugMode(app, pars);
+         InitRequiredPermissions(app, pars);
       }
 
       private static void InitDebugMode(EmApp app, EmAppBuilder pars) {
