@@ -67,7 +67,7 @@ solutions, tests and NuGet packaging are covered in [Build and packaging](build.
 | Guide | Covers |
 | --- | --- |
 | [Android updates](engine-android-updates.md) | Embedded release source, verified APK download, mandatory update gate and PackageInstaller |
-| [MAUI experience](engine-maui-experience.md) | Adaptive shell, My Tasks, catalogue search, fields, feedback and accessibility contracts |
+| [MAUI experience](engine-maui-experience.md) | Adaptive shell, My Tasks, catalogue search, fields, feedback, accessibility contracts and required permissions |
 | [Push notifications](engine-push-notifications.md) | Firebase Cloud Messaging on MAUI Android: token, channel, permission, display, automatic registration per signed-in user and tap navigation |
 
 ## Standards

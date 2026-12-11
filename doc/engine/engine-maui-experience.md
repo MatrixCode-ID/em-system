@@ -304,7 +304,56 @@ exit. Signer selection and account actions have explicit native buttons. These
 contracts still require device verification for TalkBack focus, actual hit bounds,
 large text, animation scale zero, IME and insets.
 
+### Required permissions
+
+A host can hold its users on a permission screen until the device permissions it needs are granted:
+
+```csharp
+builder.RequirePermissions(opt => opt
+   .Add(AppPermission.Notifications)
+   .Add(AppPermission.InstallPackages)
+   .Add(AppPermission.Camera, "Camera", "Scans the barcode on every carton."));
+```
+
+- **When.** The screen is shown before the login screen, right after the update check (an app that holds its users
+  can still receive a fixed version), and again whenever the app returns to the foreground with a permission missing,
+  whoever is signed in. It closes on its own once everything is granted. Back is refused; **Exit** closes the app.
+- **What is required** is exactly what the host adds: nothing is required by default, and a permission the host adds
+  later is required from that version on. Only the host calls `RequirePermissions`, once; modules do not.
+- **Allow and Open settings.** Each missing permission shows **Allow** while Android can still show its dialog, and
+  **Open settings** once it cannot: a permission without a dialog, or one the user refused twice ("Don't ask again").
+  The rule is `RequiredPermissionRule.Decide`. Settings opens the page of that permission for this app where Android
+  has one, otherwise the app details page. The screen checks again when the user comes back.
+- **The SYSTEM DEBUGGER of a debug build is never held** (`IsDebugBypass`). Simulate Login and real accounts are.
+- `EmApp.RequiredPermissions` lists what was set up and `EmApp.HasMissingRequiredPermissions` tells whether
+  something is missing right now. Titles and reasons default to English (`RequiredPermissionOptions.DefaultTitle`,
+  `DefaultReason`); `Add` takes the host's own, and `Title`/`Message` change the heading.
+
+| `AppPermission` | Granted when | Grant path | Manifest the host must declare |
+| --- | --- | --- | --- |
+| `Notifications` | notifications are enabled for the app (the runtime permission on Android 13+ and the app switch in Settings) | dialog on 13+, Settings when switched off or below 13 | nothing: the library declares `POST_NOTIFICATIONS` |
+| `InstallPackages` | "Install unknown apps" is allowed (Android 8+) | Settings only | nothing: the library declares `REQUEST_INSTALL_PACKAGES` |
+| `PreciseLocation` | fine location is granted; approximate alone is not enough; no background location | dialog | `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` |
+| `Camera` | the camera permission is granted | dialog | `CAMERA` |
+| `AllFiles` | "All files access" on Android 11+, read and write storage below | Settings on 11+, dialog below | `MANAGE_EXTERNAL_STORAGE`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` |
+
+A required permission the manifest does not declare can never be granted, so the app stops at startup with an
+error that names the missing declarations. The library does not declare location, camera or storage itself, so an
+app that does not require them does not ask for them.
+
+When `AppPermission.Notifications` is required, the permission screen asks for it and
+`PushNotificationOptions.RequestPermissionOnStart` is ignored, so the dialog does not appear twice (except for the
+SYSTEM DEBUGGER, who is not held and keeps the start request).
+
+Google Play refuses "All files access" for most apps, and asks for a justification of "Install unknown apps"; these
+two suit apps distributed by other means. The engine itself does not enforce any store policy.
+
 ## Maintainer notes
+
+Required permissions (11 December 2026): `RequiredPermissionRule` and `RequiredPermissionOptions` are covered by
+console tests in `Em.Ui.Core.Tests` (linked source); the Android checks, the dialogs, the Settings pages and the
+screen itself were not verified on a device or emulator in that change.
+
 
 On 27 October 2026, independent compilation of the controls and 80 UI core,
 319 WPF core, 20 source-linked mobile logic and 34 source/contrast checks passed

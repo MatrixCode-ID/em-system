@@ -336,7 +336,7 @@ permission is requested. Without `google-services.json` Firebase does not start 
 | `ChannelDescription` | empty | Channel description in the same settings. |
 | `SmallIconName` | `em_notification` | Drawable for the status bar icon: a white glyph on transparent. The library carries a bell under this name; a host may supply its own drawable under another name, or under the same name to replace it. |
 | `AccentColor` | primary colour of the light branding theme | Accent colour of notifications the app builds. |
-| `RequestPermissionOnStart` | `true` | Ask for the notification permission (Android 13 and later) when the main activity is created. |
+| `RequestPermissionOnStart` | `true` | Ask for the notification permission (Android 13 and later) when the main activity is created. Ignored when the host requires `AppPermission.Notifications` through `RequirePermissions`: the [permission screen](engine-maui-experience.md#required-permissions) asks instead. |
 | `ShowWhenForeground` | `true` | Show a notification for a message that arrives while the app is open. When `false`, the message only raises `MessageReceived`. |
 
 The channel id is fixed: `em_default` (`PushNotificationCenter.ChannelId`).
@@ -393,13 +393,16 @@ MAUI has no Switch User. If one is added, it must end the session through the sa
 
 A tap is decided by `PushTapRouter.Decide` (`Em.Ui.Core`), the same rule on every client:
 
-- Without `em.nav` the tap only opens the app.
+- Without `em.nav` the tap opens home when someone is signed in; before sign in the login screen stays and home
+  follows the sign in as usual.
 - Without a session of a stored user (nobody signed in yet, or a built-in system account) the tap is kept and
   decided again once home is shown after the next sign in.
-- When `em.user` names another user than the signed-in one, the tap is ignored.
+- When `em.user` names another user than the signed-in one, the notification's screen is not opened; home is opened
+  instead. A kept tap that turns out to be for another user after sign in leaves the app on home.
 - A notification without `em.user` is taken as meant for the signed-in user.
 - Otherwise the app opens the navigation `em.nav` with `em.arg` (`NavigateTo`), if it is registered and the user may
-  open it (`CanOpen`); if not, the tap is ignored and logged.
+  open it (`CanOpen`); if the navigation is not registered, the user may not open it, or the move is refused, home
+  is opened instead and the reason is logged.
 
 **Only the navigation name and its text argument reach the target screen. The screen loads its data through the
 API with the rights of the signed-in user, and never takes data from the notification content.** The app does not
