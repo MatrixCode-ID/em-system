@@ -108,14 +108,16 @@ public partial class EmApp {
    }
 
    private void OnPushTapped(IReadOnlyDictionary<string, string> data) {
+      var sessionUser = _pushRegistration?.SessionUserId;
+      var tap = PushTapRouter.Decide(data, sessionUser);
       // Without a navigation the tap only opens the app, which has already happened.
-      if (!data.TryGetValue(PushDataKeys.Navigation, out var navigation) || string.IsNullOrWhiteSpace(navigation)) return;
-      if (_pushRegistration?.SessionUserId is not { } sessionUser) {
+      if (tap.Action == PushTapAction.OpenApp) return;
+      if (tap.Action == PushTapAction.KeepForLater) {
          _pendingPushTap = data;
          return;
       }
       _pendingPushTap = null;
-      _ = OpenPushTapAsync(data, sessionUser);
+      _ = OpenPushTapAsync(tap);
    }
 
    /// <summary>
@@ -124,18 +126,21 @@ public partial class EmApp {
    /// </summary>
    internal Task RunPendingPushTapAsync() {
       if (_pendingPushTap is not { } data) return Task.CompletedTask;
-      if (_pushRegistration?.SessionUserId is not { } sessionUser) return Task.CompletedTask;
+      var tap = PushTapRouter.Decide(data, _pushRegistration?.SessionUserId);
+      if (tap.Action == PushTapAction.KeepForLater) return Task.CompletedTask;
       _pendingPushTap = null;
-      return OpenPushTapAsync(data, sessionUser);
+      return OpenPushTapAsync(tap);
    }
 
-   private async Task OpenPushTapAsync(IReadOnlyDictionary<string, string> data, string sessionUser) {
-      var name = data.GetValueOrDefault(PushDataKeys.Navigation) ?? "";
+   // Only the navigation name and its argument reach the target screen; it loads its data with the user's own rights.
+   private async Task OpenPushTapAsync(PushTap tap) {
+      var name = tap.Navigation;
       try {
-         if (data.GetValueOrDefault(PushDataKeys.User) is { Length: > 0 } target && !string.Equals(target, sessionUser, StringComparison.Ordinal)) {
+         if (tap.Action == PushTapAction.OtherUser) {
             _pushLogger?.LogInformation("A notification tap for another user was ignored.");
             return;
          }
+         if (tap.Action != PushTapAction.Navigate) return;
          if (Navigations.FirstOrDefault(n => n.Name == name) is not { } navigation) {
             _pushLogger?.LogInformation("A notification tap named the navigation '{Navigation}', which is not registered; it was ignored.", name);
             return;
@@ -144,8 +149,7 @@ public partial class EmApp {
             _pushLogger?.LogInformation("A notification tap named the navigation '{Navigation}', which the user cannot open; it was ignored.", name);
             return;
          }
-         var argument = data.GetValueOrDefault(PushDataKeys.Argument);
-         if (!await NavigateTo(navigation, string.IsNullOrEmpty(argument) ? null : argument))
+         if (!await NavigateTo(navigation, tap.Argument))
             _pushLogger?.LogInformation("Opening the navigation '{Navigation}' from a notification tap was refused.", name);
       }
       catch (Exception ex) {
