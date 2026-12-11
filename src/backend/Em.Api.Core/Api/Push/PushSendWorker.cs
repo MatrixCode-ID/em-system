@@ -58,13 +58,23 @@ internal sealed class PushSendWorker(PushQueue queue, IPushGate gate, PushDelive
       catch (Exception ex) { logger.LogWarning(ex, "Reading the push notification state failed."); }
    }
 
+   /// <summary>
+   /// Sends a message for one user, or for one device when <see cref="PushQueueEntry.DeviceId"/> is set. A device
+   /// removed, or registered by another user, after the message was queued is not sent to: the history row is failed
+   /// with no device, so a message never reaches another user than the one it was queued for.
+   /// </summary>
    private async Task UserAsync(PushQueueEntry entry, CancellationToken ct) {
       var userId = entry.UserId!;
-      var devices = await delivery.DevicesOfUserAsync(userId, ct);
+      List<PushTarget> devices;
       string account;
-      await using (var db = await factory.CreateDbContextAsync(ct))
+      await using (var db = await factory.CreateDbContextAsync(ct)) {
+         devices = entry.DeviceId is { } deviceId
+            ? await PushDelivery.Targets(db, db.ta_PushDevices.Where(x => x.cPushDeviceId == deviceId && x.cUserId == userId)).ToListAsync(ct)
+            : await PushDelivery.Targets(db, db.ta_PushDevices.Where(x => x.cUserId == userId)).ToListAsync(ct);
          account = await db.ta_Users.Where(x => x.cUserId == userId).Select(x => x.cUserAccount).SingleOrDefaultAsync(ct) ?? userId;
-      var row = PushHistoryWriter.Row(entry, account, userId);
+      }
+      var target = entry.DeviceId is not null && devices.Count == 1 ? PushDispatcher.DeviceTarget(devices[0]) : account;
+      var row = PushHistoryWriter.Row(entry, target, userId);
       row.cPushMessageDeviceCount = devices.Count;
       var state = await gate.ReadAsync(ct);
       if (state.Credential is null) {

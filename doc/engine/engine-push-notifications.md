@@ -5,8 +5,8 @@ everything on the device: the Firebase messaging service, the notification chann
 the device token, showing notifications and reporting taps. A host only turns it on and supplies its Firebase
 project file.
 
-Sending notifications (storing device tokens on the server and calling the FCM HTTP v1 API) is not part of this
-feature yet.
+Sending from the API is turned on with `builder.AddPushNotifications()`; host code sends through `IPushNotification`
+(see [Sending from host code](#sending-from-host-code)).
 
 ## Requirements
 
@@ -71,6 +71,82 @@ Every event is raised on the UI thread.
 | `Tapped` | The user opened the app from a notification; receives the message's data fields. A tap that started the app is held and delivered to the first subscriber. |
 | `RequestPermission()` | Ask for the notification permission at a moment the app chooses. |
 | `RefreshToken()` | Ask Firebase for the current token; `TokenChanged` follows when it differs. |
+
+## Sending from host code
+
+On the API, `builder.AddPushNotifications()` also registers `IPushNotification` (namespace `Em.Api.Core.Push`), an
+in-process service for host code: an approval hook, a scheduled job, a module action. It names no claim; the code
+that calls it decides who may trigger a message. Get it from DI:
+
+```csharp
+var push = services.GetRequiredService<IPushNotification>();
+```
+
+Every method validates the message, copies it into the in-memory send queue and returns at once. The background
+worker sends it, retries temporary failures, removes tokens Firebase no longer knows and writes the history shown in
+Push Notification Manager. Nothing waits for Firebase, and the queue is lost when the API restarts.
+
+```csharp
+// One user, or several users (one message per user; empty and duplicate ids are ignored).
+push.SendMessage(userId, "Your order 42 is ready.");
+push.SendMessage(new[] { managerId, assistantId }, "Approval needed", "Order 42 waits for your signature.");
+
+// One registered device (the id listed in Push Notification Manager).
+push.SendDeviceMessage(deviceId, "Test", "Hello from the server.");
+
+// Every registered device.
+push.Broadcast("Maintenance", "The system restarts at 22:00.");
+
+// With tap navigation, a tag and the source shown in the history.
+await push.SendMessageAsync(userId, new PushNotification {
+   Title = "Approval needed",
+   Body = "Order 42 waits for your signature.",
+   Navigation = "orders.editor",   // navigation name the app opens on tap
+   NavigationArgument = "42",      // interpreted by that navigation
+   Tag = "order-42",               // a newer message with the same tag replaces this one on the device
+   Source = "Orders"               // shown in the history; at most 100 characters
+}, ct);
+```
+
+Each of `SendMessage` (one user id or a `string[]`), `SendDeviceMessage` and `Broadcast` has three shapes:
+the message only, a title and the message, or a `PushNotification`; each has an `Async` twin taking a
+`CancellationToken`.
+
+| Case | Synchronous methods | `Async` methods |
+| --- | --- | --- |
+| Queued | `true` | completes |
+| Queue full (`QueueCapacity`) | `false`; the message is dropped and counted | `InvalidOperationException` |
+| Another broadcast is queued or being sent (started from host code or from the manager) | `Broadcast` returns `false` | `BroadcastAsync` throws `InvalidOperationException` |
+| Device id not registered | `KeyNotFoundException` | `KeyNotFoundException` |
+| Empty id or message, too long title, reserved data key, payload over 4 KB | `ArgumentException` | `ArgumentException` |
+
+For several users, `false` (or the exception) means at least one user's message was dropped; the others were queued.
+
+Defaults:
+
+- **Title.** A missing or blank title becomes `IPushNotification.DefaultTitle`: the host application name
+  (`builder.ApplicationName`, by default the entry assembly name), cut to 255 characters, or `Notification` when that
+  name is blank. Set `builder.ApplicationName` in `Program.cs` to the name users know; it is read when the service is
+  first used, so it may be set before or after `AddPushNotifications()`.
+- **Source.** A missing or blank `Source` becomes `Host` (`IPushNotification.DefaultSource`). For a broadcast, the
+  source is also shown as the account that started it.
+- The caller's `PushNotification` object is never changed.
+
+Behaviour worth knowing:
+
+- A user without a registered device is not reached; the history shows the message as failed with no device.
+- A device message is read against the database when called (unknown id: `KeyNotFoundException`). When the device is
+  removed, or registered by another user, before the worker sends it, it is not sent; the history shows it as failed.
+- Only one broadcast exists at a time, shared with Push Notification Manager. It is sent page by page to the devices
+  registered when it runs.
+- While the service is switched off or no service account key is stored, queued messages are written to the
+  history as skipped.
+- Host sends are not written to the audit log (manager sends are); audit them in the calling code when needed.
+- Keep confidential content out of the message: send an id and let the app load the details through the API, with
+  the signed-in user's rights, after the tap.
+
+`IPushNotificationSender` (`TrySendToUser`, `TrySendToUsers`, `SendToUserAsync`) stays available for modules and
+uses the same queue; it does not fill a default title or source.
 
 ## Message format
 

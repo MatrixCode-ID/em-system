@@ -71,8 +71,11 @@ internal sealed class PushNotificationSender(PushQueue queue, PushRuntime runtim
       return Task.CompletedTask;
    }
 
-   private bool Enqueue(string userId, PushNotification notification) {
-      if (queue.TryEnqueue(PushQueueEntry.ForUser(userId, notification))) {
+   private bool Enqueue(string userId, PushNotification notification) => Enqueue(PushQueueEntry.ForUser(userId, notification));
+
+   /// <summary>Queues a prepared entry; counts it, or counts it as dropped and warns at most once a minute when the queue is full.</summary>
+   internal bool Enqueue(PushQueueEntry entry) {
+      if (queue.TryEnqueue(entry)) {
          runtime.CountEnqueued();
          return true;
       }

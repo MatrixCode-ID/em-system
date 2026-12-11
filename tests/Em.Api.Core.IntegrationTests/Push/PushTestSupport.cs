@@ -254,7 +254,11 @@ internal sealed class PushHarness
       Queue = new PushQueue(Options);
       Delivery = new PushDelivery(Transport, db.Factory, Runtime, NullLogger<PushDelivery>.Instance) { RetryDelay = TimeSpan.FromMilliseconds(1) };
       History = new PushHistoryWriter(historyFactory ?? db.Factory, NullLogger<PushHistoryWriter>.Instance);
-      Dispatcher = new PushDispatcher(db.Factory, Gate, Queue, Delivery, History, Runtime);
+      Devices = new PushDeviceDirectory(db.Factory);
+      Broadcaster = new PushBroadcaster(Queue, Runtime, Devices);
+      Dispatcher = new PushDispatcher(db.Factory, Gate, Broadcaster, Delivery, History, Runtime);
+      Sender = new PushNotificationSender(Queue, Runtime, NullLogger<PushNotificationSender>.Instance);
+      Notifier = new PushNotifier(Sender, Devices, Broadcaster, "Test App");
       Settings = new PushSettingsStore(db.Factory);
       Worker = new PushSendWorker(Queue, Gate, Delivery, History, Runtime, db.Factory, NullLogger<PushSendWorker>.Instance);
       App = TestEmApp.ForCore(db);
@@ -269,7 +273,11 @@ internal sealed class PushHarness
    public FakeValidator Validator { get; } = new();
    public PushDelivery Delivery { get; }
    public PushHistoryWriter History { get; }
+   public PushDeviceDirectory Devices { get; }
+   public PushBroadcaster Broadcaster { get; }
    public PushDispatcher Dispatcher { get; }
+   public PushNotificationSender Sender { get; }
+   public IPushNotification Notifier { get; }
    public PushSettingsStore Settings { get; }
    public PushSendWorker Worker { get; }
    public EmApp App { get; }

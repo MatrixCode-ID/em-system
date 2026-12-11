@@ -8,7 +8,7 @@ namespace Em.Api.Core.Push;
 /// Sending from Push Notification Manager: one device or one user now, bypassing the queue, with the result per
 /// device; every device through a single broadcast entry in the queue.
 /// </summary>
-internal sealed class PushDispatcher(IDbContextFactory<ApiCoreContext> factory, IPushGate gate, PushQueue queue, PushDelivery delivery,
+internal sealed class PushDispatcher(IDbContextFactory<ApiCoreContext> factory, IPushGate gate, PushBroadcaster broadcaster, PushDelivery delivery,
    PushHistoryWriter history, PushRuntime runtime)
 {
    /// <summary>Target text of a broadcast in the queue and the history.</summary>
@@ -21,9 +21,8 @@ internal sealed class PushDispatcher(IDbContextFactory<ApiCoreContext> factory, 
       await using (var db = await factory.CreateDbContextAsync(ct))
          device = await PushDelivery.Targets(db, db.ta_PushDevices.Where(x => x.cPushDeviceId == deviceId)).SingleOrDefaultAsync(ct)
             ?? throw new ActionException("The push device was not found.", 404);
-      var entry = Entry(notification, PushTargetKind.Device, device.UserId);
-      var target = device.DeviceName.Length == 0 ? device.Account : $"{device.Account} · {device.DeviceName}";
-      return await SendNowAsync(entry, target, device.UserId, [device], ct);
+      var entry = PushQueueEntry.From(notification, PushTargetKind.Device, device.UserId, device.DeviceId);
+      return await SendNowAsync(entry, DeviceTarget(device), device.UserId, [device], ct);
    }
 
    /// <summary>Sends to every device of one user now.</summary>
@@ -34,40 +33,24 @@ internal sealed class PushDispatcher(IDbContextFactory<ApiCoreContext> factory, 
          account = await db.ta_Users.Where(x => x.cUserId == userId).Select(x => x.cUserAccount).SingleOrDefaultAsync(ct)
             ?? throw new ActionException("The user was not found.", 404);
       var devices = await delivery.DevicesOfUserAsync(userId, ct);
-      return await SendNowAsync(Entry(notification, PushTargetKind.User, userId), account, userId, devices, ct);
+      return await SendNowAsync(PushQueueEntry.From(notification, PushTargetKind.User, userId), account, userId, devices, ct);
    }
 
    /// <summary>Queues one message for every registered device.</summary>
    /// <exception cref="ActionException">409 while another broadcast is queued or running; 503 when the queue is full.</exception>
    public async Task<PushBroadcastQueued> QueueBroadcastAsync(PushNotification notification, string startedBy, CancellationToken ct) {
-      var entry = new PushQueueEntry {
-         Source = notification.Source ?? "", TargetKind = PushTargetKind.AllDevices, Title = notification.Title, Body = notification.Body,
-         StartedBy = startedBy
+      var entry = PushQueueEntry.From(notification, PushTargetKind.AllDevices, null, startedBy: startedBy);
+      var result = await broadcaster.TryQueueAsync(entry, ct);
+      return result.Status switch {
+         PushBroadcastStatus.Busy => throw new ActionException(PushBroadcaster.BusyMessage, 409),
+         PushBroadcastStatus.QueueFull => throw new ActionException("The push queue is full. Try again later.", 503),
+         _ => new PushBroadcastQueued { MessageId = result.MessageId, Users = result.Users, Devices = result.Devices }
       };
-      if (!queue.TryReserveBroadcast(entry.MessageId))
-         throw new ActionException("A message for every device is already queued or being sent. Wait until it has finished.", 409);
-      try {
-         int devices, users;
-         await using (var db = await factory.CreateDbContextAsync(ct)) {
-            devices = await db.ta_PushDevices.CountAsync(ct);
-            users = await db.ta_PushDevices.Select(x => x.cUserId).Distinct().CountAsync(ct);
-         }
-         runtime.SetBroadcast(new PushBroadcastSummary {
-            MessageId = entry.MessageId, StartedBy = startedBy, QueuedAtUtc = entry.QueuedAtUtc, Users = users, Devices = devices
-         });
-         if (!queue.TryEnqueue(entry)) {
-            runtime.CountDropped();
-            throw new ActionException("The push queue is full. Try again later.", 503);
-         }
-         runtime.CountEnqueued();
-         return new PushBroadcastQueued { MessageId = entry.MessageId, Users = users, Devices = devices };
-      }
-      catch {
-         queue.ReleaseBroadcast(entry.MessageId);
-         runtime.UpdateBroadcast(entry.MessageId, s => s.FinishedAtUtc = DateTime.UtcNow);
-         throw;
-      }
    }
+
+   /// <summary>Target text of one device in the queue and the history: the account, then the device name.</summary>
+   internal static string DeviceTarget(PushTarget device) =>
+      device.DeviceName.Length == 0 ? device.Account : $"{device.Account} · {device.DeviceName}";
 
    private async Task<PushSendReport> SendNowAsync(PushQueueEntry entry, string target, string userId, IReadOnlyList<PushTarget> devices,
       CancellationToken ct) {
@@ -95,8 +78,4 @@ internal sealed class PushDispatcher(IDbContextFactory<ApiCoreContext> factory, 
       })];
       return report;
    }
-
-   private static PushQueueEntry Entry(PushNotification notification, PushTargetKind kind, string userId) => new() {
-      Source = notification.Source ?? "", TargetKind = kind, UserId = userId, Title = notification.Title, Body = notification.Body
-   };
 }

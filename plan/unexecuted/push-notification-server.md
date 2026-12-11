@@ -3,6 +3,8 @@
 Status: **sedang dieksekusi**. Semua keputusan final (pengguna, 2026-12-11). Mockup UI
 `doc/design/PushNotificationManager.figcraft` dibuat 2026-12-11 dan **disetujui pengguna pada 11 Desember 2026**
 ("Ya, setujui mockup"); UI asli mengikutinya 1:1 (keputusan 17).
+Tambahan cakupan atas permintaan pengguna pada 11 Desember 2026: service host `IPushNotification` (di dalam proses,
+tanpa claim) untuk mengirim dari kode host ke user, beberapa user, satu perangkat dan semua perangkat.
 Dibuat: 2026-12-11.
 Repo: `em-system` (engine). Branch kerja: `work-bench`.
 

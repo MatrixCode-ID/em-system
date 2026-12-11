@@ -13,7 +13,8 @@ public partial class EmAppBuilder
 
    /// <summary>
    /// Turns on push notifications through Firebase Cloud Messaging: device registration for signed-in users,
-   /// <see cref="IPushNotificationSender"/> for modules, the Push Notification Manager actions of
+   /// <see cref="IPushNotificationSender"/> for modules, <see cref="IPushNotification"/> for host code (users, one device or
+   /// every device; the default title is <see cref="ApplicationName"/>), the Push Notification Manager actions of
    /// <see cref="IPushNotificationServices"/>, the runtime service switch, the background sender, and cleanup of
    /// inactive devices and old history.
    /// </summary>
@@ -42,8 +43,14 @@ public partial class EmAppBuilder
       Services.AddSingleton<IPushTransport, FirebasePushTransport>();
       Services.AddSingleton<PushDelivery>();
       Services.AddSingleton<PushHistoryWriter>();
+      Services.AddSingleton<IPushDeviceDirectory, PushDeviceDirectory>();
+      Services.AddSingleton<PushBroadcaster>();
       Services.AddSingleton<PushDispatcher>();
-      Services.AddSingleton<IPushNotificationSender, PushNotificationSender>();
+      Services.AddSingleton<PushNotificationSender>();
+      Services.AddSingleton<IPushNotificationSender>(sp => sp.GetRequiredService<PushNotificationSender>());
+      // ApplicationName is read when the service is first resolved, so a host may set it after this call.
+      Services.AddSingleton<IPushNotification>(sp => new PushNotifier(sp.GetRequiredService<PushNotificationSender>(),
+         sp.GetRequiredService<IPushDeviceDirectory>(), sp.GetRequiredService<PushBroadcaster>(), ApplicationName));
       // Joins push registrations into the User Editor's device list and removes them with a device.
       Services.AddSingleton<IUserDeviceSource, PushUserDeviceSource>();
       // Registration needs no claim (a session of a stored user is enough); every manager action names its claim.

@@ -10,8 +10,10 @@ internal sealed class PushQueueEntry
    public DateTime QueuedAtUtc { get; init; } = DateTime.UtcNow;
    public string Source { get; init; } = "";
    public PushTargetKind TargetKind { get; init; } = PushTargetKind.User;
-   /// <summary>Target user of a user message; <c>null</c> for a broadcast.</summary>
+   /// <summary>Target user of a user message, or owner of the device of a device message; <c>null</c> for a broadcast.</summary>
    public string? UserId { get; init; }
+   /// <summary>Target device of a device message; <c>null</c> otherwise.</summary>
+   public string? DeviceId { get; init; }
    public string Title { get; init; } = "";
    public string Body { get; init; } = "";
    public string? Navigation { get; init; }
@@ -22,8 +24,16 @@ internal sealed class PushQueueEntry
    public string? StartedBy { get; init; }
 
    /// <summary>Copies a module's notification for one user; the caller may change its object afterwards.</summary>
-   public static PushQueueEntry ForUser(string userId, PushNotification notification) => new() {
-      Source = (notification.Source ?? "").Trim(), TargetKind = PushTargetKind.User, UserId = userId,
+   public static PushQueueEntry ForUser(string userId, PushNotification notification) => From(notification, PushTargetKind.User, userId);
+
+   /// <summary>Copies <paramref name="notification"/> for any target; the caller may change its object afterwards.</summary>
+   /// <param name="notification">The validated notification.</param>
+   /// <param name="kind">Who the message goes to.</param>
+   /// <param name="userId">Target user, or owner of <paramref name="deviceId"/>; <c>null</c> for a broadcast.</param>
+   /// <param name="deviceId">Target device of a device message.</param>
+   /// <param name="startedBy">Account or source that started a broadcast.</param>
+   public static PushQueueEntry From(PushNotification notification, PushTargetKind kind, string? userId, string? deviceId = null, string? startedBy = null) => new() {
+      Source = (notification.Source ?? "").Trim(), TargetKind = kind, UserId = userId, DeviceId = deviceId, StartedBy = startedBy,
       Title = notification.Title, Body = notification.Body, Navigation = Blank(notification.Navigation),
       NavigationArgument = Blank(notification.NavigationArgument), Tag = Blank(notification.Tag),
       Data = new Dictionary<string, string>(notification.Data, StringComparer.Ordinal)
