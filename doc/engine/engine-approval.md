@@ -383,8 +383,12 @@ await engine.LinkAttachmentAsync(new ApprovalAttachmentLink(requestId, "orders-f
 
 MY TASKS groups waiting requests by `(kind, name)`. Data counts use the root's decision check; System
 counts use candidates of active steps. Opening a group resolves its registered wrapper, with an engine-editor fallback. Counts disappear when
-the request is decided. Escalation, quorum, email delivery by the engine, push notifications to
-mobile devices and physical-document approval are outside this implementation.
+the request is decided. Escalation, quorum, email delivery by the engine and physical-document approval are
+outside this implementation. The approval engine sends no push notifications and has no hook for them: a host
+that wants to notify signers or requesters writes the trigger in its own code and sends through
+`IPushNotification` (see [Sending from host code](engine-push-notifications.md#sending-from-host-code)), for
+example with a navigation that opens the request; the opened screen loads the request with the signed-in user's
+rights.
 
 ## Verification
 

@@ -1,6 +1,6 @@
 # Plan — Push notification per user (server, MAUI, manager)
 
-Status: **sedang dieksekusi**. Semua keputusan final (pengguna, 2026-12-11). Mockup UI
+Status: **sudah dieksekusi** 11 Desember 2026 — laporan di bagian 9. Semua keputusan final (pengguna, 2026-12-11). Mockup UI
 `doc/design/PushNotificationManager.figcraft` dibuat 2026-12-11 dan **disetujui pengguna pada 11 Desember 2026**
 ("Ya, setujui mockup"); UI asli mengikutinya 1:1 (keputusan 17).
 Tambahan cakupan atas permintaan pengguna pada 11 Desember 2026: service host `IPushNotification` (di dalam proses,
@@ -466,3 +466,252 @@ Setiap langkah A–G dan I ditutup build yang relevan dan satu commit lokal di `
 - **Agen notifikasi desktop** (penerima push di Windows saat aplikasi desktop tertutup, kanal SSE, toast) dan
   **link aplikasi yang bisa dibagikan** (`/open/<tujuan>/<id>`, scheme khusus, App Links Android): masih ide,
   menjadi plan terpisah. Data push di plan ini tetap memakai kunci `em.nav`/`em.arg`.
+
+## 9. Laporan eksekusi (2026-12-11)
+
+Semua langkah 0–I dikerjakan di `work-bench`, tanpa push. Kode A–G2 ditulis dulu, baru tes, review, perbaikan,
+smoke, uji GUI dan dokumen. Sesi samping yang sebelumnya mulai mengeksekusi plan ini dihentikan atas permintaan
+pengguna; pekerjaan dilanjutkan dan diselesaikan di sesi manager (satu sesi eksekusi).
+
+### Commit
+
+| Commit | Isi |
+| --- | --- |
+| `64705d4` | Skema MSSQL + MySQL: perangkat dan riwayat pesan (A) |
+| `d713ae0` | Kontrak, model dan kunci data (B) |
+| `aa6234d` | Backend inti tanpa transport (C) |
+| `22980f8` | Header plan: mockup disetujui pengguna |
+| `e2e0bbf` | Transport FirebaseAdmin, worker, antrean, riwayat, kirim dari manager (D) |
+| `118943d` | Client registrasi: proxy, identitas klien, kaitan sesi MAUI (E) |
+| `3cda2d6` | Push Notification Manager WPF (F) |
+| `5c01fdc` | Host contoh `Em.Api` (G) |
+| `bb31d97` | Info perangkat sesi dan tab Devices (G2) |
+| `64a9d3d` | Perbaikan debug bypass aksi perangkat; keputusan tap dipindah ke `PushTapRouter` (H) |
+| `e061d89` | Tes push (H) |
+| `b67b35b` | Perbaikan temuan review API: mapping app id, hak Switch User, kunci usang, broadcast tersangkut (H) |
+| `0f4d3ed` | Perbaikan race registrasi antara sign out dan sign in berikutnya (H) |
+| `3c30866` | UI manager diselaraskan dengan mockup setelah uji GUI |
+| `86c77d9` | `IPushNotification` untuk kode host (tambahan cakupan) |
+| commit penutup | Guide, release note, catatan `CLAUDE.md`, laporan ini, plan dipindah ke `plan/executed/` (I) |
+
+### Hasil verifikasi (RunBay, app `em-system`, folder action *Push Notifications*)
+
+| Pemeriksaan | Hasil | Run |
+| --- | --- | --- |
+| Pasang skema MSSQL (A), SQL Server lokal saja | lulus | `20261211-053933-install-push-sql-6804` |
+| Build backend B, C, D | lulus | `…054212-build-push-backend-dca4`, `…055121-…-5d96`, `…055622-…-babc` |
+| Build client C, E, F | lulus (E: run pertama gagal karena ambiguitas `TaskCompletionSource`, diperbaiki) | `…055135-build-push-clients-6c5f`, `…060336-…-e37f` (gagal), `…060415-…-e78d`, `…060501-…-445d`, `…062452-…-adb6` |
+| Build G dan G2 | lulus | `…062720-build-push-backend-edea`, `…062738-build-push-clients-5ed0`, `…063458-build-push-backend-0ec7`, `…063812-build-push-clients-5424` |
+| `test-push` pertama: `Em.Libs.Tests` 46, `Em.Api.Core.Tests` 35, `Em.Api.Core.IntegrationTests` 35 (SQL Server lokal, 0 skip), `Em.Ui.Core.Tests` 30, `Em.Ui.Wpf.Core.Tests` 49, `Em.Ui.Wpf.Controls.Tests` 16 | lulus, kecuali 1 gagal yang sudah ada (`DocumentsBoundaryTests`) | `20261211-070115-test-push-e7cf` |
+| Regresi penuh setelah tes | backend 858 lulus / 0 gagal / 40 skip (MySQL/PostgreSQL); frontend 702 lulus / 1 gagal (`DocumentsBoundaryTests`) | `20261211-070225-test-engine-solutions-a130` |
+| Smoke HTTP percobaan 1 | gagal saat startup `Em.Api`: database dev lokal masih berskema core lama (bukan bug push); tidak ada baris yang ditulis | `20261211-071043-smoke-push-104d` |
+| Build dan tes setelah perbaikan review | lulus; `test-push`: Libs 46, Api.Core 36, Integration 41, Ui.Core 34, Ui.Wpf.Core 49, Wpf.Controls 16/1 (`DocumentsBoundaryTests`) | `…071938-build-push-backend-cf86`, `…072115-build-push-clients-6a92`, `…072203-test-push-c5c2` |
+| Regresi penuh setelah perbaikan review | backend 865/0/40 skip; frontend 705 lulus / 2 gagal (`DocumentsBoundaryTests` dan `ImageLoaderTests`, lihat catatan) | `20261211-072308-…-7752`, `20261211-072415-…-592d` |
+| Smoke HTTP ulang di database sementara SQL Server lokal yang dibuat dari `doc/sqlscript/mssql` lalu dihapus | run pertama gagal di pemasangan skema (`vi_TestDoc` butuh `900-emtest`, skrip harness diperbaiki); run kedua **lulus 38/38 cek** | `20261211-072953-smoke-push-3921`, `20261211-073030-smoke-push-9795` |
+| Regresi frontend ulang | backend 865/0/40 skip; frontend 706 lulus / 1 gagal (`DocumentsBoundaryTests` saja) | `20261211-073124-test-engine-solutions-b132` |
+| Uji GUI render (izin pengguna lewat manager): manager tab Devices/Queue (terisi, kosong, busy, error, belum dikonfigurasi, target user/semua, sempit), dialog Send to all, Clear history, Remove device, tab Devices; Light dan Dark | 44 PNG; iterasi sebelumnya `…073848-b84c`, `…074615-1a12`, `…074823-5c47`, `…075051-a43e`, `…075201-2d8c` | `20261211-075819-render-push-7efe` |
+| Uji GUI alur nyata: WPF terhadap `Em.Api` pada database sementara SQL Server lokal (dihapus sesudahnya): user uji mendaftarkan perangkat, manager memuat status dan perangkat, kirim → SKIPPED (tanpa kunci), baris riwayat tampil | 4 PNG, lulus | `20261211-075618-render-push-live-d672` |
+| Build dan tes setelah penyelarasan UI | lulus, kecuali `DocumentsBoundaryTests` | `…075653-build-push-clients-e78a`, `…075732-test-push-8a5f` |
+| Build dan tes `IPushNotification` | build backend pertama gagal (`using` kurang), lalu lulus; `test-push`: Libs 46, Api.Core 47, Integration 44, Ui.Core 34, Ui.Wpf.Core 49, Wpf.Controls 17/1 (`DocumentsBoundaryTests`) | `…080453-build-push-backend-d1ee` (gagal), `…080505-…-238a`, `…080656-build-push-clients-6d9b`, `20261211-080736-test-push-c5ee` |
+
+PNG uji GUI berada di luar repo: `..\.artefacts\em-system\scripts\push-render\out\png\` (render) dan `out\png-live\`
+(alur nyata); ekspor mockup pembanding di `out\mockup\`. Tiga di antaranya (tema terang, data contoh) disalin ke
+`doc/engine/images/` untuk guide. Action RunBay yang dibuat: `install-push-sql`, `build-push-backend`,
+`build-push-clients`, `test-push`, `smoke-push` (tersembunyi), `render-push` (tersembunyi), `render-push-live`;
+konfigurasinya tersimpan di luar repo ini dan belum di-commit di repo pemiliknya.
+
+Yang diperiksa tes: validasi `PushNotification`; parser `X-Em-Client`; transport tiruan (kirim per user, hapus token
+`Unregistered`/`SenderIdMismatch`, retry, dilewati saat saklar mati/tanpa kunci, antrean penuh); enkripsi dan
+validasi kunci tanpa memanggil Google; integrasi SQL Server (perpindahan token, install id, lepas milik sendiri, akun
+sistem 400, retensi, revision kunci, claim manager, view tanpa token utuh, riwayat dan clear history, broadcast per
+user dan per 500 token, 409 broadcast kedua, app id > 26 karakter, broadcast berhenti saat kunci dihapus/diganti,
+broadcast tersangkut diselesaikan saat startup); host tanpa push dan database tanpa skema push (registrasi service,
+sign in dan rotasi menulis `json_object` dengan/tanpa header, daftar/cabut perangkat jalan, tidak ada SQL ke tabel
+push; startup diperiksa lewat registrasi service, `Em.Api` tidak dijalankan untuk kasus ini); coordinator MAUI
+(termasuk race sign out → sign in); keputusan tap (`PushTapRouter`: tap hanya membawa nama navigasi dan argumen);
+view model manager dan tab Devices dengan client tiruan serta load XAML; hak aksi perangkat (User Manager Access,
+debug bypass hanya debugger, Switch User mengikuti hak akun aktif); `IPushNotification` (11 unit, 3 integrasi).
+
+### Belum diverifikasi
+
+- Pengiriman ke Firebase Cloud Messaging sungguhan: em-system tidak memakai kunci Firebase nyata; transport hanya
+  diuji dengan transport tiruan. `FirebasePushTransport.Map` tidak dites (`FirebaseMessagingException` tidak punya
+  konstruktor publik).
+- MAUI di perangkat/emulator: hanya build dan tes coordinator platform-netral.
+- MySQL runtime: skrip MySQL ditulis, push tidak dijalankan di MySQL.
+- Interaksi GUI dengan mouse/keyboard (klik menu, dialog berkas Upload key, drag): uji GUI berupa render offscreen
+  dan alur nyata tanpa mouse. `EnsureUsersAsync` view model manager butuh `EmApp` nyata, tidak dites unit.
+
+### Skema terpasang
+
+`tables/140-push.sql` dan `views/vi_PushDevice.sql` hanya dipasang ke SQL Server lokal (database fixture tes dan
+database development lokal) serta database sementara smoke/render yang dihapus sesudahnya. Tidak ada target remote
+yang disentuh. Host pemakai wajib menjalankan kedua skrip sebelum memanggil `AddPushNotifications()`.
+
+### Temuan konfigurasi
+
+Config API bawaan di folder artefak (`..\.artefacts\em-system\config\emapi-config.json`) menunjuk ke SQL Server
+**server produksi**. Config itu tidak pernah dipakai dalam eksekusi ini: semua run `Em.Api`/harness memakai config
+sendiri atau `EM_DB_CONNECTION_STRING` yang mengarah ke SQL Server lokal, dengan penjaga yang menolak target lain
+(instruksi manager). Disarankan config bawaan itu diarahkan ke database lokal agar menjalankan `Em.Api` tanpa
+override tidak menulis ke produksi.
+
+### Keputusan di luar plan (semua disetujui sesi manager)
+
+Backend (C, D):
+
+- Claim manager berada di modul **Administrative Tools** (bukan `core.push`): `Administrative Tools:Push Notification
+  Manager Access`. Service didaftarkan `enforceClaims: false`; setiap action manager menyebut claim-nya sendiri.
+- Perbaikan bug di luar push: kind audit `service.changed` dan `cdn.limit.changed` belum terdaftar di
+  `System.Settings`, sehingga setiap ubah saklar service (dan batas CDN) melempar error setelah tersimpan bila log
+  server aktif. Kini didaftarkan (`SystemAudits.cs`).
+- `EmSecretBox`: helper AES-GCM bersama; `SmtpSecrets` mendelegasikan ke helper ini, format amplop SMTP tidak berubah.
+- Simpan kunci: Google menolak → 400; Google tidak terjangkau/timeout 30 detik → 502, tidak disimpan; berkas > 64 KB
+  (65 536 karakter) → 400.
+- `SendToUserAsync` melempar `InvalidOperationException` saat antrean penuh; `TrySendToUser` mengembalikan `false`.
+- `MulticastMessage.Tokens` usang → CS0618 disuppress hanya di baris itu.
+- Registrasi: install id wajib ULID (disimpan huruf besar); user harus ada dan Active, bila tidak 400; nama, platform
+  dan app id dipotong; retry 3 kali saat deadlock/unique; unregister tanpa install id dan alamat → 400.
+- Riwayat: user tanpa perangkat ditulis **Failed dengan 0 perangkat**; kirim dari manager ke user tanpa perangkat
+  memberi catatan *The user has no registered device.*; pesan yang dilewati selalu ditulis Skipped; teks target
+  perangkat "akun · nama perangkat". Alasan Failed: tidak ada perangkat terdaftar yang dijangkau; plan hanya
+  menyebut state 1–4 tanpa kasus nol perangkat, jadi dicatat sebagai keputusan eksekusi.
+- Clear history dan retensi melewati pesan yang sedang dikirim; satu slot broadcast (409); antrean penuh saat
+  broadcast → 503; perangkat yang mendaftar di tengah broadcast ikut terkirim.
+- Penghitung: Enqueued hanya yang masuk antrean (kirim sinkron manager tidak), Sent/Failed/Removed per perangkat,
+  Skipped/Dropped per pesan.
+- MAUI tidak mendapat proxy `IFeatureServiceServices` (tidak dibutuhkan).
+
+Client MAUI (E):
+
+1. Tap yang tertunda dijalankan setelah home tampil (`GoHomeAsync` dan `LoginControl.OnSignInSucceeded`), karena
+   `NavigateHome` akan menimpanya.
+2. "Sesi aktif" untuk push/tap = `coordinator.SessionUserId` (hanya user tersimpan); debugger/admin bawaan = tanpa
+   sesi, tap disimpan.
+3. Tap dengan `em.nav` tanpa `em.user` dianggap untuk user sesi aktif. **Syarat manager:** guide menyatakan layar
+   tujuan selalu memuat datanya lewat API dengan hak user sesi aktif dan tidak memakai isi notifikasi sebagai data;
+   dipenuhi di guide dan dites lewat `PushTapRouter` (hanya nama navigasi dan argumen yang diteruskan).
+4. `TryRestoreSessionAsync` yang gagal juga memanggil akhir sesi push (penanda dan token dihapus).
+5. Akhir sesi push dipanggil di setiap `EndSessionCoreAsync`, termasuk tanpa sesi nyata (menghapus token; aman).
+6. Sesi baru dengan user berbeda dari `em.push.user` menghapus penanda lama sebelum mendaftar.
+7. Penanda ditulis hanya setelah registrasi berhasil; penjaga epoch.
+8. `DeleteToken()` usang → CS0618 disuppress di satu tempat dengan komentar.
+
+WPF (F, G2):
+
+- Push Notification Manager berada di `Em.Ui.Wpf.Controls` (Core tidak boleh mereferensikan MatrixGrid) dan
+  didaftarkan `UseDocuments()` (preseden: document viewer); host tanpa `UseDocuments()` tidak punya menu ini.
+  Berkas manager didaftarkan `owned` di `scripts/sync-matrixgrid/map.json`. Menu disembunyikan bila server tidak
+  mendeklarasikan push. Status dan antrean di-poll tiap 5 detik hanya saat tab Queue terlihat; debounce cari 400 ms,
+  ukuran halaman 50; baris live hanya di halaman 1, difilter di client; teks "recorded since" Clear history dari
+  baris tertua; daftar target user dari `ICredentialServices.GetVi_Users` (aktif, tanpa admin/debugger, 50 saran);
+  judul maks. 255, body maks. 2000 di UI (tooltip menyebut 4 KB); berkas kunci maks. 64 KB.
+- Info sesi: `json_object` juga menyimpan `signedInAt` di tingkat atas (waktu login bertahan melewati rotasi);
+  `LastRotatedAt` = datestamp baris bila berbeda; rotasi tanpa header mempertahankan data perangkat lama dan hanya
+  memperbarui IP dan waktu; IPv6 hasil pemetaan IPv4 dinormalkan.
+- Claim User Manager Access diperiksa di badan action (modul `core.credential` berbeda dari modul claim). **Syarat
+  manager:** "debug diizinkan" berarti debug token **dan** akun SYSTEM DEBUGGER itu sendiri, bukan sekadar mode
+  debug. Awalnya setiap request debug token lolos (termasuk impersonasi); diperbaiki di `64a9d3d` dan dites
+  (`DeviceActionsNeedUserManagerAccessAndTheDebugBypassIsOnlyTheDebugger`). Hak akun aktif di bawah Switch User dimuat
+  lewat `UserClaimLoader` (`b67b35b`).
+- Perangkat push tanpa sesi tampil dengan chip **NO SESSION** dan bisa dihapus; revoke menjawab 404 bila tidak ada
+  yang tersisa (VM memuat ulang); revoke memakai `CancellationToken.None`; dialog tidak menyebut token bila tidak
+  ada; tab disembunyikan untuk akun sistem; teks OS Windows "Windows 11 (10.0.x)" untuk build ≥ 22000;
+  `ApiClient.DefaultClientIdentity` statis diisi host saat `BuildApp`.
+- **Syarat manager:** tes integrasi wajib untuk database tanpa skema push dan host tanpa `AddPushNotifications()`
+  (startup, sign in dan rotasi menulis `json_object` dengan/tanpa `X-Em-Client`, daftar/cabut perangkat jalan, tidak
+  ada query ke tabel push), karena host pemakai belum tentu sudah memasang skema push. Dipenuhi `NoPushHostTests`.
+
+Perbaikan hasil review independen (H): mapping EF `cPushDeviceAppId` `char(26)` (aturan nama `…Id`) diganti
+`varchar(100)` sesuai skrip, dengan tes app id 60 karakter; worker membaca ulang gerbang sebelum setiap halaman
+broadcast, transport menolak revisi kunci yang lebih lama, `PushGate.Invalidate` tanpa lock sinkron; broadcast yang
+terputus menutup barisnya, dan startup menyelesaikan baris yang tertinggal di state sending; semua langkah sesi
+coordinator diserialkan (`_registerGate`); `Preferences.Remove` di `finally`. Daftar user di panel Send tanpa paging
+dibiarkan (tindak lanjut).
+
+### Beda dari mockup
+
+Disetujui manager pada langkah F, G2 dan uji GUI:
+
+- Tombol hapus per baris diganti tombol **Delete device** di baris tab dan menu konteks (template sel MatrixGrid tidak
+  bisa di-hit-test).
+- SINCE STARTUP berisi 6 ubin (ditambah Removed), juga tampil tanpa kunci.
+- Saklar memakai `FeatureServiceToggle` bersama dengan label "Push service".
+- Dialog Send to all hanya menyebut jumlah perangkat (jumlah user belum diketahui sebelum broadcast).
+- Angka 60/30 hari ditampilkan sebagai default server.
+- Tab Devices di User Editor: Android selalu ikon ponsel (tidak ada info tablet); footer "(60 days by default)";
+  dialog Remove device tanpa sorotan baris terpilih.
+
+Diselaraskan saat uji GUI (`3c30866`): latar kartu konten, badge jumlah di tab + pemisah, Delete device dan kotak
+cari ke baris tab; chip status sebaris judul; segmen target Send selebar panel, chip hasil + catatan satu baris; tab
+Queue tiga panel sama lebar, chip WORKER sebaris, filter riwayat di baris judul HISTORY, kolom status berupa chip,
+kartu detail lebih lebar; bug riwayat dimuat dua kali saat dibuka; catatan kirim satu perangkat menyebut nama
+perangkat dan ekor token; dialog tanpa tile ikon, judul lebih besar, label pratinjau Title/Body, kotak peringatan
+netral, Cancel outlined; teks tab Devices yang mewarisi warna aksen menjadi warna teks jendela; chip PUSH warna info;
+pesan error tanpa awalan "Server Error:".
+
+Dibiarkan, dengan alasan:
+
+- Style bersama engine (input filled 42 px vs outlined 36 px, kotak cari pill, chip berbingkai, segmen 26 px): aturan
+  engine tidak mengganti ukuran Material Design.
+- Tombol toolbar ikon + teks: aturan toolbar engine.
+- Ikon sort/filter header MatrixGrid, strip total di footer, sudut scrollbar putih di tema gelap: berkas hasil sync
+  MatrixGrid, tidak boleh disunting di em-system.
+- DatePicker riwayat kosong: VM tidak memberi tanggal default.
+- Chrome dialog `EmWindow`: aturan engine.
+- Teks latensi tidak ditampilkan: server tidak punya datanya.
+- Tile ikon perangkat warna aksen (mockup teal); render state error memakai chip default.
+- Header kolom "Devi…" terpotong di grid antrean (minor).
+
+### Tambahan cakupan: `IPushNotification`
+
+Atas permintaan pengguna (11 Desember 2026), setelah uji GUI dan sebelum langkah I: service host di dalam proses
+tanpa claim, didaftarkan `AddPushNotifications()`, dibangun di atas antrean/riwayat yang sama (`PushBroadcaster`
+untuk slot broadcast bersama, `IPushDeviceDirectory`). Overload `SendMessage` (user id / `string[]`),
+`SendDeviceMessage` dan `Broadcast`, masing-masing pesan saja, judul + pesan, atau `PushNotification`, plus kembaran
+`Async`. Sinkron: `false` saat antrean penuh atau broadcast lain berjalan; `Async`: `InvalidOperationException`.
+Perangkat tidak dikenal → `KeyNotFoundException`; input tidak valid → `ArgumentException`. Judul default =
+`builder.ApplicationName` (dipotong 255) atau `Notification`; sumber default `Host`. Pemilik perangkat dibaca saat
+dipanggil; worker hanya mengirim bila perangkat masih milik user yang sama. Kirim host tidak diaudit (kirim manager
+diaudit). `IPushNotificationSender` tidak berubah.
+
+### Temuan keamanan pola lama (tindak lanjut terpisah)
+
+`EmApp.HasRequiredClaim` meloloskan setiap request debug token, termasuk saat debug token bertindak sebagai akun
+lain (impersonasi), dan beberapa pemeriksaan lain (approval, audit, log, business task) memakai `IsDebugRequest`
+polos. Akibatnya debug token yang meniru akun non-admin lolos gerbang claim, termasuk action manager push yang
+mengikuti pola engine yang ada. Hanya relevan di lingkungan yang memasang debug key. Kode tidak diubah dalam plan
+ini (keputusan manager); aksi perangkat tab Devices sudah memakai aturan yang lebih ketat. Rincian lokasi, dampak dan
+pemeriksaan yang terdampak dicatat di catatan ide tindak lanjut terpisah di repo produk pemakai
+(`doc/ideas/engine-debug-impersonation-bypass.md`, status diskusi).
+
+### Kegagalan tes yang bukan dari plan ini
+
+- `DocumentsBoundaryTests.Documents_assembly_references_only_framework_and_engine_assemblies` gagal sejak `e523239`
+  (referensi FontAwesome6 pada `Em.Ui.Wpf.Controls` dari image composer); sudah gagal juga di regresi image storage.
+  Push menambah satu pemakaian FontAwesome6 (ikon menu manager). Tes dibiarkan (keputusan manager).
+- `ImageLoaderTests.Load_FetchesAwayFromTheCallingThread_AndCachesPerVersion` flaky: gagal di run `…7752` dan
+  `…592d`, lulus di `…070225` (`a130`) dan `…073124` (`b132`); lulus 3/3 terisolasi dan 3/3 per project. Commit push
+  tidak menyentuh berkas image. Dugaan: tes membandingkan id thread fetch dengan thread pemanggil, padahal tes async
+  xUnit v3 berjalan di thread pool sehingga `Task.Run` bisa mendapat id thread yang sama di bawah beban paralel.
+  Belum dibuktikan dengan menjalankan ulang di commit sebelum push.
+
+### Tindak lanjut
+
+- Paging/pencarian server untuk daftar user di panel Send manager.
+- Tab Activity User Editor mungkin punya masalah warna aksen yang sama dengan yang diperbaiki di tab Devices.
+- Sudut scrollbar MatrixGrid putih di tema gelap (perbaiki di MatrixGrid lalu sync).
+- Tanggal default DatePicker filter riwayat.
+- Bypass impersonasi debug token (catatan ide terpisah di atas).
+- Keputusan `DocumentsBoundaryTests` (izinkan FontAwesome6 atau pindahkan ikon keluar dari Controls).
+- Stabilkan `ImageLoaderTests`.
+- Pemicu otomatis (approval dan lainnya) dan isi teks notifikasi: plan host pemakai (bagian 8).
+
+### Release note
+
+Versi tertinggi tanpa tag adalah `0.1.0-alpha.22` (tag terakhir `v0.1.0-alpha.21`), jadi entri push ditambahkan ke
+berkas alpha.22 keenam paket; `<Version>` di `Directory.Build.props` tidak diubah (sudah `0.1.0-alpha.22`).
+Breaking change yang dicatat: `ICredentialServices` dan `IFeatureServiceServices` mendapat member baru (berdampak
+hanya pada implementasi di luar engine). Perubahan signature lain (`ISessionStore`, konstruktor `TokenServices`,
+`SessionClient`, konstruktor `PushNotificationCenter`) bersifat internal. Perbaikan debug bypass aksi perangkat tidak
+dicatat sebagai Fix karena fitur itu belum pernah dirilis; aturannya ditulis sebagai bagian fitur baru.

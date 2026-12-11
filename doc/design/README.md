@@ -178,7 +178,7 @@ Original review notes:
 ## Push Notification Manager and the Devices tab (2026-12-11)
 
 **Status: waiting for review.** `PushNotificationManager.figcraft` holds the screens of the push notification
-plan (`plan/unexecuted/push-notification-server.md`, sections 4.7 and 4.8). The real UI is implemented 1:1
+plan (`plan/executed/push-notification-server.md`, sections 4.7 and 4.8). The real UI is implemented 1:1
 from these frames once they are approved. Sizes are the engine's default Material Design sizes (no density
 scale). Light frames are at y = 0 and Dark frames 1180 px below. Sample data is fictitious.
 

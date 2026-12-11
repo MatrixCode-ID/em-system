@@ -1,8 +1,8 @@
-# User Manager: user list and roles of a user
+# User Manager: user list, roles and devices of a user
 
 User Manager (`Navigations/UserManager.xaml`, WPF) lists the user accounts; its editor
-(`Navigations/UserEditor.xaml`) has two tabs: **Profile** and **Roles**. This guide covers the list and
-the Roles tab. An **Activity** tab (the account's history) is planned and stays hidden until it is built.
+(`Navigations/UserEditor.xaml`) has the tabs **Profile**, **Roles**, **Activity** (the account's audit history,
+see [Log engine](engine-log.md)) and **Devices**. This guide covers the list, the Roles tab and the Devices tab.
 Roles themselves (their names and the claims they carry) are managed in Role Manager.
 
 The screen is also the reference layout for WPF manager screens: toolbar, filter strip, list card, pager
@@ -143,6 +143,47 @@ point to. When the editor opens one of them, the cards are shown locked with a n
 Changing roles needs an administrator on the server (`RequireAdmin`); a refusal is shown like any other
 save error. Rules are read when a user signs in, so a change takes effect at the account's next sign in.
 
+## Devices tab
+
+![User Editor, Devices tab](images/user-editor-devices.png)
+
+The tab follows **Activity** and lists the installations of an app the open account signs in with: one row per
+installation, joining its active sessions with its push notification registration. It is shown for stored users
+other than the built-in system accounts, to holders of **User Manager Access** (`Administrative Tools`), to
+administrators, and to the SYSTEM DEBUGGER with the debug bypass. Under Switch User it follows the rights of the
+active account. The list is loaded when the tab is first opened; the refresh button reloads it.
+
+Each row shows:
+
+- the platform icon, the device or machine name, the operating system, the application and its version;
+- the last IP address the server saw and when the installation was last active (the latest sign in, token renewal
+  or push registration);
+- a push chip: **PUSH** (a push token is registered; the tooltip shows its last 8 characters), **NO PUSH** (Android
+  without a token: notification permission denied, or not signed in again since push notifications were turned on)
+  or **PUSH NOT SUPPORTED** (Windows desktop);
+- a session chip: the number of active sessions (the tooltip lists when each was signed in, renewed and expires), or
+  **NO SESSION** for a device that is signed out but still holds a push token.
+
+Sessions that expired or were signed out are not listed. A session opened before clients sent device details is its
+own *Unknown device* row. Without push notifications on the server the tab lists sessions only.
+
+The device details come from the `X-Em-Client` header that WPF and MAUI clients send; the server records them with
+the session at sign in and at every token renewal, together with the IP address it saw (see
+[Session device information](engine-push-notifications.md#session-device-information-x-em-client)). They are for
+display only.
+
+### Remove device
+
+**Remove device** opens a confirmation naming the device, its sessions and its push token tail. Confirming revokes
+every active session of that installation, so it has to sign in again, and deletes its push token, in one
+transaction. The server writes the audit entry `System.Auth` `device.removed` without tokens or hashes. When the
+installation has nothing left to remove (for example it signed out meanwhile), the tab reloads.
+
+The tab uses `ICredentialServices.GetMeta_UserDevices` and `PostMeta_UserDeviceRevoke`. Both check User Manager
+Access on the server; for a debug token request only the SYSTEM DEBUGGER account itself bypasses the check, while a
+debug token acting as another account (Switch User) follows that account's rights. A built-in system account has no
+device list (400).
+
 ## Account menu: Change Password and Current User Profile
 
 The account menu (the avatar button at the top right, in both the multi-tab and the single-page layout) acts on
@@ -202,6 +243,8 @@ Setting the signed-in account's own password ends the session, as described abov
 - Live smoke against a local `Em.Api` with the development debug key:
   `dotnet run --project ..\.artefacts\em-system\scripts\user-roles-smoke`; remove its rows afterwards with
   `cleanup.sql` in the same folder (see its header).
+- Devices tab: view model and XAML load checks in `UserDevicesTests` (`tests/Em.Ui.Wpf.Core.Tests`), server rules in
+  `UserDeviceIntegrationTests` (`tests/Em.Api.Core.IntegrationTests/Push`).
 - Unit tests of the list view model (query sent, status sync, sheet draft, chips, sort cycle, search, role
   badges) and a XAML load check: `UserManagerTests` in `tests/Em.Ui.Wpf.Core.Tests`.
 - Render harness for the list (light/dark: list, sorted + searched + status segment, chips, open sheet,

@@ -25,6 +25,7 @@ solutions, tests and NuGet packaging are covered in [Build and packaging](build.
 | [Module protocol endpoints](engine-public-endpoints.md) | `AddPublicEndpoint`, module infrastructure, robot authentication |
 | [In-process calls](engine-in-process-calls.md) | Calling another service's actions from an action on the caller's behalf, and which checks apply |
 | [Log engine](engine-log.md) | Data audit (`IAuditWriter`, `AddAudit`), engine audit `System.*`, telemetry and client logs, log stores, retention, Log Manager |
+| [Push notifications](engine-push-notifications.md) | `AddPushNotifications`, device registration, encrypted service account key, send queue and history, `IPushNotification` for host code, `IPushNotificationSender` for modules, Push Notification Manager |
 
 ## Desktop (WPF) features
 
@@ -37,7 +38,7 @@ solutions, tests and NuGet packaging are covered in [Build and packaging](build.
 | [Release Manager](engine-release-manager.md) | Preparing, signing and verifying desktop client releases |
 | [Launcher and updates](engine-launcher.md) | Product installer, in-app update preparation, IT Cabinet packages |
 | [Login branding](engine-login-branding.md) | Material/Classic login and background images |
-| [User Manager](engine-user-manager.md) | The user list (search, status/role filters, sorting, role badges) and the Roles tab of the user editor |
+| [User Manager](engine-user-manager.md) | The user list (search, status/role filters, sorting, role badges), the Roles tab and the Devices tab of the user editor |
 | [Debug mode](engine-debug-mode.md) | Switch User, Simulate Login, Debug Sign In and the debug switches of `EmApp` |
 | [UI scale](engine-ui-scale.md) | Opt-in display zoom (70-150%) for every window: status bar chip, Ctrl+= / Ctrl+- / Ctrl+0, per-user storage |
 | [Tab strip](engine-tab-strip.md) | Reorderable panel tabs, optional leading content and cascading menu styles |
@@ -66,9 +67,8 @@ solutions, tests and NuGet packaging are covered in [Build and packaging](build.
 | Guide | Covers |
 | --- | --- |
 | [Android updates](engine-android-updates.md) | Embedded release source, verified APK download, mandatory update gate and PackageInstaller |
-
 | [MAUI experience](engine-maui-experience.md) | Adaptive shell, My Tasks, catalogue search, fields, feedback and accessibility contracts |
-| [Push notifications](engine-push-notifications.md) | Firebase Cloud Messaging on MAUI Android: token, channel, permission, display and taps; sending from host code with `IPushNotification` |
+| [Push notifications](engine-push-notifications.md) | Firebase Cloud Messaging on MAUI Android: token, channel, permission, display, automatic registration per signed-in user and tap navigation |
 
 ## Standards
 

@@ -1020,3 +1020,17 @@ Ctrl+- / Ctrl+0. Disimpan per user Windows per PC di `BaseRegKey\UiScale` (`Perc
 sengaja tidak mendapat fitur ini (memakai font scaling sistem, tanpa status bar). Window yang memulihkan ukuran
 tersimpan sendiri memasang `UiScaleService.ScalesWindowSize="False"`. Guide: `doc/engine/engine-ui-scale.md`;
 plan: `plan/executed/ui-scale.md`.
+
+## Push notification server (2026-12-11)
+
+Plan `plan/executed/push-notification-server.md` dieksekusi. Engine kini punya sisi server push notification FCM:
+registrasi perangkat per user, antrean di memori + worker latar, riwayat kirim, kunci service account terenkripsi
+AES-GCM di `ta_Meta` (diunggah lewat manager, divalidasi ke Google), `IPushNotification` untuk kode host (tanpa
+claim) dan `IPushNotificationSender` untuk modul. Host menyalakan lewat `builder.AddPushNotifications()` (host contoh:
+`modules.pushNotifications` / `EM_MODULE_PUSHNOTIFICATIONS`); database wajib `tables/140-push.sql` lalu
+`views/vi_PushDevice.sql` (MSSQL dan MySQL). Push Notification Manager WPF ada di `Em.Ui.Wpf.Controls` dan hanya
+terdaftar bila host memanggil `UseDocuments()`. MAUI mendaftar/melepas token otomatis mengikuti sesi; tap hanya
+membawa nama navigasi + argumen, layar tujuan memuat datanya lewat API dengan hak user aktif. Sesi mencatat info
+klien (header `X-Em-Client`, IP) dan User Editor punya tab Devices. Engine tidak punya pemicu bawaan (termasuk
+approval). Guide: `doc/engine/engine-push-notifications.md`. Belum diuji: pengiriman FCM sungguhan, MAUI di
+perangkat, MySQL runtime, interaksi GUI dengan mouse.
