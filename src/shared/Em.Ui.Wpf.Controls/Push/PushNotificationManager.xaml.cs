@@ -44,7 +44,7 @@ namespace Em.Ui.Wpf.Controls
          deviceGrid.CellPresentations.Add(new GridCellPresentation { ColumnKey = "LastSeen", DisplayText = cell => (cell.Item as PushDeviceRow)?.LastSeenText });
          deviceGrid.CellPresentations.Add(new GridCellPresentation { ColumnKey = "Registered", DisplayText = cell => (cell.Item as PushDeviceRow)?.RegisteredText });
          historyGrid.CellPresentations.Add(new GridCellPresentation { ColumnKey = "Queued", DisplayText = cell => (cell.Item as PushHistoryRow)?.QueuedText });
-         historyGrid.CellPresentations.Add(new GridCellPresentation { ColumnKey = "Status", Foreground = cell => StatusBrush((cell.Item as PushHistoryRow)?.Chip.Tone) });
+         historyGrid.CellPresentations.Add(new GridCellPresentation { ColumnKey = "Status", Template = (DataTemplate)Resources["historyStatusTemplate"] });
 
          // Menu entries are plain records, so their commands are set here.
          deviceGrid.MenuDefinitions.Add(new GridMenuDefinition {
@@ -95,14 +95,6 @@ namespace Em.Ui.Wpf.Controls
          }
          return File.ReadAllText(dialog.FileName);
       }
-
-      private Brush? StatusBrush(PushTone? tone) => tone switch {
-         PushTone.Success => TryFindResource("successBrush") as Brush,
-         PushTone.Info => TryFindResource("infoBrush") as Brush,
-         PushTone.Warning => TryFindResource("warningBrush") as Brush,
-         PushTone.Danger => TryFindResource("dangerBrush") as Brush,
-         _ => null
-      };
 
       private async void OnServiceStateChanged(object? sender, EventArgs args) => await Vm.RefreshSilentlyAsync(history: false);
 

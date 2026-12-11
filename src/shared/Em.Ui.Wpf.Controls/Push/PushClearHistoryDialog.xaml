@@ -5,7 +5,7 @@
                   xmlns:windows="clr-namespace:Em.Ui.Wpf.Windows;assembly=Em.Ui.Wpf.Core"
                   xmlns:local="clr-namespace:Em.Ui.Wpf.Controls"
                   Title="Clear push history"
-                  Width="480"
+                  Width="520"
                   SizeToContent="Height"
                   ResizeMode="NoResize"
                   ShowInTaskbar="False"
@@ -27,39 +27,28 @@
       <local:PushConfirmDialogVm />
    </windows:EmWindow.DataContext>
 
-   <Grid Margin="22,4,22,22">
+   <Grid Margin="24,4,24,24">
       <Grid.RowDefinitions>
          <RowDefinition Height="Auto" />
          <RowDefinition Height="Auto" />
          <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
-      <Grid>
-         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-         </Grid.ColumnDefinitions>
-         <Grid Width="42" Height="42" VerticalAlignment="Top">
-            <Border CornerRadius="12" Opacity="0.18" Background="{StaticResource dangerBrush}" />
-            <fa:FontAwesome Icon="Solid_Broom" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource dangerBrush}" />
-         </Grid>
-         <StackPanel Grid.Column="1" Margin="16,0,0,0">
-            <TextBlock Text="Clear push history?" FontSize="16" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding Message}" Margin="0,6,0,0" FontSize="12.5" Opacity="0.8" TextWrapping="Wrap" />
-         </StackPanel>
-      </Grid>
+      <StackPanel>
+         <TextBlock Text="Clear push history?" FontSize="20" FontWeight="SemiBold" />
+         <TextBlock Text="{Binding Message}" Margin="0,12,0,0" FontSize="13" Opacity="0.8" TextWrapping="Wrap" />
+      </StackPanel>
 
-      <Border Grid.Row="1" Margin="0,18,0,0" Padding="14,10" CornerRadius="10"
-              Background="{StaticResource dangerChipBrush}" BorderBrush="{StaticResource dangerBrush}" BorderThickness="1">
+      <Border Grid.Row="1" Margin="0,22,0,0" Padding="16,12" Style="{StaticResource innerCardStyle}" Background="{DynamicResource themeWindowBackgroundBrush}">
          <DockPanel>
-            <fa:FontAwesome Icon="Solid_TriangleExclamation" FontSize="13" Foreground="{StaticResource dangerBrush}" VerticalAlignment="Top" Margin="0,2,10,0" />
-            <TextBlock TextWrapping="Wrap" FontSize="12.5"
+            <fa:FontAwesome Icon="Solid_TriangleExclamation" FontSize="16" Foreground="{StaticResource dangerBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <TextBlock TextWrapping="Wrap" FontSize="12"
                        Text="This cannot be undone. The clear itself is written to the audit log with your account and the number of messages removed." />
          </DockPanel>
       </Border>
 
       <StackPanel Grid.Row="2" Margin="0,22,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
-         <Button Style="{StaticResource textButtonStyle}" Margin="0,0,8,0" IsCancel="True" Content="Cancel" />
+         <Button Style="{StaticResource outlinedButtonStyle}" Margin="0,0,16,0" IsCancel="True" Content="Cancel" />
          <Button Style="{StaticResource dangerFilledButtonStyle}" MinWidth="96" Command="{Binding Commands[ConfirmCommand]}">
             <StackPanel Orientation="Horizontal">
                <fa:FontAwesome Icon="Solid_Broom" Style="{StaticResource buttonIconStyle}" Foreground="White" />

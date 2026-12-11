@@ -53,6 +53,8 @@ namespace Em.Ui.Wpf.Controls
             new(PushMessageState.Skipped, "Skipped")
          ];
          SelectedState = StateOptions[0];
+         // The default filter is not a change: cancel the history reload it scheduled, so opening the screen reads it once.
+         _historyFilterVersion++;
       }
 
       /// <summary>Gives the view model the application whose push service it calls.</summary>
@@ -908,8 +910,9 @@ namespace Em.Ui.Wpf.Controls
          }
          else if (report.Devices.Count == 1) {
             var device = SendResults[0];
+            var sentTo = report.Devices[0];
             SendResultChip = device.Chip;
-            SendNote = $"{device.Name} {device.Token} · {time}";
+            SendNote = $"{sentTo.DeviceName} {PushFormat.Token(sentTo.TokenTail)} · {time}";
             HasSendResults = device.IsFailure || device.Result == PushDeviceResult.TokenRemoved;
             if (!HasSendResults) SendResults.Clear();
          }

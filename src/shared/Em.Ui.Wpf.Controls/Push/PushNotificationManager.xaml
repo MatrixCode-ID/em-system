@@ -54,47 +54,120 @@
             </Border>
          </DataTemplate>
 
+         <!-- The status column of the history: the message's chip. Its data context is the grid cell. -->
+         <DataTemplate x:Key="historyStatusTemplate">
+            <ContentPresenter Content="{Binding Item.Chip}" ContentTemplate="{StaticResource pushChipTemplate}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+         </DataTemplate>
+
          <!-- A labelled value of the Status card and the message detail. -->
-         <Style x:Key="pushKeyStyle" TargetType="TextBlock" BasedOn="{StaticResource metaLabelStyle}">
-            <Setter Property="Margin" Value="0,0,12,6" />
+         <Style x:Key="pushKeyStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.75" />
+            <Setter Property="MinWidth" Value="100" />
+            <Setter Property="Margin" Value="0,0,4,11" />
             <Setter Property="VerticalAlignment" Value="Top" />
          </Style>
-         <Style x:Key="pushValueStyle" TargetType="TextBlock" BasedOn="{StaticResource metaValueStyle}">
-            <Setter Property="Margin" Value="0,0,0,6" />
+         <Style x:Key="pushValueStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,0,0,11" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+         </Style>
+
+         <!-- A card of the screen: the window surface on the host's content card, as in the design. -->
+         <Style x:Key="pushCardStyle" TargetType="Border" BasedOn="{StaticResource cardStyle}">
+            <Setter Property="Background" Value="{DynamicResource themeWindowBackgroundBrush}" />
+         </Style>
+         <!-- A quiet tile inside a card: the surface tint without an outline. -->
+         <Style x:Key="pushPanelStyle" TargetType="Border" BasedOn="{StaticResource innerCardStyle}">
+            <Setter Property="BorderThickness" Value="0" />
+         </Style>
+         <!-- The divider between the sections of a card. -->
+         <Style x:Key="pushDividerStyle" TargetType="Border">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{StaticResource dividerBrush}" />
+         </Style>
+         <!-- A tab caption with its count: the count is a muted chip, tinted when the tab is selected. -->
+         <Style x:Key="pushTabBadgeStyle" TargetType="Border" BasedOn="{StaticResource chipStyle}">
+            <Setter Property="Padding" Value="8,1" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource themeWindowForegroundBrush}" />
+            <Setter Property="Opacity" Value="0.75" />
+            <Style.Triggers>
+               <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
+                  <Setter Property="Background" Value="{StaticResource infoChipBrush}" />
+                  <Setter Property="BorderBrush" Value="{StaticResource infoBrush}" />
+                  <Setter Property="TextElement.Foreground" Value="{StaticResource infoBrush}" />
+                  <Setter Property="Opacity" Value="1" />
+               </DataTrigger>
+            </Style.Triggers>
+         </Style>
+         <!-- The tab strip on the card surface: no band of its own, a divider below the captions. -->
+         <Style x:Key="pushTabControlStyle" TargetType="TabControl" BasedOn="{StaticResource materialTabControlStyle}">
+            <Setter Property="Template">
+               <Setter.Value>
+                  <ControlTemplate TargetType="TabControl">
+                     <Grid>
+                        <Grid.RowDefinitions>
+                           <RowDefinition Height="Auto" />
+                           <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border BorderBrush="{StaticResource dividerBrush}" BorderThickness="0,0,0,1" Margin="-20,0">
+                           <TabPanel IsItemsHost="True" Margin="16,0,0,0" HorizontalAlignment="Left" />
+                        </Border>
+                        <ContentPresenter Grid.Row="1" ContentSource="SelectedContent" TextElement.Foreground="{TemplateBinding Foreground}" />
+                     </Grid>
+                  </ControlTemplate>
+               </Setter.Value>
+            </Setter>
+         </Style>
+         <!-- Shown on the Devices tab only. -->
+         <Style x:Key="devicesTabOnlyStyle" TargetType="FrameworkElement">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+               <DataTrigger Binding="{Binding SelectedTabIndex}" Value="0">
+                  <Setter Property="Visibility" Value="Visible" />
+               </DataTrigger>
+            </Style.Triggers>
          </Style>
 
          <!-- A counter tile of SINCE STARTUP. -->
          <Style x:Key="pushTileStyle" TargetType="Border" BasedOn="{StaticResource innerCardStyle}">
-            <Setter Property="Background" Value="{StaticResource surfaceStrongBrush}" />
-            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="8,8,4,8" />
             <Setter Property="Margin" Value="0,0,6,0" />
          </Style>
          <Style x:Key="pushTileNumberStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontSize" Value="18" />
             <Setter Property="FontWeight" Value="SemiBold" />
          </Style>
          <Style x:Key="pushTileLabelStyle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Opacity" Value="0.75" />
+            <Setter Property="Margin" Value="0,1,0,0" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
          </Style>
 
          <!-- A result of one device: below the Send button and in the message detail. -->
          <DataTemplate x:Key="deviceResultTemplate" DataType="{x:Type local:PushDeviceResultRow}">
-            <Border Style="{StaticResource innerCardStyle}" Padding="12,8" Margin="0,0,0,6">
+            <Border Style="{StaticResource pushCardStyle}" CornerRadius="10" Padding="14,10" Margin="0,0,0,10">
                <Grid>
                   <Grid.ColumnDefinitions>
+                     <ColumnDefinition Width="Auto" />
                      <ColumnDefinition Width="Auto" />
                      <ColumnDefinition Width="*" />
                      <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
-                  <fa:FontAwesome Icon="Solid_MobileScreenButton" FontSize="15" Opacity="0.6" VerticalAlignment="Center" Margin="0,0,12,0" />
-                  <StackPanel Grid.Column="1">
-                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                     <TextBlock Text="{Binding Token}" FontSize="11.5" Opacity="0.7" />
-                     <TextBlock x:Name="detail" Text="{Binding Detail}" FontSize="11.5" Opacity="0.75" TextWrapping="Wrap" />
-                  </StackPanel>
-                  <ContentPresenter Grid.Column="2" Content="{Binding Chip}" ContentTemplate="{StaticResource pushChipTemplate}" VerticalAlignment="Top" Margin="8,0,0,0" />
+                  <Grid.RowDefinitions>
+                     <RowDefinition Height="Auto" />
+                     <RowDefinition Height="Auto" />
+                  </Grid.RowDefinitions>
+                  <fa:FontAwesome Grid.RowSpan="2" Icon="Solid_MobileScreenButton" FontSize="18" Foreground="{DynamicResource themeAccentBrush}" VerticalAlignment="Center" Margin="2,0,14,0" />
+                  <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                  <ContentPresenter Grid.Column="3" Content="{Binding Chip}" ContentTemplate="{StaticResource pushChipTemplate}" VerticalAlignment="Top" Margin="8,0,0,0" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Token}" FontSize="12" Opacity="0.75" Margin="0,3,16,0" />
+                  <TextBlock x:Name="detail" Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Text="{Binding Detail}" FontSize="12" Opacity="0.75" Margin="0,3,0,0" TextWrapping="Wrap" />
                </Grid>
             </Border>
             <DataTemplate.Triggers>
@@ -136,7 +209,7 @@
               ========================================================= -->
          <ScrollViewer Margin="22,12,22,0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
             <StackPanel Orientation="Horizontal" Height="38">
-               <Button Style="{StaticResource outlinedButtonStyle}" Command="{Binding Commands[RefreshCommand]}"
+               <Button Style="{StaticResource tonalButtonStyle}" Command="{Binding Commands[RefreshCommand]}"
                        ToolTip="Read the key status, the devices and the queue again">
                   <StackPanel Orientation="Horizontal">
                      <fa:FontAwesome Icon="Solid_ArrowsRotate" Style="{StaticResource buttonIconStyle}" />
@@ -147,14 +220,14 @@
                      </StackPanel>
                   </StackPanel>
                </Button>
-               <Button Style="{StaticResource outlinedButtonStyle}" Command="{Binding Commands[UploadKeyCommand]}" Margin="8,0,0,0"
+               <Button Style="{StaticResource tonalButtonStyle}" Command="{Binding Commands[UploadKeyCommand]}" Margin="12,0,0,0"
                        ToolTip="Upload the JSON key of a Firebase service account. It replaces the stored key, is checked with Google first, and is never sent back to this screen.">
                   <StackPanel Orientation="Horizontal">
                      <fa:FontAwesome Icon="Solid_Upload" Style="{StaticResource buttonIconStyle}" />
                      <TextBlock Text="Upload key" />
                   </StackPanel>
                </Button>
-               <Button Style="{StaticResource dangerOutlinedButtonStyle}" Command="{Binding Commands[RemoveKeyCommand]}" Margin="8,0,0,0"
+               <Button Style="{StaticResource outlinedButtonStyle}" Command="{Binding Commands[RemoveKeyCommand]}" Margin="12,0,0,0"
                        ToolTip="Delete the stored key. Devices still register, but every message is skipped until a key is uploaded again."
                        ToolTipService.ShowOnDisabled="True">
                   <StackPanel Orientation="Horizontal">
@@ -169,12 +242,12 @@
             </StackPanel>
          </ScrollViewer>
 
-         <TextBlock Grid.Row="1" Margin="22,8,22,0" Text="{Binding StatusLine}" TextWrapping="Wrap" Opacity="0.75" FontSize="12.5" />
+         <TextBlock Grid.Row="1" Margin="22,10,22,0" Text="{Binding StatusLine}" TextWrapping="Wrap" Opacity="0.75" FontSize="12" />
 
-         <Grid Grid.Row="2" Margin="22,12,22,18">
+         <Grid Grid.Row="2" Margin="22,10,22,22">
             <Grid.ColumnDefinitions>
-               <ColumnDefinition Width="400" />
-               <ColumnDefinition Width="16" />
+               <ColumnDefinition Width="460" />
+               <ColumnDefinition Width="14" />
                <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
@@ -183,22 +256,22 @@
                  ========================================================= -->
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                <StackPanel>
-                  <Border Style="{StaticResource cardStyle}" Padding="18,14,14,16">
+                  <Border Style="{StaticResource pushCardStyle}" Padding="20,12,14,20">
                      <StackPanel>
-                        <DockPanel Margin="0,0,0,10">
+                        <DockPanel Margin="0,0,6,8">
                            <Button DockPanel.Dock="Right" Style="{StaticResource rowActionButtonStyle}" Command="{Binding Commands[RefreshStatusCommand]}"
                                    ToolTip="Refresh the status" AutomationProperties.Name="Refresh the status">
                               <fa:FontAwesome Icon="Solid_ArrowsRotate" FontSize="12" />
                            </Button>
                            <TextBlock Text="STATUS" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center" />
                         </DockPanel>
-                        <WrapPanel Margin="0,0,0,12">
-                           <ContentPresenter Content="{Binding KeyChip}" ContentTemplate="{StaticResource pushChipTemplate}" Margin="0,0,6,0" />
+                        <WrapPanel Margin="0,0,0,16">
+                           <ContentPresenter Content="{Binding KeyChip}" ContentTemplate="{StaticResource pushChipTemplate}" Margin="0,0,8,0" />
                            <ContentPresenter Content="{Binding ServiceChip}" ContentTemplate="{StaticResource pushChipTemplate}" />
                         </WrapPanel>
 
                         <!-- Configured: what the stored key is, and what the sender has done since startup. -->
-                        <StackPanel Visibility="{Binding IsConfigured, Converter={StaticResource boolVisibility}}">
+                        <StackPanel Visibility="{Binding IsConfigured, Converter={StaticResource boolVisibility}}" Margin="0,0,6,0">
                            <Grid>
                               <Grid.ColumnDefinitions>
                                  <ColumnDefinition Width="Auto" />
@@ -220,8 +293,26 @@
                               <TextBlock Grid.Row="3" Text="Last changed" Style="{StaticResource pushKeyStyle}" />
                               <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding LastChangedText}" Style="{StaticResource pushValueStyle}" />
                            </Grid>
+                        </StackPanel>
 
-                           <TextBlock Text="SINCE STARTUP" Style="{StaticResource sectionCaptionStyle}" Margin="0,10,0,8"
+                        <!-- Not configured: what is missing and how to add it. -->
+                        <StackPanel Visibility="{Binding IsNotConfigured, Converter={StaticResource boolVisibility}}">
+                           <TextBlock TextWrapping="Wrap" FontSize="12.5"
+                                      Text="No service account key is stored. Registrations are still accepted, but every message is skipped until a key is uploaded." />
+                           <TextBlock TextWrapping="Wrap" FontSize="12.5" Opacity="0.75" Margin="0,8,0,12"
+                                      Text="Upload the JSON key of a Firebase service account (Project settings › Service accounts). The key is checked with Google before it is saved and is never sent back to this screen." />
+                           <Button Style="{StaticResource tonalButtonStyle}" Command="{Binding Commands[UploadKeyCommand]}" HorizontalAlignment="Left">
+                              <StackPanel Orientation="Horizontal">
+                                 <fa:FontAwesome Icon="Solid_Upload" Style="{StaticResource buttonIconStyle}" />
+                                 <TextBlock Text="Upload key" />
+                              </StackPanel>
+                           </Button>
+                        </StackPanel>
+
+                        <!-- What the sender has done since startup; shown with or without a key. -->
+                        <StackPanel Margin="0,0,6,0">
+                           <Border Style="{StaticResource pushDividerStyle}" Margin="0,8,0,16" />
+                           <TextBlock Text="SINCE STARTUP" Style="{StaticResource sectionCaptionStyle}" Margin="0,0,0,8"
                                       ToolTip="{Binding StartedAtText}" />
                            <UniformGrid Rows="1" Columns="6" Margin="0,0,-6,0">
                               <Border Style="{StaticResource pushTileStyle}" ToolTip="Messages accepted into the send queue">
@@ -263,45 +354,32 @@
                            </UniformGrid>
 
                            <StackPanel Visibility="{Binding HasLastBroadcast, Converter={StaticResource boolVisibility}}">
-                              <DockPanel Margin="0,14,0,6">
-                                 <ContentPresenter DockPanel.Dock="Right" Content="{Binding LastBroadcastChip}" ContentTemplate="{StaticResource pushChipTemplate}" />
+                              <Border Style="{StaticResource pushDividerStyle}" Margin="0,12,0,12" />
+                              <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                  <TextBlock Text="LAST BROADCAST" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center" />
-                              </DockPanel>
+                                 <ContentPresenter Content="{Binding LastBroadcastChip}" ContentTemplate="{StaticResource pushChipTemplate}" Margin="8,0,0,0" />
+                              </StackPanel>
                               <TextBlock Text="{Binding LastBroadcastText}" TextWrapping="Wrap" FontSize="12.5" />
-                              <TextBlock Text="{Binding LastBroadcastResultText}" TextWrapping="Wrap" FontSize="12.5" Opacity="0.75" Margin="0,2,0,0" />
+                              <TextBlock Text="{Binding LastBroadcastResultText}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Margin="0,3,0,0" />
                            </StackPanel>
                         </StackPanel>
 
-                        <!-- Not configured: what is missing and how to add it. -->
-                        <StackPanel Visibility="{Binding IsNotConfigured, Converter={StaticResource boolVisibility}}">
-                           <TextBlock TextWrapping="Wrap" FontSize="12.5"
-                                      Text="No service account key is stored. Registrations are still accepted, but every message is skipped until a key is uploaded." />
-                           <TextBlock TextWrapping="Wrap" FontSize="12.5" Opacity="0.75" Margin="0,8,0,12"
-                                      Text="Upload the JSON key of a Firebase service account (Project settings › Service accounts). The key is checked with Google before it is saved and is never sent back to this screen." />
-                           <Button Style="{StaticResource tonalButtonStyle}" Command="{Binding Commands[UploadKeyCommand]}" HorizontalAlignment="Left">
-                              <StackPanel Orientation="Horizontal">
-                                 <fa:FontAwesome Icon="Solid_Upload" Style="{StaticResource buttonIconStyle}" />
-                                 <TextBlock Text="Upload key" />
-                              </StackPanel>
-                           </Button>
-                        </StackPanel>
-
-                        <DockPanel Margin="0,12,0,0" Visibility="{Binding HasLastError, Converter={StaticResource boolVisibility}}">
-                           <fa:FontAwesome Icon="Solid_TriangleExclamation" FontSize="12" Foreground="{StaticResource dangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
-                           <TextBlock Text="{Binding LastErrorText}" TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource dangerBrush}" />
+                        <DockPanel Margin="0,10,6,0" Visibility="{Binding HasLastError, Converter={StaticResource boolVisibility}}">
+                           <fa:FontAwesome Icon="Solid_TriangleExclamation" FontSize="14" Foreground="{StaticResource dangerBrush}" VerticalAlignment="Top" Margin="0,0,8,0" />
+                           <TextBlock Text="{Binding LastErrorText}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource dangerBrush}" />
                         </DockPanel>
                      </StackPanel>
                   </Border>
 
                   <!-- SEND A MESSAGE -->
-                  <Border Style="{StaticResource cardStyle}" Padding="18,14,18,16" Margin="0,16,0,0">
+                  <Border Style="{StaticResource pushCardStyle}" Padding="20,16,20,18" Margin="0,14,0,0">
                      <StackPanel>
-                        <TextBlock Text="SEND A MESSAGE" Style="{StaticResource sectionCaptionStyle}" Margin="0,0,0,12" />
+                        <TextBlock Text="SEND A MESSAGE" Style="{StaticResource sectionCaptionStyle}" Margin="0,0,0,10" />
                         <TextBlock Text="Target" Style="{StaticResource fieldLabelStyle}" />
-                        <Border CornerRadius="15" Padding="2" HorizontalAlignment="Left" Margin="0,0,0,12"
+                        <Border CornerRadius="15" Padding="2" Margin="0,0,0,10"
                                 Background="{StaticResource surfaceBrush}" BorderBrush="{StaticResource outlineBrush}" BorderThickness="1"
                                 IsEnabled="{Binding IsNotBusy}">
-                           <StackPanel Orientation="Horizontal">
+                           <UniformGrid Rows="1" Columns="3">
                               <RadioButton GroupName="pushTarget" Style="{StaticResource segmentStyle}" IsChecked="{Binding IsDeviceTarget}"
                                            ToolTip="The device selected in the Devices list">
                                  <StackPanel Orientation="Horizontal">
@@ -326,27 +404,27 @@
                                     <TextBlock Text="All devices" />
                                  </StackPanel>
                               </RadioButton>
-                           </StackPanel>
+                           </UniformGrid>
                         </Border>
 
                         <TextBlock Text="Recipient" Style="{StaticResource fieldLabelStyle}" />
-                        <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding RecipientText, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,12"
+                        <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding RecipientText, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,10"
                                  Visibility="{Binding IsNotUserTarget, Converter={StaticResource boolVisibility}}"
                                  ToolTip="Select a row in the Devices list to choose the device." />
-                        <ComboBox Style="{StaticResource fieldEditableComboStyle}" IsEditable="True" IsTextSearchEnabled="False" Margin="0,0,0,12"
+                        <ComboBox Style="{StaticResource fieldEditableComboStyle}" IsEditable="True" IsTextSearchEnabled="False" Margin="0,0,0,10"
                                   ItemsSource="{Binding UserOptions}" ItemTemplate="{StaticResource userOptionTemplate}" TextSearch.TextPath="Account"
                                   SelectedItem="{Binding SelectedUser}" Text="{Binding UserText, UpdateSourceTrigger=PropertyChanged}"
                                   Visibility="{Binding IsUserTarget, Converter={StaticResource boolVisibility}}"
                                   ToolTip="Type part of an account or a name, then pick an active account. Selecting a row in the Devices list fills in its account." />
 
                         <TextBlock Text="Title" Style="{StaticResource fieldLabelStyle}" />
-                        <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding SendTitle, UpdateSourceTrigger=PropertyChanged}" MaxLength="255" Margin="0,0,0,12"
+                        <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding SendTitle, UpdateSourceTrigger=PropertyChanged}" MaxLength="255" Margin="0,0,0,10"
                                  Tag="Notification title" ToolTip="Required, up to 255 characters." />
                         <TextBlock Text="Body" Style="{StaticResource fieldLabelStyle}" />
                         <TextBox Style="{StaticResource fieldBoxStyle}" Text="{Binding SendBody, UpdateSourceTrigger=PropertyChanged}" MaxLength="2000"
                                  Height="Auto" MinHeight="72" Padding="12,8" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
                                  Tag="Notification text" ToolTip="Required. Title and body together must fit in the 4 KB Firebase allows for one message." />
-                        <TextBlock Text="Title and body only. Tapping the notification opens the app." Style="{StaticResource fieldHelpStyle}" Margin="0,4,0,12" />
+                        <TextBlock Text="Title and body only. Tapping the notification opens the app." Style="{StaticResource fieldHelpStyle}" Margin="0,4,0,10" />
 
                         <Grid>
                            <Grid.ColumnDefinitions>
@@ -354,13 +432,19 @@
                               <ColumnDefinition Width="Auto" />
                            </Grid.ColumnDefinitions>
                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                              <ContentPresenter Content="{Binding SendResultChip}" ContentTemplate="{StaticResource pushChipTemplate}" HorizontalAlignment="Left"
-                                                Visibility="{Binding HasSendResultChip, Converter={StaticResource boolVisibility}}" />
-                              <TextBlock Text="{Binding SendNote}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Margin="0,2,0,0" />
+                              <DockPanel>
+                                 <!-- The visibility sits on a wrapper: a ContentPresenter takes its content as its data context,
+                                      so a binding on the presenter itself would not reach the view model. -->
+                                 <Border DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,8,0"
+                                         Visibility="{Binding HasSendResultChip, Converter={StaticResource boolVisibility}}">
+                                    <ContentPresenter Content="{Binding SendResultChip}" ContentTemplate="{StaticResource pushChipTemplate}" />
+                                 </Border>
+                                 <TextBlock Text="{Binding SendNote}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" VerticalAlignment="Center" />
+                              </DockPanel>
                               <TextBlock Text="Sending is off until a key is uploaded." TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource dangerBrush}"
                                          Visibility="{Binding IsNotConfigured, Converter={StaticResource boolVisibility}}" />
                            </StackPanel>
-                           <Button Grid.Column="1" Style="{StaticResource filledButtonStyle}" Command="{Binding Commands[SendCommand]}" VerticalAlignment="Top"
+                           <Button Grid.Column="1" Style="{StaticResource filledButtonStyle}" Command="{Binding Commands[SendCommand]}" VerticalAlignment="Center"
                                    ToolTip="{Binding SendHelp}" ToolTipService.ShowOnDisabled="True">
                               <StackPanel Orientation="Horizontal">
                                  <fa:FontAwesome Icon="Solid_PaperPlane" Style="{StaticResource buttonIconStyle}" />
@@ -378,59 +462,38 @@
             <!-- =========================================================
                  RIGHT - Devices | Queue.
                  ========================================================= -->
-            <Border Grid.Column="2" Style="{StaticResource cardStyle}" Padding="14,6,14,10">
-               <TabControl Style="{StaticResource materialTabControlStyle}" Foreground="{DynamicResource themeWindowForegroundBrush}"
+            <Border Grid.Column="2" Style="{StaticResource pushCardStyle}" Padding="20,0,20,20">
+               <Grid>
+               <TabControl Style="{StaticResource pushTabControlStyle}" Foreground="{DynamicResource themeWindowForegroundBrush}"
                            SelectedIndex="{Binding SelectedTabIndex}">
                   <TabItem Style="{StaticResource materialTabItemStyle}">
                      <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                            <TextBlock Text="Devices" VerticalAlignment="Center" />
-                           <Border Style="{StaticResource countBadgeStyle}" Margin="8,0,0,0" VerticalAlignment="Center">
+                           <Border Style="{StaticResource pushTabBadgeStyle}">
                               <TextBlock Text="{Binding DeviceBadgeText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                            </Border>
                         </StackPanel>
                      </TabItem.Header>
-                     <Grid Margin="0,10,0,0">
+                     <Grid Margin="0,20,0,0">
                         <Grid.RowDefinitions>
-                           <RowDefinition Height="Auto" />
                            <RowDefinition Height="*" />
                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <DockPanel Margin="0,0,0,10">
-                           <Border DockPanel.Dock="Right" Style="{StaticResource searchFieldStyle}" Height="38" CornerRadius="19" Width="300">
-                              <Grid Margin="16,0">
-                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                 </Grid.ColumnDefinitions>
-                                 <fa:FontAwesome Icon="Solid_MagnifyingGlass" FontSize="13" Opacity="0.6" VerticalAlignment="Center" />
-                                 <TextBox Grid.Column="1" Margin="12,0,0,0" Style="{StaticResource searchBoxStyle}" Tag="Search account, name or device"
-                                          Text="{Binding DeviceSearch, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search account, name or device" />
-                              </Grid>
-                           </Border>
-                           <Button DockPanel.Dock="Left" Style="{StaticResource dangerOutlinedButtonStyle}" Command="{Binding Commands[DeleteDeviceCommand]}"
-                                   ToolTip="Delete the selected device. It registers again the next time its user signs in on it."
-                                   ToolTipService.ShowOnDisabled="True" HorizontalAlignment="Left">
-                              <StackPanel Orientation="Horizontal">
-                                 <fa:FontAwesome Icon="Solid_TrashCan" Style="{StaticResource buttonIconStyle}" />
-                                 <TextBlock Text="Delete device" />
-                              </StackPanel>
-                           </Button>
-                        </DockPanel>
-                        <local:MatrixGrid x:Name="deviceGrid" Grid.Row="1" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice, Mode=TwoWay}"
-                                          AutoGenerateColumns="False" SelectionMode="Single" ShowGroupPanel="False">
+                        <local:MatrixGrid x:Name="deviceGrid" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice, Mode=TwoWay}"
+                                          AutoGenerateColumns="False" SelectionMode="Single" ShowGroupPanel="False" BorderThickness="0">
                            <local:MatrixGrid.Columns>
-                              <grid:GridColumn Key="Account" Header="Account" Kind="Text" Width="130" IsReadOnly="True" />
-                              <grid:GridColumn Key="Name" Header="Name" Kind="Text" Width="150" IsReadOnly="True" />
-                              <grid:GridColumn Key="DeviceName" Header="Device" Kind="Text" Width="130" IsReadOnly="True" />
-                              <grid:GridColumn Key="Platform" Header="Platform" Kind="Text" Width="90" IsReadOnly="True" />
-                              <grid:GridColumn Key="AppId" Header="App id" Kind="Text" Width="150" IsReadOnly="True" />
-                              <grid:GridColumn Key="Token" Header="Token" Kind="Text" Width="110" IsReadOnly="True" />
-                              <grid:GridColumn Key="LastSeen" Header="Last seen" Kind="Text" Width="130" IsReadOnly="True" />
-                              <grid:GridColumn Key="Registered" Header="Registered" Kind="Text" Width="130" IsReadOnly="True" />
+                              <grid:GridColumn Key="Account" Header="Account" Kind="Text" Width="170" IsReadOnly="True" />
+                              <grid:GridColumn Key="Name" Header="Name" Kind="Text" Width="180" IsReadOnly="True" />
+                              <grid:GridColumn Key="DeviceName" Header="Device" Kind="Text" Width="200" IsReadOnly="True" />
+                              <grid:GridColumn Key="Platform" Header="Platform" Kind="Text" Width="100" IsReadOnly="True" />
+                              <grid:GridColumn Key="AppId" Header="App id" Kind="Text" Width="200" IsReadOnly="True" />
+                              <grid:GridColumn Key="Token" Header="Token" Kind="Text" Width="120" IsReadOnly="True" />
+                              <grid:GridColumn Key="LastSeen" Header="Last seen" Kind="Text" Width="150" IsReadOnly="True" />
+                              <grid:GridColumn Key="Registered" Header="Registered" Kind="Text" Width="150" IsReadOnly="True" />
                            </local:MatrixGrid.Columns>
                         </local:MatrixGrid>
-                        <DockPanel Grid.Row="2" Margin="0,10,0,0">
+                        <DockPanel Grid.Row="1" Margin="0,12,0,0">
                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                               <Button Style="{StaticResource pagerButtonStyle}" Command="{Binding Commands[DevicePreviousCommand]}" ToolTip="Previous page" AutomationProperties.Name="Previous page">
                                  <fa:FontAwesome Icon="Solid_ChevronLeft" FontSize="11" />
@@ -449,14 +512,13 @@
                      <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                            <TextBlock Text="Queue" VerticalAlignment="Center" />
-                           <Border Style="{StaticResource countBadgeStyle}" Margin="8,0,0,0" VerticalAlignment="Center">
+                           <Border Style="{StaticResource pushTabBadgeStyle}">
                               <TextBlock Text="{Binding QueueBadgeText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                            </Border>
                         </StackPanel>
                      </TabItem.Header>
-                     <Grid Margin="0,10,0,0">
+                     <Grid Margin="0,20,0,0">
                         <Grid.RowDefinitions>
-                           <RowDefinition Height="Auto" />
                            <RowDefinition Height="Auto" />
                            <RowDefinition Height="Auto" />
                            <RowDefinition Height="*" />
@@ -467,11 +529,11 @@
                            <Grid.ColumnDefinitions>
                               <ColumnDefinition Width="*" />
                               <ColumnDefinition Width="12" />
-                              <ColumnDefinition Width="1.4*" />
+                              <ColumnDefinition Width="*" />
                               <ColumnDefinition Width="12" />
-                              <ColumnDefinition Width="1.4*" />
+                              <ColumnDefinition Width="*" />
                            </Grid.ColumnDefinitions>
-                           <Border Style="{StaticResource innerCardStyle}" Padding="14,10">
+                           <Border Style="{StaticResource pushPanelStyle}" Padding="16,12">
                               <StackPanel>
                                  <TextBlock Text="IN QUEUE" Style="{StaticResource sectionCaptionStyle}" />
                                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
@@ -481,7 +543,7 @@
                                  <ProgressBar Style="{StaticResource hairlineProgressStyle}" Value="{Binding QueuePercent, Mode=OneWay}" Margin="0,8,0,0" />
                               </StackPanel>
                            </Border>
-                           <Border Grid.Column="2" Style="{StaticResource innerCardStyle}" Padding="14,10">
+                           <Border Grid.Column="2" Style="{StaticResource pushPanelStyle}" Padding="16,12">
                               <StackPanel>
                                  <TextBlock Text="SENDING NOW" Style="{StaticResource sectionCaptionStyle}" />
                                  <TextBlock Text="{Binding CurrentJobTitle}" FontWeight="SemiBold" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding CurrentJobTitle}" />
@@ -490,21 +552,21 @@
                                               Visibility="{Binding HasCurrentJob, Converter={StaticResource boolVisibility}}" />
                               </StackPanel>
                            </Border>
-                           <Border Grid.Column="4" Style="{StaticResource innerCardStyle}" Padding="14,10">
+                           <Border Grid.Column="4" Style="{StaticResource pushPanelStyle}" Padding="16,12">
                               <StackPanel>
-                                 <DockPanel>
-                                    <ContentPresenter DockPanel.Dock="Right" Content="{Binding WorkerChip}" ContentTemplate="{StaticResource pushChipTemplate}" />
+                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="WORKER" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center" />
-                                 </DockPanel>
+                                    <ContentPresenter Content="{Binding WorkerChip}" ContentTemplate="{StaticResource pushChipTemplate}" Margin="8,0,0,0" />
+                                 </StackPanel>
                                  <TextBlock Text="{Binding WorkerText}" FontSize="12" Opacity="0.75" TextWrapping="Wrap" Margin="0,6,0,0" />
                               </StackPanel>
                            </Border>
                         </Grid>
 
                         <!-- HISTORY filters -->
-                        <TextBlock Grid.Row="1" Text="HISTORY" Style="{StaticResource sectionCaptionStyle}" Margin="0,16,0,8" />
-                        <DockPanel Grid.Row="2" Margin="0,0,0,10">
-                           <Button DockPanel.Dock="Right" Style="{StaticResource dangerOutlinedButtonStyle}" Command="{Binding Commands[ClearHistoryCommand]}" Margin="8,0,0,0"
+                        <DockPanel Grid.Row="1" Margin="0,16,0,12">
+                           <TextBlock DockPanel.Dock="Left" Text="HISTORY" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center" Margin="0,0,22,0" />
+                           <Button DockPanel.Dock="Right" Style="{StaticResource outlinedButtonStyle}" Command="{Binding Commands[ClearHistoryCommand]}" Margin="8,0,0,0"
                                    ToolTip="Delete every stored message and its device results. Messages still queued or being sent are not affected."
                                    ToolTipService.ShowOnDisabled="True">
                               <StackPanel Orientation="Horizontal">
@@ -538,11 +600,11 @@
                         </DockPanel>
 
                         <!-- HISTORY list and the selected message -->
-                        <Grid Grid.Row="3">
+                        <Grid Grid.Row="2">
                            <Grid.ColumnDefinitions>
                               <ColumnDefinition Width="*" />
-                              <ColumnDefinition Width="12" />
-                              <ColumnDefinition Width="320" />
+                              <ColumnDefinition Width="16" />
+                              <ColumnDefinition Width="450" />
                            </Grid.ColumnDefinitions>
                            <Grid>
                               <Grid.RowDefinitions>
@@ -550,13 +612,13 @@
                                  <RowDefinition Height="Auto" />
                               </Grid.RowDefinitions>
                               <local:MatrixGrid x:Name="historyGrid" ItemsSource="{Binding HistoryRows}" SelectedItem="{Binding SelectedHistory, Mode=TwoWay}"
-                                                AutoGenerateColumns="False" SelectionMode="Single" ShowGroupPanel="False">
+                                                AutoGenerateColumns="False" SelectionMode="Single" ShowGroupPanel="False" BorderThickness="0">
                                  <local:MatrixGrid.Columns>
-                                    <grid:GridColumn Key="Queued" Header="Queued" Kind="Text" Width="130" IsReadOnly="True" />
-                                    <grid:GridColumn Key="Source" Header="Source" Kind="Text" Width="140" IsReadOnly="True" />
-                                    <grid:GridColumn Key="TargetText" Header="Target" Kind="Text" Width="160" IsReadOnly="True" />
-                                    <grid:GridColumn Key="Title" Header="Title" Kind="Text" Width="200" IsReadOnly="True" />
-                                    <grid:GridColumn Key="Devices" Header="Devices" Kind="Number" Width="80" IsReadOnly="True" />
+                                    <grid:GridColumn Key="Queued" Header="Queued" Kind="Text" Width="100" IsReadOnly="True" />
+                                    <grid:GridColumn Key="Source" Header="Source" Kind="Text" Width="150" IsReadOnly="True" />
+                                    <grid:GridColumn Key="TargetText" Header="Target" Kind="Text" Width="180" IsReadOnly="True" />
+                                    <grid:GridColumn Key="Title" Header="Title" Kind="Text" Width="216" IsReadOnly="True" />
+                                    <grid:GridColumn Key="Devices" Header="Devices" Kind="Number" Width="90" IsReadOnly="True" />
                                     <grid:GridColumn Key="Status" Header="Status" Kind="Text" Width="110" IsReadOnly="True" />
                                  </local:MatrixGrid.Columns>
                               </local:MatrixGrid>
@@ -575,7 +637,7 @@
                               </DockPanel>
                            </Grid>
 
-                           <Border Grid.Column="2" Style="{StaticResource innerCardStyle}" Padding="14,10">
+                           <Border Grid.Column="2" Style="{StaticResource pushCardStyle}" CornerRadius="12" Padding="20,16">
                               <Grid>
                                  <TextBlock Text="Select a message to see its result on every device." TextWrapping="Wrap" Opacity="0.6" FontSize="12.5"
                                             Visibility="{Binding HasNoDetail, Converter={StaticResource boolVisibility}}" />
@@ -586,8 +648,8 @@
                                           <ContentPresenter DockPanel.Dock="Right" Content="{Binding DetailChip}" ContentTemplate="{StaticResource pushChipTemplate}" />
                                           <TextBlock Text="MESSAGE" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center" />
                                        </DockPanel>
-                                       <TextBlock Text="{Binding DetailTitle}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
-                                       <TextBlock Text="{Binding DetailBody}" TextWrapping="Wrap" FontSize="12.5" Opacity="0.85" Margin="0,4,0,12" />
+                                       <TextBlock Text="{Binding DetailTitle}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" />
+                                       <TextBlock Text="{Binding DetailBody}" TextWrapping="Wrap" FontSize="13" Margin="0,5,0,12" />
                                        <Grid>
                                           <Grid.ColumnDefinitions>
                                              <ColumnDefinition Width="Auto" />
@@ -611,10 +673,11 @@
                                           <TextBlock Grid.Row="4" Text="Tap opens" Style="{StaticResource pushKeyStyle}" />
                                           <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DetailNavigation}" Style="{StaticResource pushValueStyle}" ToolTip="{Binding DetailNavigation}" />
                                        </Grid>
-                                       <DockPanel Margin="0,10,0,8">
-                                          <TextBlock DockPanel.Dock="Right" Text="{Binding DetailDevicesSummary}" FontSize="11.5" Opacity="0.7" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                       <Border Style="{StaticResource pushDividerStyle}" Margin="0,4,0,14" />
+                                       <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                           <TextBlock Text="DEVICES" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center" />
-                                       </DockPanel>
+                                          <TextBlock Text="{Binding DetailDevicesSummary}" FontSize="12" Opacity="0.75" VerticalAlignment="Center" Margin="22,0,0,0" />
+                                       </StackPanel>
                                        <TextBlock Text="{Binding DetailDevicesNote}" TextWrapping="Wrap" FontSize="12" Opacity="0.7" Margin="0,0,0,8"
                                                   Visibility="{Binding HasDetailDevicesNote, Converter={StaticResource boolVisibility}}" />
                                        <ItemsControl ItemsSource="{Binding DetailDevices}" ItemTemplate="{StaticResource deviceResultTemplate}" />
@@ -629,6 +692,30 @@
                      </Grid>
                   </TabItem>
                </TabControl>
+
+               <!-- Devices tools, on the tab strip: delete the selected device and search. -->
+               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,0,0" Style="{StaticResource devicesTabOnlyStyle}">
+                  <Button Style="{StaticResource dangerOutlinedButtonStyle}" Command="{Binding Commands[DeleteDeviceCommand]}"
+                          ToolTip="Delete the selected device. It registers again the next time its user signs in on it."
+                          ToolTipService.ShowOnDisabled="True">
+                     <StackPanel Orientation="Horizontal">
+                        <fa:FontAwesome Icon="Solid_TrashCan" Style="{StaticResource buttonIconStyle}" />
+                        <TextBlock Text="Delete device" />
+                     </StackPanel>
+                  </Button>
+                  <Border Style="{StaticResource searchFieldStyle}" Height="38" CornerRadius="19" Width="340" Margin="12,0,0,0">
+                     <Grid Margin="16,0">
+                        <Grid.ColumnDefinitions>
+                           <ColumnDefinition Width="Auto" />
+                           <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <fa:FontAwesome Icon="Solid_MagnifyingGlass" FontSize="13" Opacity="0.6" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="1" Margin="12,0,0,0" Style="{StaticResource searchBoxStyle}" Tag="Search account, name or device"
+                                 Text="{Binding DeviceSearch, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search account, name or device" />
+                     </Grid>
+                  </Border>
+               </StackPanel>
+               </Grid>
             </Border>
          </Grid>
       </Grid>

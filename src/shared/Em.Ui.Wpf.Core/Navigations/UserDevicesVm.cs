@@ -248,7 +248,8 @@ public sealed class UserDevicesVm : MvvmModelBase
          Message = ex.StatusCode switch {
             403 => "You may not see the devices of this account.",
             404 => "The device list is not available on this server.",
-            _ => ex.Message
+            // The client prefixes server messages; the panel shows the server's own words.
+            _ => ex.Message.Replace("Server Error: ", "")
          };
          _loaded = true;
       }

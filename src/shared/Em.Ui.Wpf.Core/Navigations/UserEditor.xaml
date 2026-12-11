@@ -78,6 +78,7 @@
          <SolidColorBrush x:Key="dangerBrush" Color="#E05656" />
          <SolidColorBrush x:Key="dangerChipBrush" Color="#24E05656" />
          <SolidColorBrush x:Key="infoBrush" Color="#3B82F6" />
+         <SolidColorBrush x:Key="infoChipBrush" Color="#243B82F6" />
 
          <!-- ============================================================
               TYPOGRAPHY
@@ -2238,7 +2239,9 @@
                     ===================================================== -->
                <TabItem Header="Devices" Visibility="{Binding IsDevicesTabShown, Converter={StaticResource boolToVisibility}}"
                         IsSelected="{Binding Devices.IsActive, Mode=TwoWay}">
-                  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <!-- The selected tab paints its header in the accent through Foreground; pin the theme's text colour back. -->
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                TextElement.Foreground="{DynamicResource themeWindowForegroundBrush}">
                      <StackPanel Margin="24,0,24,26" DataContext="{Binding Devices}">
 
                         <Grid Margin="0,22,0,6">
@@ -2296,8 +2299,9 @@
                                                    <Style.Triggers>
                                                       <DataTrigger Binding="{Binding HasPush}" Value="True">
                                                          <Setter Property="Opacity" Value="1" />
-                                                         <Setter Property="BorderBrush" Value="{DynamicResource themeAccentBrush}" />
-                                                         <Setter Property="TextElement.Foreground" Value="{DynamicResource themeAccentBrush}" />
+                                                         <Setter Property="Background" Value="{StaticResource infoChipBrush}" />
+                                                         <Setter Property="BorderBrush" Value="{StaticResource infoBrush}" />
+                                                         <Setter Property="TextElement.Foreground" Value="{StaticResource infoBrush}" />
                                                       </DataTrigger>
                                                    </Style.Triggers>
                                                 </Style>

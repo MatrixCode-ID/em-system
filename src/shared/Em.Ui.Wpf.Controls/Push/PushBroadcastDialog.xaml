@@ -5,7 +5,7 @@
                   xmlns:windows="clr-namespace:Em.Ui.Wpf.Windows;assembly=Em.Ui.Wpf.Core"
                   xmlns:local="clr-namespace:Em.Ui.Wpf.Controls"
                   Title="Send to all devices"
-                  Width="480"
+                  Width="560"
                   SizeToContent="Height"
                   ResizeMode="NoResize"
                   ShowInTaskbar="False"
@@ -23,7 +23,7 @@
       <local:PushConfirmDialogVm />
    </windows:EmWindow.DataContext>
 
-   <Grid Margin="22,4,22,22">
+   <Grid Margin="24,4,24,24">
       <Grid.RowDefinitions>
          <RowDefinition Height="Auto" />
          <RowDefinition Height="Auto" />
@@ -31,36 +31,28 @@
          <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
-      <Grid>
-         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-         </Grid.ColumnDefinitions>
-         <Grid Width="42" Height="42" VerticalAlignment="Top">
-            <Border CornerRadius="12" Opacity="0.18" Background="{DynamicResource themeAccentBrush}" />
-            <fa:FontAwesome Icon="Solid_Bullhorn" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource themeAccentBrush}" />
-         </Grid>
-         <StackPanel Grid.Column="1" Margin="16,0,0,0">
-            <TextBlock Text="Send to all devices?" FontSize="16" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding Message}" Margin="0,6,0,0" FontSize="12.5" Opacity="0.8" TextWrapping="Wrap" />
-         </StackPanel>
-      </Grid>
+      <StackPanel>
+         <TextBlock Text="Send to all devices?" FontSize="20" FontWeight="SemiBold" />
+         <TextBlock Text="{Binding Message}" Margin="0,12,0,0" FontSize="13" Opacity="0.8" TextWrapping="Wrap" />
+      </StackPanel>
 
-      <Border Grid.Row="1" Margin="0,18,0,0" Padding="14,10" Style="{StaticResource innerCardStyle}" Background="{StaticResource surfaceStrongBrush}">
-         <DockPanel>
-            <fa:FontAwesome Icon="Solid_Bell" FontSize="13" Opacity="0.7" VerticalAlignment="Top" Margin="0,2,12,0" />
-            <StackPanel>
-               <TextBlock Text="PREVIEW" Style="{StaticResource sectionCaptionStyle}" Margin="0,0,0,6" />
-               <TextBlock Text="{Binding PreviewTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
-               <TextBlock Text="{Binding PreviewBody}" FontSize="12.5" Opacity="0.85" TextWrapping="Wrap" Margin="0,2,0,0" />
+      <Border Grid.Row="1" Margin="0,18,0,0" Padding="16,14" Style="{StaticResource innerCardStyle}" Background="{DynamicResource themeWindowBackgroundBrush}">
+         <StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+               <fa:FontAwesome Icon="Solid_Bell" FontSize="14" Foreground="{DynamicResource themeAccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+               <TextBlock Text="PREVIEW" Style="{StaticResource sectionCaptionStyle}" VerticalAlignment="Center" />
             </StackPanel>
-         </DockPanel>
+            <TextBlock Text="Title" FontSize="12" Opacity="0.75" />
+            <TextBlock Text="{Binding PreviewTitle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,12" />
+            <TextBlock Text="Body" FontSize="12" Opacity="0.75" />
+            <TextBlock Text="{Binding PreviewBody}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0" />
+         </StackPanel>
       </Border>
 
-      <TextBlock Grid.Row="2" Margin="0,12,0,0" FontSize="12" Opacity="0.7" Text="Messages already queued cannot be recalled." />
+      <TextBlock Grid.Row="2" Margin="0,16,0,0" FontSize="12" Opacity="0.75" Text="Messages already queued cannot be recalled." />
 
       <StackPanel Grid.Row="3" Margin="0,22,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
-         <Button Style="{StaticResource textButtonStyle}" Margin="0,0,8,0" IsCancel="True" Content="Cancel" />
+         <Button Style="{StaticResource outlinedButtonStyle}" Margin="0,0,16,0" IsCancel="True" Content="Cancel" />
          <Button Style="{StaticResource filledButtonStyle}" MinWidth="96" Command="{Binding Commands[ConfirmCommand]}">
             <StackPanel Orientation="Horizontal">
                <fa:FontAwesome Icon="Solid_PaperPlane" Style="{StaticResource buttonIconStyle}" />
