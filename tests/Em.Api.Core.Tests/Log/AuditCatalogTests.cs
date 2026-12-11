@@ -8,6 +8,17 @@ namespace Em.Api.Core.Tests.Log;
 
 public class AuditCatalogTests
 {
+   [Theory]
+   [InlineData(UserDevices.RemovedKind)]
+   [InlineData(UserSessions.DeletedKind)]
+   [InlineData("session.revoked")]
+   public void KindsWrittenByTheUserManagerAreRegisteredInSystemAuth(string kind) {
+      // The writer refuses an unregistered kind at run time only when the log server is on, which the integration
+      // tests of these actions do not turn on; this keeps the catalog and the writers in step.
+      var auth = SystemAuditCatalog.Create().Single(g => g.Name == SystemAuditCatalog.Auth);
+      Assert.Contains(kind, auth.Entries.Keys);
+   }
+
    [Fact]
    public void ModulesCannotRegisterSystemGroups() {
       var builder = new EmAppBuilder { Services = new ServiceCollection() };
