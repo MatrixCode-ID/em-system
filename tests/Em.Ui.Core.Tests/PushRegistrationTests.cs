@@ -55,9 +55,21 @@ internal sealed class FakeTokens : IPushTokenSource
       if (Fail) throw new InvalidOperationException("No Google Play services.");
    }
 
-   public Task DeleteTokenAsync() {
+   /// <summary>Runs inside the deletion, e.g. to hold it until the test lets it finish.</summary>
+   public Func<Task>? DeleteHook { get; set; }
+
+   /// <summary>Forgets <see cref="Token"/> when deleting, as the platform does.</summary>
+   public bool ForgetOnDelete { get; set; }
+
+   public async Task DeleteTokenAsync() {
       Deletes++;
-      return Fail ? Task.FromException(new InvalidOperationException("Offline.")) : Task.CompletedTask;
+      try {
+         if (Fail) throw new InvalidOperationException("Offline.");
+         if (DeleteHook is not null) await DeleteHook();
+      }
+      finally {
+         if (ForgetOnDelete) Token = null;
+      }
    }
 }
 
@@ -264,11 +276,76 @@ public sealed class PushRegistrationTests
       var pending = new TaskCompletionSource();
       rig.Proxy.Register = _ => pending.Task;
       var start = rig.Coordinator.OnSessionStartedAsync(Alice);
-      await rig.Coordinator.OnSessionEndedAsync();
+      // The end forgets the session at once; deleting the token waits for the registration in progress.
+      var end = rig.Coordinator.OnSessionEndedAsync();
+      Assert.Null(rig.Coordinator.SessionUserId);
+      Assert.Equal(0, rig.Tokens.Deletes);
       pending.SetResult();
       await start;
+      await end;
+      Assert.Equal(1, rig.Tokens.Deletes);
       Assert.Null(rig.Coordinator.RegisteredUserId);
       Assert.Null(rig.Coordinator.SessionUserId);
+   }
+
+   [Theory]
+   [InlineData(true)]
+   [InlineData(false)]
+   public async Task SignInRightAfterSignOutWaitsForTheDeletionAndRegistersAFreshToken(bool platformForgetsTheToken) {
+      var rig = new Rig();
+      rig.Tokens.ForgetOnDelete = platformForgetsTheToken;
+      await rig.Coordinator.OnSessionStartedAsync(Alice);
+      var deleting = new TaskCompletionSource();
+      rig.Tokens.DeleteHook = () => deleting.Task;
+
+      // Sign out (not awaited by the host), then Bob signs in before the old token is deleted.
+      var end = rig.Coordinator.OnSessionEndedAsync();
+      var start = rig.Coordinator.OnSessionStartedAsync(Bob);
+      Assert.False(start.IsCompleted);
+      Assert.Single(rig.Registrations);
+
+      deleting.SetResult();
+      await end;
+      await start;
+      // The deleted token is never registered for Bob; a fresh one is asked for instead.
+      Assert.Single(rig.Registrations);
+      Assert.Equal(1, rig.Tokens.Requests);
+      Assert.Null(rig.Coordinator.RegisteredUserId);
+      Assert.Equal(Bob, rig.Coordinator.SessionUserId);
+
+      await rig.Coordinator.OnTokenChangedAsync("token-1");
+      Assert.Single(rig.Registrations);
+      await rig.Coordinator.OnTokenChangedAsync("token-2");
+      Assert.Equal("token-2", rig.Registrations[^1].Address);
+      Assert.Equal(Bob, rig.Coordinator.RegisteredUserId);
+   }
+
+   [Fact]
+   public async Task ATokenThatFailedToBeDeletedMayBeRegisteredAgain() {
+      var rig = new Rig();
+      await rig.Coordinator.OnSessionStartedAsync(Alice);
+      rig.Tokens.Fail = true;
+      await rig.Coordinator.OnSessionEndedAsync();
+      rig.Tokens.Fail = false;
+      await rig.Coordinator.OnSessionStartedAsync(Bob);
+      Assert.Equal(["token-1", "token-1"], rig.Registrations.Select(r => r.Address));
+      Assert.Equal(Bob, rig.Coordinator.RegisteredUserId);
+   }
+
+   [Fact]
+   public async Task SessionEndingWaitsForARegistrationInProgress() {
+      var rig = new Rig();
+      var pending = new TaskCompletionSource();
+      rig.Proxy.Register = _ => pending.Task;
+      var start = rig.Coordinator.OnSessionStartedAsync(Alice);
+      var ending = rig.Coordinator.OnSessionEndingAsync();
+      Assert.Empty(rig.Unregistrations);
+
+      pending.SetResult();
+      await start;
+      await ending;
+      Assert.Equal([nameof(IPushNotificationServices.PostMeta_PushDeviceRegister), nameof(IPushNotificationServices.PostMeta_PushDeviceUnregister)],
+         rig.Proxy.Calls.Select(c => c.Name));
    }
 
    [Fact]

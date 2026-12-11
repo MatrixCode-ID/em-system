@@ -65,6 +65,9 @@ public sealed class PushRegistrationCoordinator
    private readonly IClientSettingsStore _store;
    private readonly ILogger _logger;
    private readonly TimeProvider _time;
+   // Runs the session steps one at a time in the order they were called: a registration, removing the
+   // registration before sign out, deleting the token after sign out and the start of the next session. A session
+   // that starts right after a sign out thus waits until the old token is deleted and never registers it.
    private readonly SemaphoreSlim _registerGate = new(1, 1);
    private readonly object _gate = new();
 
@@ -73,6 +76,9 @@ public sealed class PushRegistrationCoordinator
    // Raised on every session start and end, so a registration that finishes after its session ended does not
    // write the marker of a user who is no longer signed in.
    private int _epoch;
+   // The token deleted at the last sign out: the platform may still report it for a moment, but it is never registered
+   // again. Cleared when deleting failed, because the token then stays valid.
+   private string? _deletedToken;
 
    /// <summary>Creates the coordinator.</summary>
    /// <param name="services">Push notification actions of the active connection.</param>
@@ -126,7 +132,8 @@ public sealed class PushRegistrationCoordinator
 
    /// <summary>
    /// A session of <paramref name="userId"/> started (sign in, restored session or a simulated sign in of a stored
-   /// user). Registers the device token, or asks the platform for one when there is none yet.
+   /// user). Registers the device token, or asks the platform for one when there is none yet. Waits for a sign out
+   /// still in progress; when that sign out deleted the token, a fresh one is requested instead.
    /// </summary>
    /// <param name="userId">The signed-in user.</param>
    public async Task OnSessionStartedAsync(string? userId) {
@@ -138,22 +145,29 @@ public sealed class PushRegistrationCoordinator
       }
       if (!IsStoredUser(userId)) return;
 
-      // The device may still carry the marker of an earlier user whose session was never ended on this device.
-      if (_store.Get(UserKey) is { } previous && !string.Equals(previous, userId, StringComparison.Ordinal)) ClearMarker();
+      await _registerGate.WaitAsync();
+      try {
+         if (!IsCurrent(userId!, epoch)) return;
+         // The device may still carry the marker of an earlier user whose session was never ended on this device.
+         if (_store.Get(UserKey) is { } previous && !string.Equals(previous, userId, StringComparison.Ordinal)) ClearMarker();
 
-      if (_tokens.Token is not { Length: > 0 } token) {
-         RequestToken();
-         return;
+         if (UsableToken(_tokens.Token) is not { } token) {
+            RequestToken();
+            return;
+         }
+         await RegisterCoreAsync(userId!, token, epoch);
       }
-      await RegisterAsync(userId!, token, epoch);
+      finally {
+         _registerGate.Release();
+      }
    }
 
    /// <summary>The platform issued a new token. Registered when a session is active, otherwise ignored.</summary>
    /// <param name="token">The new token.</param>
    public async Task OnTokenChangedAsync(string? token) {
-      if (string.IsNullOrWhiteSpace(token)) return;
+      if (UsableToken(token) is not { } usable) return;
       if (!TryGetActive(out var userId, out var epoch)) return;
-      await RegisterAsync(userId, token, epoch);
+      await RegisterAsync(userId, usable, epoch);
    }
 
    /// <summary>
@@ -167,7 +181,7 @@ public sealed class PushRegistrationCoordinator
                     && registeredAt is { } at && _time.GetUtcNow() - at < RefreshInterval;
       if (current) return;
 
-      if (_tokens.Token is not { Length: > 0 } token) {
+      if (UsableToken(_tokens.Token) is not { } token) {
          RequestToken();
          return;
       }
@@ -175,38 +189,55 @@ public sealed class PushRegistrationCoordinator
    }
 
    /// <summary>
-   /// The session is about to end while it is still alive: removes the registration on the server. Waits at most
-   /// <see cref="UnregisterTimeout"/>; a failure or a timeout is ignored.
+   /// The session is about to end while it is still alive: waits for a registration in progress, then removes the
+   /// registration on the server. Waits at most <see cref="UnregisterTimeout"/> in all; a failure or a timeout is
+   /// ignored.
    /// </summary>
    public async Task OnSessionEndingAsync() {
       if (!TryGetActive(out _, out _)) return;
-      var registration = new PushDeviceUnregistration { InstallId = _identity.InstallId, Address = _tokens.Token ?? "" };
-      Task call;
-      try {
-         call = _services.PostMeta_PushDeviceUnregister(registration);
-      }
-      catch (Exception ex) {
-         _logger.LogInformation(ex, "Removing the push registration before sign out failed: {Message}", ex.Message);
+      var timeout = Task.Delay(UnregisterTimeout, _time);
+      var entered = _registerGate.WaitAsync();
+      if (await Task.WhenAny(entered, timeout) != entered) {
+         // The registration in progress keeps the gate; give it back as soon as it is ours.
+         _ = entered.ContinueWith(_ => _registerGate.Release(), TaskContinuationOptions.ExecuteSynchronously);
+         LogUnregisterTimeout();
          return;
       }
-      // Observed in any case, so a call that finishes after the timeout does not raise an unobserved exception.
-      _ = call.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
       try {
-         var finished = await Task.WhenAny(call, Task.Delay(UnregisterTimeout, _time));
-         if (finished != call) {
-            _logger.LogInformation("Removing the push registration before sign out did not finish within {Seconds} seconds.", UnregisterTimeout.TotalSeconds);
+         var registration = new PushDeviceUnregistration { InstallId = _identity.InstallId, Address = _tokens.Token ?? "" };
+         Task call;
+         try {
+            call = _services.PostMeta_PushDeviceUnregister(registration);
+         }
+         catch (Exception ex) {
+            _logger.LogInformation(ex, "Removing the push registration before sign out failed: {Message}", ex.Message);
             return;
          }
-         await call;
+         // Observed in any case, so a call that finishes after the timeout does not raise an unobserved exception.
+         _ = call.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+         try {
+            if (await Task.WhenAny(call, timeout) != call) {
+               LogUnregisterTimeout();
+               return;
+            }
+            await call;
+         }
+         catch (Exception ex) {
+            _logger.LogInformation(ex, "Removing the push registration before sign out failed: {Message}", ex.Message);
+         }
       }
-      catch (Exception ex) {
-         _logger.LogInformation(ex, "Removing the push registration before sign out failed: {Message}", ex.Message);
+      finally {
+         _registerGate.Release();
       }
    }
 
+   private void LogUnregisterTimeout() =>
+      _logger.LogInformation("Removing the push registration before sign out did not finish within {Seconds} seconds.", UnregisterTimeout.TotalSeconds);
+
    /// <summary>
    /// The session ended, on every path including an expired session: forgets the registered user on this device and
-   /// asks the platform to delete its token, so messages for that user no longer arrive.
+   /// asks the platform to delete its token, so messages for that user no longer arrive. The token is deleted after a
+   /// registration still in progress, and before the next session starts.
    /// </summary>
    public async Task OnSessionEndedAsync() {
       lock (_gate) {
@@ -214,16 +245,37 @@ public sealed class PushRegistrationCoordinator
          _sessionUserId = null;
       }
       ClearMarker();
+      await _registerGate.WaitAsync();
       try {
-         await _tokens.DeleteTokenAsync();
+         var token = _tokens.Token;
+         if (!string.IsNullOrWhiteSpace(token)) lock (_gate) _deletedToken = token;
+         try {
+            await _tokens.DeleteTokenAsync();
+         }
+         catch (Exception ex) {
+            lock (_gate) {
+               if (_deletedToken == token) _deletedToken = null;
+            }
+            _logger.LogWarning(ex, "Deleting the push token after sign out failed: {Message}", ex.Message);
+         }
       }
-      catch (Exception ex) {
-         _logger.LogWarning(ex, "Deleting the push token after sign out failed: {Message}", ex.Message);
+      finally {
+         _registerGate.Release();
       }
    }
 
    private async Task RegisterAsync(string userId, string token, int epoch) {
       await _registerGate.WaitAsync();
+      try {
+         await RegisterCoreAsync(userId, token, epoch);
+      }
+      finally {
+         _registerGate.Release();
+      }
+   }
+
+   // Called with the gate held.
+   private async Task RegisterCoreAsync(string userId, string token, int epoch) {
       try {
          if (!IsCurrent(userId, epoch)) return;
          await _services.PostMeta_PushDeviceRegister(new PushDeviceRegistration {
@@ -248,9 +300,12 @@ public sealed class PushRegistrationCoordinator
       catch (Exception ex) {
          _logger.LogWarning(ex, "Registering the device for push notifications failed: {Message}", ex.Message);
       }
-      finally {
-         _registerGate.Release();
-      }
+   }
+
+   /// <summary><paramref name="token"/> when it may be registered: not empty and not the token deleted at sign out.</summary>
+   private string? UsableToken(string? token) {
+      if (string.IsNullOrWhiteSpace(token)) return null;
+      lock (_gate) return string.Equals(token, _deletedToken, StringComparison.Ordinal) ? null : token;
    }
 
    private void RequestToken() {

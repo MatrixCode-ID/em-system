@@ -93,15 +93,21 @@ public sealed class PushNotificationCenter : IPushTokenSource {
 
    /// <summary>
    /// Deletes the Firebase token of this device, so messages sent to it are no longer delivered, then forgets it.
-   /// Firebase may issue a new token afterwards; <see cref="TokenChanged"/> reports it as usual.
+   /// Firebase may issue a new token afterwards; <see cref="TokenChanged"/> reports it as usual. The stored token is
+   /// forgotten even when deleting fails (the failure is passed on to the caller), so it is never registered again
+   /// without asking Firebase first.
    /// </summary>
    public async Task DeleteTokenAsync() {
+      try {
 #if ANDROID
-      await AndroidPushNotifications.DeleteTokenAsync();
+         await AndroidPushNotifications.DeleteTokenAsync();
 #else
-      await Task.CompletedTask;
+         await Task.CompletedTask;
 #endif
-      Preferences.Default.Remove(TokenPreferenceKey);
+      }
+      finally {
+         Preferences.Default.Remove(TokenPreferenceKey);
+      }
    }
 
    void IPushTokenSource.RequestToken() => RefreshToken();
