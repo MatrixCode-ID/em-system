@@ -271,16 +271,27 @@ public sealed partial class MatrixGrid : Control
         return true;
     }
 
-    /// <summary>Focuses a cell and updates the row selection.</summary>
+    /// <summary>
+    /// Focuses a cell and updates the selection. In the row modes the cell's row is selected; in
+    /// <see cref="GridSelectionMode.Cell"/> mode the cell itself is selected.
+    /// </summary>
     /// <param name="address">The cell to focus.</param>
-    /// <param name="toggle">True to toggle the row in the selection.</param>
-    /// <param name="extendRange">True to select every row between the anchor row and this row.</param>
+    /// <param name="toggle">True to toggle the row, or in cell mode the cell, in the selection.</param>
+    /// <param name="extendRange">
+    /// True to select every row between the anchor row and this row, or in cell mode the block from the anchor cell to
+    /// this cell.
+    /// </param>
     public void SelectCell(CellAddress address, bool toggle = false, bool extendRange = false)
     {
         if (!VisibleRows.Any(row => row.Key == address.Row) || !_displayColumns.Any(column => column.Key == address.ColumnKey))
             return;
         if (EditingCell is { } editing && editing != address)
             CancelEdit();
+        if (SelectionMode == GridSelectionMode.Cell)
+        {
+            SelectCellBlock(address, toggle, extendRange);
+            return;
+        }
         if (SelectionMode == GridSelectionMode.Single)
             toggle = extendRange = false;
 
@@ -390,7 +401,22 @@ public sealed partial class MatrixGrid : Control
 
         if (e.Key == Key.C && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {
-            CopyGridRow(FocusedMenuHit(), Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+            if (SelectionMode == GridSelectionMode.Cell)
+                CopySelectedCells(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+            else
+                CopyGridRow(FocusedMenuHit(), Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control && SelectionMode != GridSelectionMode.Single)
+        {
+            SelectAll();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control && SelectionMode == GridSelectionMode.Cell
+            && ToggleFocusedCell())
+        {
             e.Handled = true;
             return;
         }
@@ -473,10 +499,16 @@ public sealed partial class MatrixGrid : Control
 
     private void PublishState()
     {
+        if (_selectionBatch > 0)
+        {
+            _selectionPending = true;
+            return;
+        }
         foreach (var row in _realized.ToArray())
             row.Synchronize();
         SyncSelectionProperties();
         StateChanged?.Invoke(this, EventArgs.Empty);
+        RaiseSelectionChanged();
     }
 
     private int FindRow(RowKey key)

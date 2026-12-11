@@ -184,10 +184,18 @@ DocumentGrid.MenuDefinitions.Add(new GridMenuDefinition {
 - `SelectedItem` (two-way) is the focused selected row: the source object for `ItemsSource`, or the `GridRow` for a
   `Provider`. A value set before the rows load is applied when they arrive. `SelectedItems` takes a list (for example an
   `ObservableCollection<object>`) that the grid keeps equal to the selected rows; changes the host makes to it select the
-  rows. `SelectionMode` is `Single` or `Multiple` (default). `GetRowItem(RowKey)` and `GetRowKey(object)` map between
-  rows and objects.
+  rows. `SelectionMode` is `Single`, `Multiple` (default) or `Cell`. `GetRowItem(RowKey)` and `GetRowKey(object)` map
+  between rows and objects.
+- `SelectionMode="Cell"` selects cells instead of rows: click one cell, drag or Shift+click/Shift+arrow for a block from
+  the anchor, Ctrl+click/Ctrl+drag to add a block or remove cells already selected, Ctrl+Space to toggle the focused
+  cell, Ctrl+A for every cell. `SelectedItems` holds the rows that contain a selected cell, so row commands such as
+  Delete act on those rows; `SelectedItem` stays the focused row. `GetSelectedCells()`, `IsCellSelected`,
+  `SelectCells`, `UnselectCell(s)`, `SelectAll`, `UnselectAll`, `BeginSelection`/`EndSelection` and the
+  `SelectionChanged` event serve code. Ctrl+C copies the selected cells as tab-separated text (Ctrl+Shift+C with
+  headers).
 - `GridCommandItem` runs a host `ICommand` from a context menu. The command parameter is the object of the row under the
-  pointer (or `CommandParameter` when set), and `CanExecute` enables the item. A right-click selects that row first.
+  pointer (or `CommandParameter` when set), and `CanExecute` enables the item. A right-click outside the selection selects
+  that row (in cell mode, that cell) first; inside the selection it keeps it.
   `MenuOpeningEventArgs.RowItem` carries the same object. Menu entries are records outside the visual tree, so their
   `Command` is assigned in code (or through `x:Static`/resources), not with `{Binding}`.
 - `GridCommandItem` and `GridMenuSubmenu` accept any WPF `ImageSource` through `IconSource`. A XAML definition can use a

@@ -41,14 +41,23 @@ public sealed class GridCellValueChangedEventArgs(CellAddress address, GridColum
     public object? Value { get; } = value;
 }
 
-/// <summary>How many rows the user can select in a <see cref="MatrixGrid"/>.</summary>
+/// <summary>What the user can select in a <see cref="MatrixGrid"/>.</summary>
 public enum GridSelectionMode
 {
     /// <summary>One row at a time. Ctrl and Shift clicks select only the clicked row.</summary>
     Single,
 
     /// <summary>Several rows, with Ctrl to toggle a row and Shift to extend a range.</summary>
-    Multiple
+    Multiple,
+
+    /// <summary>
+    /// Cells and blocks of cells. A click selects one cell; dragging the pointer, Shift+click or Shift with a navigation
+    /// key selects the block from the anchor cell; Ctrl+click and Ctrl+drag add a block or remove the cells that were
+    /// already selected; Ctrl+Space toggles the focused cell; Ctrl+A selects every cell. The rows that hold a selected
+    /// cell are the selected rows (<see cref="MatrixGrid.SelectedItems"/>), and Ctrl+C copies the selected cells as
+    /// tab-separated text.
+    /// </summary>
+    Cell
 }
 
 public sealed partial class MatrixGrid
@@ -89,7 +98,10 @@ public sealed partial class MatrixGrid
     private bool _syncingSelection;
     private object? _pendingSelectedItem;
 
-    /// <summary>Gets or sets whether one or several rows can be selected. The default is <see cref="GridSelectionMode.Multiple"/>.</summary>
+    /// <summary>
+    /// Gets or sets whether one row, several rows or cells can be selected. The default is
+    /// <see cref="GridSelectionMode.Multiple"/>.
+    /// </summary>
     public GridSelectionMode SelectionMode
     {
         get => (GridSelectionMode)GetValue(SelectionModeProperty);
@@ -140,10 +152,12 @@ public sealed partial class MatrixGrid
 
     internal void SelectForMenu(GridRow row, string? columnKey)
     {
-        if (row.Group is not null || State.SelectedRows.Contains(row.Key))
+        if (row.Group is not null || (columnKey ?? FirstColumnKey()) is not { } column)
             return;
-        if ((columnKey ?? FirstColumnKey()) is { } column)
-            SelectCell(new CellAddress(row.Key, column));
+        // The menu acts on the selection; a click outside it selects the clicked cell or row first.
+        var address = new CellAddress(row.Key, column);
+        if (SelectionMode == GridSelectionMode.Cell ? !State.IsCellSelected(address) : !State.SelectedRows.Contains(row.Key))
+            SelectCell(address);
     }
 
     /// <summary>Returns the object shown by a row: the source object for <see cref="ItemsSource"/>, or the loaded <see cref="GridRow"/> for <see cref="Provider"/>.</summary>
@@ -177,6 +191,16 @@ public sealed partial class MatrixGrid
 
     private void OnSelectionModeChanged()
     {
+        if (SelectionMode == GridSelectionMode.Cell)
+        {
+            OnCellModeEntered();
+            return;
+        }
+        if (State.CellBlocks.Count > 0)
+        {
+            State = State with { CellBlocks = [] };
+            PublishState();
+        }
         if (SelectionMode != GridSelectionMode.Single || State.SelectedRows.Count <= 1)
             return;
         var keep = State.FocusedCell?.Row is { } focused && State.SelectedRows.Contains(focused)
@@ -238,6 +262,12 @@ public sealed partial class MatrixGrid
             return;
         var focus = State.FocusedCell is { } cell && selected.Contains(cell.Row) ? cell
             : keys.Count > 0 && FirstColumnKey() is { } column ? new CellAddress(keys[0], column) : (CellAddress?)null;
+        if (SelectionMode == GridSelectionMode.Cell)
+        {
+            // Rows written by the host are selected whole.
+            SelectRowsAsCells(selected, focus);
+            return;
+        }
         State = State with { SelectedRows = selected, FocusedCell = focus };
         PublishState();
     }
@@ -276,6 +306,11 @@ public sealed partial class MatrixGrid
         var column = FirstColumnKey();
         State = column is null ? State with { SelectedRows = [key] }
             : State with { SelectedRows = [key], FocusedCell = new CellAddress(key, column) };
+        if (SelectionMode == GridSelectionMode.Cell && State.FocusedCell is { } focus)
+        {
+            State = State with { CellBlocks = [Single(focus, false)] };
+            _cellAnchor = focus;
+        }
         _selectionAnchor = key;
     }
 

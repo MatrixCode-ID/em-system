@@ -261,7 +261,9 @@ internal sealed class GridRowView : Canvas
             return;
         }
 
-        bool selected = grid.State.SelectedRows.Contains(row.Key);
+        // In cell mode the row keeps its plain surface and each selected cell is filled on its own.
+        bool cellMode = grid.SelectionMode == GridSelectionMode.Cell;
+        bool selected = !cellMode && grid.State.SelectedRows.Contains(row.Key);
         double total = Math.Max(ActualWidth, grid.ViewportWidth);
         double rowHeight = _dataHeight;
         var bounds = new Rect(0, 0, total, rowHeight);
@@ -273,7 +275,8 @@ internal sealed class GridRowView : Canvas
 
 
         foreach (var (column, left, width) in grid.RenderColumns())
-            DrawCell(drawing, grid, row, column, left, width, selected);
+            DrawCell(drawing, grid, row, column, left, width,
+                cellMode ? grid.State.IsCellSelected(new CellAddress(row.Key, column.Key)) : selected);
         if (ActualHeight > rowHeight)
             drawing.DrawRectangle(Brush("SurfaceContainerLow"), null, new Rect(0, rowHeight, total, ActualHeight - rowHeight));
         double line = grid.GridLineThickness;
@@ -319,6 +322,8 @@ internal sealed class GridRowView : Canvas
             grid.ToggleGroup(group);
         else if (e.ClickCount == 2 && !grid.BeginEdit())
             grid.ActivateRow(row);
+        else if (e.ClickCount == 1)
+            grid.BeginCellDrag();
         e.Handled = true;
     }
 
@@ -340,14 +345,17 @@ internal sealed class GridRowView : Canvas
         double rowHeight = _dataHeight;
         var cell = new Rect(x, 0, width, rowHeight);
         var presentation = grid.PresentationFor(column);
+        bool cellMode = grid.SelectionMode == GridSelectionMode.Cell;
         if (column.IsFrozen)
         {
             drawing.DrawRectangle(Brush(selected ? "SecondaryContainer" : "SurfaceContainerLowest"), null, cell);
             if (IsMouseOver)
                 drawing.DrawRectangle(Brush("StateHover"), null, cell);
-            if (selected && x <= grid.ViewportLeft)
+            if (selected && !cellMode && x <= grid.ViewportLeft)
                 drawing.DrawRectangle(Brush("Primary"), null, new Rect(x, 0, 4, rowHeight));
         }
+        else if (selected && cellMode)
+            drawing.DrawRectangle(Brush("SecondaryContainer"), null, cell);
         GridCellInfo? info = presentation is { Background: not null } or { Foreground: not null } or { Opacity: not null } or { Strikethrough: not null }
             ? grid.CellInfo(row, column) : null;
         double opacity = info is not null && presentation?.Opacity is { } fade ? Math.Clamp(fade(info), 0, 1) : 1;

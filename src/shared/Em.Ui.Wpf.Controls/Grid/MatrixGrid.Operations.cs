@@ -703,8 +703,11 @@ public sealed partial class MatrixGrid
             _ =>
             [
                 new MenuCommand("copy-cell", "Copy cell value", "Copy", IsEnabled: hit.RowKey is not null && hit.ColumnKey is not null),
-                new MenuCommand("copy", "Copy row", "Copy", "Ctrl+C", IsEnabled: hit.RowKey is not null),
-                new MenuCommand("copy-headers", "Copy row with headers", "Copy", "Ctrl+Shift+C", IsEnabled: hit.RowKey is not null),
+                new MenuCommand("copy", SelectionMode == GridSelectionMode.Cell ? "Copy selected cells" : "Copy row", "Copy",
+                    "Ctrl+C", IsEnabled: hit.RowKey is not null),
+                new MenuCommand("copy-headers",
+                    SelectionMode == GridSelectionMode.Cell ? "Copy selected cells with headers" : "Copy row with headers", "Copy",
+                    "Ctrl+Shift+C", IsEnabled: hit.RowKey is not null),
                 new MenuCommand("edit", "Edit cell", "Edit", "F2",
                     IsEnabled: hit.RowKey is not null && hit.ColumnKey is { } editKey && GetColumn(editKey) is { IsReadOnly: false }),
                 new MenuSeparator(),
@@ -781,7 +784,12 @@ public sealed partial class MatrixGrid
             case "search": ShowSearch(); break;
             case "copy-cell": CopyGridCell(hit); break;
             case "copy":
-            case "copy-headers": CopyGridRow(hit, id == "copy-headers"); break;
+            case "copy-headers":
+                if (SelectionMode == GridSelectionMode.Cell)
+                    CopySelectedCells(id == "copy-headers");
+                else
+                    CopyGridRow(hit, id == "copy-headers");
+                break;
             case "edit":
                 if (hit.RowKey is not null && column is not null)
                     SelectCell(new CellAddress(new RowKey(hit.RowKey), column));

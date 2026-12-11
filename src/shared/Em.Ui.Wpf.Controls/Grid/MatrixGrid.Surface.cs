@@ -73,6 +73,7 @@ public sealed partial class MatrixGrid
                 e.Cancel = true;
         });
         AutomationProperties.SetAutomationId(_list, "GridRows");
+        AttachCellDrag(_list);
         _list.Loaded += (_, _) => ConnectScrollViewer();
         _list.SizeChanged += (_, e) =>
         {

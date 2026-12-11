@@ -138,6 +138,88 @@ public sealed class GridControlTests
         });
     }
 
+    [Fact]
+    public async Task Cell_mode_selects_blocks_toggles_cells_and_reports_their_rows()
+    {
+        await StandaloneEditorsTests.OnDesktop(async () =>
+        {
+            var model = new ObservableCollection<Entry>
+            {
+                new() { Name = "Ash", Count = 1 }, new() { Name = "Birch", Count = 2 },
+                new() { Name = "Cedar", Count = 3 }, new() { Name = "Dogwood", Count = 4 }
+            };
+            var selectedItems = new ObservableCollection<object>();
+            var grid = new MatrixGrid
+            {
+                ItemsSource = model, AutoGenerateColumns = false, SelectionMode = GridSelectionMode.Cell,
+                SelectedItems = selectedItems
+            };
+            grid.Columns.Add(new("Name", "Name", GridValueKind.Text));
+            grid.Columns.Add(new("Count", "Count", GridValueKind.Number));
+            int changes = 0;
+            grid.SelectionChanged += (_, _) => changes++;
+            var window = new Window { Content = grid, Width = 440, Height = 260, ShowInTaskbar = false };
+            window.Show();
+            try
+            {
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                RowKey Key(int index) => grid.GetRowKey(model[index])!.Value;
+
+                grid.SelectCell(new(Key(1), "Name"));
+                Assert.Equal(new[] { new CellAddress(Key(1), "Name") }, grid.GetSelectedCells());
+                Assert.Equal(new object[] { model[1] }, selectedItems);
+                Assert.Same(model[1], grid.SelectedItem);
+
+                // Shift+click selects the block from the anchor; the rows between are reported once.
+                grid.SelectCell(new(Key(2), "Count"), extendRange: true);
+                Assert.Equal(4, grid.GetSelectedCells().Count);
+                Assert.Equal(new object[] { model[1], model[2] }, selectedItems);
+                Assert.Equal(new CellAddress(Key(2), "Count"), grid.State.FocusedCell);
+
+                // Ctrl+click removes a selected cell and keeps the rest of the block.
+                grid.SelectCell(new(Key(1), "Count"), toggle: true);
+                Assert.False(grid.IsCellSelected(new(Key(1), "Count")));
+                Assert.True(grid.IsCellSelected(new(Key(1), "Name")));
+                Assert.Equal(3, grid.GetSelectedCells().Count);
+
+                // Ctrl+click on another cell adds a second block.
+                grid.SelectCell(new(Key(3), "Count"), toggle: true);
+                Assert.Equal(new object[] { model[1], model[2], model[3] }, selectedItems);
+
+                // Removing every cell of a row drops the row from the selected items.
+                grid.UnselectCells(new(Key(1), "Name"), new(Key(1), "Count"));
+                Assert.Equal(new object[] { model[2], model[3] }, selectedItems);
+
+                int before = changes;
+                grid.BeginSelection();
+                grid.UnselectAll();
+                grid.SelectCells(new(Key(0), "Name"), new(Key(0), "Count"));
+                Assert.Equal(before, changes);
+                grid.EndSelection();
+                Assert.Equal(before + 1, changes);
+                Assert.Equal(new object[] { model[0] }, selectedItems);
+
+                grid.SelectAll();
+                Assert.Equal(8, grid.GetSelectedCells().Count);
+                Assert.Equal(4, selectedItems.Count);
+
+                // Rows written by the host are selected whole.
+                selectedItems.Clear();
+                selectedItems.Add(model[2]);
+                Assert.Equal(new[] { new CellAddress(Key(2), "Name"), new CellAddress(Key(2), "Count") }, grid.GetSelectedCells());
+
+                // Leaving cell mode keeps the rows and drops the cell blocks.
+                grid.SelectionMode = GridSelectionMode.Multiple;
+                Assert.Empty(grid.State.CellBlocks);
+                Assert.Contains(Key(2), grid.State.SelectedRows);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     public sealed class Holder
     {
         public string Label { get; set; } = "row";
