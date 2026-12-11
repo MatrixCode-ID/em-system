@@ -1,7 +1,7 @@
 -- MySQL 8.0+. Requires the corresponding application tables.
 CREATE OR REPLACE VIEW vi_ApprovalRequestStatus AS
 SELECT r.cApprovalRequestId, r.cApprovalRequestKind, r.cApprovalName, r.cSubjectKey,
-       r.cSummary, r.cSubSummary, r.cApprovalRequestStage, r.cApprovalRequestLevel,
+       r.cSummary, r.cSubSummary, r.cApprovalRequestSet, r.cApprovalRequestStage, r.cApprovalRequestLevel,
        r.cApprovalRequestCompletedDate,
        (SELECT GROUP_CONCAT(s.cApprovalRequestStepName SEPARATOR ', ')
         FROM ta_ApprovalRequestStep s

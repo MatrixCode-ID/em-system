@@ -30,14 +30,18 @@ public enum ApprovalStepStatus {
    /// <summary>Waiting.</summary>
    Waiting = 0,
    /// <summary>Signed.</summary>
-   Approved = 1
+   Approved = 1,
+   /// <summary>Passed over by the request's alternate signer set; it has no candidates.</summary>
+   Skipped = 2
 }
 /// <summary>Origin of a step's primary signer.</summary>
 public enum ApprovalStepKind {
    /// <summary>A configured user.</summary>
    User = 0,
    /// <summary>A user supplied by the module when requested.</summary>
-   Dynamic = 1
+   Dynamic = 1,
+   /// <summary>No signer; the alternate signer set passes over the step.</summary>
+   Skip = 2
 }
 /// <summary>Proposed row operation.</summary>
 public enum ApprovalItemOperation {

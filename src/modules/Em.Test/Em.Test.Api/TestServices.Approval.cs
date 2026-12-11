@@ -11,9 +11,12 @@ public partial class TestServices {
    private IApprovalEngine Engine => GetService<IApprovalEngine>() ?? throw new InvalidOperationException("The approval engine is not available.");
    #region Meta's
    [PostAction]
-   public async Task<string> PostGetMeta_TestDocSubmit(string cTestDocId, string? note) {
+   public Task<string> PostGetMeta_TestDocSubmit(string cTestDocId, string? note) => SubmitDocAsync(cTestDocId, null);
+   [PostAction]
+   public Task<string> PostGetMeta_TestDocSubmitUrgency(string cTestDocId, bool urgent) => SubmitDocAsync(cTestDocId, urgent ? TestSystemApproval.UrgentSet : null);
+   private async Task<string> SubmitDocAsync(string cTestDocId, string? set) {
       var row = await ctx.ta_TestDocs.AsTracking().SingleOrDefaultAsync(x => x.cTestDocId == cTestDocId) ?? throw new ActionException("Document was not found.", 404);
-      var id = await Engine.RequestAsync(ITestServices.DocType, cTestDocId, $"{row.cTestDocNo} · {row.cTestDocTitle} · {row.cTestDocAmount:N2}");
+      var id = await Engine.RequestAsync(ITestServices.DocType, cTestDocId, $"{row.cTestDocNo} · {row.cTestDocTitle} · {row.cTestDocAmount:N2}", null, set);
       var json = JsonNode.Parse(row.json_object ?? "{}")!.AsObject(); json["approvalRequestId"] = id;
       row.json_object = json.ToJsonString(); row.cTestDocStatus = TestDocStatus.InApproval; await ctx.SaveChangesAsync(); return id;
    }

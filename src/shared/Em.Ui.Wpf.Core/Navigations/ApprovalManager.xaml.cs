@@ -57,15 +57,19 @@ public sealed class ApprovalStepCardVm(ApprovalManagerVm owner, ta_ApprovalReque
    /// <summary>Bindable heading for the approval view.</summary>
    public string Heading => $"L{Step.cApprovalRequestStepLevel} · {Step.cApprovalRequestStepName}";
    /// <summary>Bindable status for the approval view.</summary>
-   public string Status => IsSigned ? "Signed" : IsRejected ? "Rejected" : IsMyTurn ? "Your turn" : "Waiting";
+   public string Status => IsSkipped ? "Skipped" : IsSigned ? "Signed" : IsRejected ? "Rejected" : IsMyTurn ? "Your turn" : "Waiting";
    /// <summary>Level number displayed above the step name.</summary>
    public string LevelCaption => $"LEVEL {Step.cApprovalRequestStepLevel}";
    /// <summary>Whether an approval signature has completed this step.</summary>
    public bool IsSigned => Step.cApprovalRequestStepStage == ApprovalStepStatus.Approved;
    /// <summary>Whether this step rejected the request.</summary>
    public bool IsRejected => Step.cApprovalRequestStepStage == ApprovalStepStatus.Rejected;
+   /// <summary>Whether the request's alternate signer set passed over this step.</summary>
+   public bool IsSkipped => Step.cApprovalRequestStepStage == ApprovalStepStatus.Skipped;
+   /// <summary>Why a skipped step has no signer, naming the set.</summary>
+   public string SkippedText => IsSkipped ? $"Passed over by the {owner.Detail?.Set?.Title ?? "alternate"} set" : string.Empty;
    /// <summary>Whether the request is currently waiting at this step level.</summary>
-   public bool IsActive => owner.Detail?.Header.cApprovalRequestStage == ApprovalStage.Pending && Step.cApprovalRequestStepLevel == owner.Detail.Header.cApprovalRequestLevel && !IsSigned && !IsRejected;
+   public bool IsActive => owner.Detail?.Header.cApprovalRequestStage == ApprovalStage.Pending && Step.cApprovalRequestStepLevel == owner.Detail.Header.cApprovalRequestLevel && !IsSigned && !IsRejected && !IsSkipped;
    private ta_ApprovalRequestSignature? Signature => owner.Detail?.Signatures.FirstOrDefault(x => x.cApprovalRequestStepId == Step.cApprovalRequestStepId);
    private ta_ApprovalRequestStepCandidate? Primary => owner.Detail?.Candidates.FirstOrDefault(x => x.cApprovalRequestStepId == Step.cApprovalRequestStepId && !x.cApprovalRequestStepCandidateBackup);
    /// <summary>Primary signer display name.</summary>
@@ -285,7 +289,13 @@ public sealed partial class ApprovalManagerVm : MvvmModelBase {
    /// <summary>Space separating the module view and sidebar.</summary>
    public GridLength SideGap => new(IsSidePanelOpen ? 14 : 0);
    /// <summary>Signer visibility caption including hidden progress.</summary>
-   public string SignersToggleText => IsSignersOpen ? "Signers" : $"Signers · {Steps.Count(x => x.IsSigned)}/{Steps.Count}{(Steps.Any(x => x.IsMyTurn) ? " · your turn" : "")}";
+   public string SignersToggleText => IsSignersOpen ? "Signers" : $"Signers · {Steps.Count(x => x.IsSigned)}/{Steps.Count(x => !x.IsSkipped)}{(Steps.Any(x => x.IsMyTurn) ? " · your turn" : "")}";
+   /// <summary>Whether the request names an alternate signer set.</summary>
+   public bool HasSet => Detail?.Set is not null;
+   /// <summary>Toolbar chip text, for example <c>Urgent set</c>.</summary>
+   public string SetText => Detail?.Set is { } set ? $"{set.Title} set" : string.Empty;
+   /// <summary>Tooltip of the set chip: the declared description.</summary>
+   public string SetDescription => Detail?.Set?.Description ?? string.Empty;
    /// <summary>Sidebar visibility caption including comment count.</summary>
    public string SidePanelToggleText => IsSidePanelOpen ? "Comments" : $"Comments · {Comments.Count}";
    /// <summary>Time of the latest successful refresh.</summary>
@@ -344,7 +354,7 @@ public sealed partial class ApprovalManagerVm : MvvmModelBase {
    /// <summary>Releases the current module view and invalidates pending loads.</summary>
    public void Release() { _released = true; _version++; ModuleView = null; _editor = null; }
    private void RaiseState() {
-      foreach (var property in new[] { nameof(IsNotBusy), nameof(IsCompact), nameof(ShowFilters), nameof(ShowDetails), nameof(IsData), nameof(IsSystem), nameof(Title), nameof(Summary), nameof(SubSummary), nameof(HasSubSummary),nameof(PageLabel), nameof(HasPreview), nameof(HasSource), nameof(ShowManagerToolbar), nameof(ShowFilteredPager), nameof(SideWidth), nameof(SideGap), nameof(SignersToggleText), nameof(SidePanelToggleText), nameof(SourceCaption), nameof(RequestStatus) }) NotifyChanged(property);
+      foreach (var property in new[] { nameof(IsNotBusy), nameof(IsCompact), nameof(ShowFilters), nameof(ShowDetails), nameof(IsData), nameof(IsSystem), nameof(Title), nameof(Summary), nameof(SubSummary), nameof(HasSubSummary),nameof(PageLabel), nameof(HasPreview), nameof(HasSource), nameof(ShowManagerToolbar), nameof(ShowFilteredPager), nameof(SideWidth), nameof(SideGap), nameof(SignersToggleText), nameof(SidePanelToggleText), nameof(SourceCaption), nameof(RequestStatus), nameof(HasSet), nameof(SetText), nameof(SetDescription) }) NotifyChanged(property);
       NotifyChanged(nameof(BatchSigningAvailable));
       foreach (var command in Commands) command.RaiseCanExecuteChanged();
       foreach (var step in Steps) step.RefreshState();

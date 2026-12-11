@@ -65,6 +65,10 @@ public sealed class ApprovalServices(IApprovalEngine engine) : ServicesBase, IAp
    public Task PostMeta_ApprovalSignerSettings(string name, ApprovalSignerSetting[] settings) => Engine.SaveSignerSettingsAsync(name, settings, AbortToken);
    /// <inheritdoc />
    [PostAction]
+   public Task PostMeta_ApprovalSignerSettingSets(string name, ApprovalSignerSetting[] settings, ApprovalSignerSettingAlt[] alternates) =>
+      Engine.SaveSignerSettingsAsync(name, settings, alternates ?? [], AbortToken);
+   /// <inheritdoc />
+   [PostAction]
    public Task<ta_ApprovalRequestAttachment> PostGetMeta_ApprovalAttachment(ApprovalAttachmentUpload upload, Stream content) => Engine.AttachAsync(upload, content, AbortToken);
    /// <inheritdoc />
    [GetAction]

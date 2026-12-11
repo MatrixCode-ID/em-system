@@ -70,4 +70,49 @@ public sealed class ApprovalEditorTests {
       Assert.Equal("DS", vm.DynamicSigner.Initials);
       Assert.Equal("OU", inactive.Initials);
    }
+
+   [Fact]
+   public void SkipIsAlternateOnlyClearsBackupsAndCountsNotSetSteps() {
+      var vm = new ApprovalSignerSettingsVm();
+      var main = new ApprovalSignerSetVm(vm, null);
+      var urgent = new ApprovalSignerSetVm(vm, new ApprovalAlternateSet("Urgent", "Urgent", "Shorter route"));
+      var mainStep = new ApprovalSignerStepVm(vm, main, new ApprovalSystemStep(1, "Review"));
+      var altStep = new ApprovalSignerStepVm(vm, urgent, new ApprovalSystemStep(1, "Review"));
+      var altOther = new ApprovalSignerStepVm(vm, urgent, new ApprovalSystemStep(2, "Approve"));
+      main.Steps.Add(mainStep); urgent.Steps.Add(altStep); urgent.Steps.Add(altOther);
+      vm.Sets.Add(main); vm.Sets.Add(urgent);
+      Assert.Equal("Main", main.Title); Assert.Equal("Default", main.KindText); Assert.Equal("Alternate set", urgent.KindText);
+      Assert.Equal("Unassigned", mainStep.KindText); Assert.Equal("Not set", altStep.KindText);
+      Assert.True(altStep.IsNotSet); Assert.False(mainStep.IsNotSet);
+      Assert.Equal(2, urgent.NotSetCount); Assert.Equal("2 steps not set", urgent.NotSetText); Assert.False(main.HasNotSet);
+
+      Assert.False(vm.DropSignerCommandAllowed(new(mainStep, vm.SkipSigner)));
+      vm.SelectedStep = mainStep;
+      Assert.False(vm.SkipEnabled); Assert.Same(mainStep, main.SelectedStep); Assert.Null(urgent.SelectedStep);
+      Assert.False(vm.AddToSelectedStepCommandAllowed(vm.SkipSigner));
+      vm.SelectedStep = altStep;
+      Assert.True(vm.SkipEnabled); Assert.Null(main.SelectedStep); Assert.Same(altStep, urgent.SelectedStep);
+
+      var user = new ApprovalPoolItem("first", "First User", true);
+      var backup = new ApprovalPoolItem("second", "Second User", true);
+      vm.DropSignerCommand(new(altStep, user)); vm.DropSignerCommand(new(altStep, backup));
+      Assert.Single(altStep.Backups);
+      vm.DropSignerCommand(new(altStep, vm.SkipSigner));
+      Assert.True(altStep.IsSkip); Assert.Equal("Skip", altStep.KindText); Assert.Empty(altStep.Backups);
+      Assert.False(vm.MakeSignerCommandAllowed(altStep.Primary!)); Assert.False(altStep.Primary!.CanPromote);
+      Assert.Equal("Step is passed over", altStep.Primary.Caption);
+      Assert.Equal(1, urgent.NotSetCount); Assert.Equal("1 step not set", urgent.NotSetText);
+      vm.DropSignerCommand(new(altStep, user));
+      Assert.Equal(user, altStep.Primary!.User); Assert.Empty(altStep.Backups);
+      Assert.True(urgent.IsExpanded); urgent.ToggleExpandedCommand(); Assert.False(urgent.IsExpanded);
+   }
+
+   [Fact]
+   public void DefinitionCaptionCountsAlternateSets() {
+      var converter = new ApprovalDefinitionCaptionConverter();
+      ApprovalSystemStep[] steps = [new(1, "A"), new(2, "B")];
+      Assert.Equal("2 steps", converter.Convert(new ApprovalCapability(ApprovalKind.System, "X", "X", true, false, 0, [], steps), typeof(string), null, System.Globalization.CultureInfo.InvariantCulture));
+      Assert.Equal("2 steps · 1 alternate set", converter.Convert(new ApprovalCapability(ApprovalKind.System, "X", "X", true, false, 0, [], steps, true,
+         [new("Urgent", "Urgent", "d")]), typeof(string), null, System.Globalization.CultureInfo.InvariantCulture));
+   }
 }

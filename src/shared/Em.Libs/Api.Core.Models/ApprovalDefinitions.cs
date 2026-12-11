@@ -21,6 +21,12 @@ public interface IEmApprovalSystem : IEmApproval {
    IReadOnlyList<ClaimAction> VoidClaims => [];
    /// <summary>Whether server-side batch signing may bypass module client validation.</summary>
    bool AllowBatchSign => true;
+   /// <summary>
+   /// Alternate signer sets an administrator fills in System Approval Editor. Each set has the same steps as
+   /// the main set; only its signers differ, and a step may be skipped. The module's backend names a set when it
+   /// requests approval. Empty by default, so definitions without sets keep the main set only.
+   /// </summary>
+   IReadOnlyList<ApprovalAlternateSet> AlternateSets => [];
 }
 /// <summary>System definition bound to the subject key understood by its module.</summary>
 public interface IEmApprovalSystem<TKey> : IEmApprovalSystem where TKey : notnull { }
@@ -28,6 +34,14 @@ public interface IEmApprovalSystem<TKey> : IEmApprovalSystem where TKey : notnul
 public interface IEmApprovalDocument : IEmApproval { }
 /// <summary>One server-defined step; all steps at the same level run in parallel.</summary>
 public sealed record ApprovalSystemStep(int Level, string Name);
+/// <summary>An alternate signer set declared by a System definition.</summary>
+/// <param name="Name">
+/// Stable system name, used by the module when it requests approval and as the storage key. It follows the
+/// approval name rule (ASCII letters and digits, single spaces, up to 50 characters) and must not change once used.
+/// </param>
+/// <param name="Title">Display title shown in the editor and the viewer.</param>
+/// <param name="Description">Display description that tells an administrator when the set is used.</param>
+public sealed record ApprovalAlternateSet(string Name, string Title, string Description);
 /// <summary>Stable subject serialization shared by API and clients.</summary>
 public static class ApprovalSubjectKey {
    /// <summary>Preserves strings, and serializes objects in declared property order.</summary>

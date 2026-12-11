@@ -34,6 +34,11 @@ public interface IApprovalServices : IServices {
    Task<ApprovalSignerSettings> GetMeta_ApprovalSignerSettings(string name);
    /// <summary>PostMeta_ApprovalSignerSettings approval operation.</summary>
    Task PostMeta_ApprovalSignerSettings(string name, ApprovalSignerSetting[] settings);
+   /// <summary>
+   /// Saves the main set and every alternate set of one System definition in one transaction. Alternate steps
+   /// left out are stored as not set.
+   /// </summary>
+   Task PostMeta_ApprovalSignerSettingSets(string name, ApprovalSignerSetting[] settings, ApprovalSignerSettingAlt[] alternates);
    /// <summary>PostGetMeta_ApprovalAttachment approval operation.</summary>
    Task<ta_ApprovalRequestAttachment> PostGetMeta_ApprovalAttachment(ApprovalAttachmentUpload upload, Stream content);
    /// <summary>GetMeta_ApprovalAttachment approval operation.</summary>

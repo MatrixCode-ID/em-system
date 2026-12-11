@@ -84,4 +84,28 @@ public sealed class MySqlApprovalTests(MySqlEngineDatabase database) : IClassFix
       var ex = await Assert.ThrowsAsync<ActionException>(() => again.Engine.RequestAsync("Test System", "subject", "Duplicate request", Ct));
       Assert.Equal(409, ex.StatusCode);
    }
+
+   [Fact]
+   public async Task AlternateSetSkipsStepsAndKeepsItsSetOnTheRequest() {
+      await using var fx = await FixtureAsync();
+      ApprovalSignerSetting[] main = [new("Prepared", true, null, []), new("Check A", false, fx.Decider, [fx.Backup]), new("Check B", false, fx.Decider, []), new("Finish", false, fx.Decider, [])];
+      using (var admin = fx.Call(fx.Admin, admin: true)) {
+         await admin.Engine.SaveSignerSettingsAsync("Test System", main,
+            [new("Urgent", "Prepared", true, false, null, []), new("Urgent", "Check A", false, true, null, []), new("Urgent", "Check B", false, true, null, []),
+             new("Urgent", "Finish", false, false, fx.Decider, [fx.Backup])], Ct);
+         await admin.Engine.SaveSignerSettingsAsync("Test System", main, Ct);
+         Assert.Equal(4, (await admin.Engine.SignerSettingsAsync("Test System", Ct)).Alternates!.Length);
+      }
+      string request;
+      using (var requester = fx.Call(fx.Requester)) {
+         request = await requester.Engine.RequestAsync("Test System", "urgent", "Urgent set request", null, "Urgent", Ct);
+         Assert.Equal("Urgent", (await requester.Core.ta_ApprovalRequests.FindAsync([request], Ct))!.cApprovalRequestSet);
+         Assert.Equal(2, await requester.Core.ta_ApprovalRequestSteps.CountAsync(x => x.cApprovalRequestId == request && x.cApprovalRequestStepStage == ApprovalStepStatus.Skipped, Ct));
+      }
+      using (var decider = fx.Call(fx.Decider)) {
+         var finish = await decider.Core.ta_ApprovalRequestSteps.SingleAsync(x => x.cApprovalRequestId == request && x.cApprovalRequestStepName == "Finish", Ct);
+         await decider.Engine.DecideAsync(new(request, true, finish.cApprovalRequestStepId), Ct);
+         Assert.Equal(ApprovalStage.Approved, (await decider.Core.ta_ApprovalRequests.FindAsync([request], Ct))!.cApprovalRequestStage);
+      }
+   }
 }

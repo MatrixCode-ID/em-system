@@ -11,6 +11,12 @@ public interface IApprovalEngine {
    /// least 10 characters; an empty sub-summary shows the summary on a single line.
    /// </summary>
    Task<string> RequestAsync(string name, string subjectKey, string summary, string? subSummary, CancellationToken ct = default);
+   /// <summary>
+   /// Requests a System flow with the signers of one alternate signer set declared by the definition. A null or
+   /// blank set uses the main set. The set name comes from the module's own logic, never from client input.
+   /// Fails with 400 for an undeclared set and 409 when a step of the set has no signer configured.
+   /// </summary>
+   Task<string> RequestAsync(string name, string subjectKey, string summary, string? subSummary, string? set, CancellationToken ct = default);
    /// <summary>Voids a System request without altering its signature history.</summary>
    Task VoidAsync(string requestId, string reason, CancellationToken ct = default);
    /// <summary>Rebuilds the System flow and links a new request to the voided predecessor.</summary>

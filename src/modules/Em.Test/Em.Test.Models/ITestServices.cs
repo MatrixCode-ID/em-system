@@ -176,6 +176,11 @@ namespace Em.Test.Models
 
       /// <summary>Submits a test document through document approval; returns its request id.</summary>
       Task<string> PostGetMeta_TestDocSubmit(string cTestDocId, string? note);
+      /// <summary>
+      /// Submits a test document; an urgent document uses the definition's Urgent alternate signer set, which the
+      /// backend chooses from the flag rather than taking a set name from the client.
+      /// </summary>
+      Task<string> PostGetMeta_TestDocSubmitUrgency(string cTestDocId, bool urgent);
       /// <summary>Submits a complete deferred Data tree.</summary>
       Task<ApprovalSubmitResult> PostGetMeta_TestDocDataChange(TestDocDataChange request);
       /// <summary>Saves module-owned QA input before signing.</summary>

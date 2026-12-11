@@ -9,6 +9,11 @@ public sealed class TestSystemApproval : IEmApprovalSystem<string> {
    /// <inheritdoc />
    public IReadOnlyList<ApprovalSystemStep> Steps => [new(1, "Prepared By"), new(2, "QA Check"), new(3, "Approved By A"), new(3, "Approved By B")];
    /// <inheritdoc />
+   public IReadOnlyList<ApprovalAlternateSet> AlternateSets =>
+      [new(UrgentSet, "Urgent", "Shorter route for urgent requests. Steps set to Skip are passed over.")];
+   /// <summary>Name of the urgent alternate signer set, used by the backend when it requests approval.</summary>
+   public const string UrgentSet = "Urgent";
+   /// <inheritdoc />
    public IReadOnlyList<ClaimAction> VoidClaims => [new ClaimAction { ModuleName = ITestServices.ModuleName, Name = ITestServices.EditItemsClaim }];
 }
 /// <summary>One original and edited child row.</summary>

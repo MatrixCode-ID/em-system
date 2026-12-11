@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS `ta_ApprovalRequest` (
    `cSubjectKey` varchar(400) NULL,
    `cSummary` varchar(400) NOT NULL,
    `cSubSummary` varchar(400) NULL,
+   `cApprovalRequestSet` varchar(50) NULL,
    `cApprovalRequestRequesterId` char(26) NOT NULL,
    `cApprovalRequestStage` int NOT NULL,
    `cApprovalRequestLevel` int NOT NULL,
@@ -193,5 +194,37 @@ CREATE TABLE IF NOT EXISTS `ta_ApprovalSignerSettingBackup` (
    CONSTRAINT `FK_ApprovalSignerSettingBackup_1` FOREIGN KEY (`cUserId`) REFERENCES `ta_User` (`cUserId`)
 ,
    UNIQUE KEY `UX_ApprovalSettingBackup` (`cApprovalSignerSettingId`, `cUserId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `ta_ApprovalSignerSettingAlt` (
+   `cApprovalSignerSettingAltId` char(26) NOT NULL,
+   `cApprovalSignerSettingId` char(26) NOT NULL,
+   `cApprovalSignerSettingAltSet` varchar(50) NOT NULL,
+   `cApprovalSignerSettingAltDynamic` bit NOT NULL,
+   `cApprovalSignerSettingAltSkip` bit NOT NULL,
+   `cUserId` char(26) NULL,
+   `ustamp` datetime(6) NOT NULL,
+   `datestamp` datetime(6) NOT NULL,
+   `json_object` longtext NULL,
+   CONSTRAINT `PK_ta_ApprovalSignerSettingAlt` PRIMARY KEY (`cApprovalSignerSettingAltId`),
+   CONSTRAINT `FK_ApprovalSignerSettingAlt_0` FOREIGN KEY (`cApprovalSignerSettingId`) REFERENCES `ta_ApprovalSignerSetting` (`cApprovalSignerSettingId`),
+   CONSTRAINT `FK_ApprovalSignerSettingAlt_1` FOREIGN KEY (`cUserId`) REFERENCES `ta_User` (`cUserId`)
+,
+   UNIQUE KEY `UX_ApprovalSettingAlt` (`cApprovalSignerSettingId`, `cApprovalSignerSettingAltSet`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `ta_ApprovalSignerSettingAltBackup` (
+   `cApprovalSignerSettingAltBackupId` char(26) NOT NULL,
+   `cApprovalSignerSettingAltId` char(26) NOT NULL,
+   `cUserId` char(26) NOT NULL,
+   `cApprovalSignerSettingAltBackupOrder` int NOT NULL,
+   `ustamp` datetime(6) NOT NULL,
+   `datestamp` datetime(6) NOT NULL,
+   `json_object` longtext NULL,
+   CONSTRAINT `PK_ta_ApprovalSignerSettingAltBackup` PRIMARY KEY (`cApprovalSignerSettingAltBackupId`),
+   CONSTRAINT `FK_ApprovalSignerSettingAltBackup_0` FOREIGN KEY (`cApprovalSignerSettingAltId`) REFERENCES `ta_ApprovalSignerSettingAlt` (`cApprovalSignerSettingAltId`),
+   CONSTRAINT `FK_ApprovalSignerSettingAltBackup_1` FOREIGN KEY (`cUserId`) REFERENCES `ta_User` (`cUserId`)
+,
+   UNIQUE KEY `UX_ApprovalSettingAltBackup` (`cApprovalSignerSettingAltId`, `cUserId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

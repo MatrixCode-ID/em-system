@@ -197,6 +197,84 @@ public sealed class ApprovalRedesignTests(SqlServerDatabase database) {
    }
 
    [Fact]
+   public async Task System_AlternateSetIsOptInSkipsStepsRejectsUnsetStepsAndSurvivesReinstate() {
+      await using var fx = await Fixture.CreateAsync(database, Ct);
+      ApprovalSignerSetting[] main = [new("Prepared", true, null, []), new("Check A", false, fx.Decider, [fx.Backup]), new("Check B", false, fx.Decider, []), new("Finish", false, fx.Decider, [])];
+      using (var call = fx.Call(fx.Admin, admin: true)) await call.Engine.SaveSignerSettingsAsync("Test System", main, Ct);
+      using (var call = fx.Call(fx.Requester)) {
+         // A set with no signer rows is rejected; the main set keeps working; an undeclared set is a bad request.
+         var unset = await Assert.ThrowsAsync<ActionException>(() => call.Engine.RequestAsync("Test System", "early", "Urgent too early", null, "Urgent", Ct));
+         Assert.Equal(409, unset.StatusCode);
+         Assert.Contains("Urgent route", unset.Message); Assert.Contains("Prepared", unset.Message);
+         Assert.Equal(400, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.RequestAsync("Test System", "nope", "Unknown set name", null, "Nope", Ct))).StatusCode);
+         var plain = await call.Engine.RequestAsync("Test System", "plain", "Main set request", null, null, Ct);
+         Assert.Null((await call.Core.ta_ApprovalRequests.FindAsync([plain], Ct))!.cApprovalRequestSet);
+         Assert.DoesNotContain(await call.Core.ta_ApprovalRequestSteps.Where(x => x.cApprovalRequestId == plain).ToArrayAsync(Ct), x => x.cApprovalRequestStepStage == ApprovalStepStatus.Skipped);
+         Assert.Equal(403, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.SaveSignerSettingsAsync("Test System", main, [], Ct))).StatusCode);
+      }
+      using (var call = fx.Call(fx.Admin, admin: true)) {
+         Assert.Equal(400, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.SaveSignerSettingsAsync("Test System", main,
+            [new("Urgent", "Check A", false, true, fx.Decider, [])], Ct))).StatusCode);
+         Assert.Equal(400, (await Assert.ThrowsAsync<ActionException>(() => call.Engine.SaveSignerSettingsAsync("Test System", main,
+            [new("Other", "Check A", false, true, null, [])], Ct))).StatusCode);
+         // Finish is left out first: the set is incomplete.
+         await call.Engine.SaveSignerSettingsAsync("Test System", main,
+            [new("urgent", "Prepared", true, false, null, []), new("Urgent", "Check A", false, true, null, []), new("Urgent", "Check B", false, true, null, [])], Ct);
+      }
+      using (var call = fx.Call(fx.Requester)) {
+         var missing = await Assert.ThrowsAsync<ActionException>(() => call.Engine.RequestAsync("Test System", "early", "Urgent missing finish", null, "Urgent", Ct));
+         Assert.Equal(409, missing.StatusCode); Assert.Contains("Finish", missing.Message);
+      }
+      using (var call = fx.Call(fx.Admin, admin: true)) {
+         await call.Engine.SaveSignerSettingsAsync("Test System", main,
+            [new("Urgent", "Prepared", true, false, null, []), new("Urgent", "Check A", false, true, null, []), new("Urgent", "Check B", false, true, null, []),
+             new("Urgent", "Finish", false, false, fx.Backup, [fx.Decider])], Ct);
+         // A main-only save (the original action) keeps the alternate rows.
+         await call.Engine.SaveSignerSettingsAsync("Test System", main, Ct);
+         var settings = await call.Engine.SignerSettingsAsync("Test System", Ct);
+         Assert.Equal("Urgent", Assert.Single(settings.AlternateSets!).Name);
+         Assert.Equal(4, settings.Alternates!.Length);
+         Assert.Equal([fx.Decider], settings.Alternates.Single(x => x.StepName == "Finish").Backups);
+      }
+      string request;
+      using (var call = fx.Call(fx.Requester)) {
+         request = await call.Engine.RequestAsync("Test System", "urgent", "Urgent set request", null, "urgent", Ct);
+         var header = (await call.Core.ta_ApprovalRequests.FindAsync([request], Ct))!;
+         Assert.Equal("Urgent", header.cApprovalRequestSet);
+         Assert.Equal(3, header.cApprovalRequestLevel);
+         var steps = await call.Core.ta_ApprovalRequestSteps.Where(x => x.cApprovalRequestId == request).ToArrayAsync(Ct);
+         var skipped = steps.Where(x => x.cApprovalRequestStepStage == ApprovalStepStatus.Skipped).ToArray();
+         Assert.Equal(["Check A", "Check B"], skipped.Select(x => x.cApprovalRequestStepName).Order().ToArray());
+         Assert.All(skipped, x => Assert.Equal(ApprovalStepKind.Skip, x.cApprovalRequestStepKind));
+         var skippedIds = skipped.Select(x => x.cApprovalRequestStepId).ToArray();
+         Assert.False(await call.Core.ta_ApprovalRequestStepCandidates.AnyAsync(x => skippedIds.Contains(x.cApprovalRequestStepId), Ct));
+         var detail = await call.Engine.DetailAsync(request, Ct);
+         Assert.Equal("Urgent route", detail.Set!.Title);
+         Assert.Null((await call.Engine.DetailAsync(await call.Core.ta_ApprovalRequests.Where(x => x.cSubjectKey == "plain").Select(x => x.cApprovalRequestId).SingleAsync(Ct), Ct)).Set);
+      }
+      using (var call = fx.Call(fx.Decider)) {
+         // The main-set signer of a skipped step is not involved; Decider is only a backup of Finish here.
+         var waiting = await call.Engine.ListAsync(new ApprovalQuery(ApprovalKind.System, "Test System", WaitingForMeOnly: true), Ct);
+         Assert.Contains(waiting.Items, x => x.cApprovalRequestId == request);
+         var finish = await call.Core.ta_ApprovalRequestSteps.SingleAsync(x => x.cApprovalRequestId == request && x.cApprovalRequestStepName == "Finish", Ct);
+         await call.Engine.DecideAsync(new(request, true, finish.cApprovalRequestStepId), Ct);
+         Assert.Equal(ApprovalStage.Approved, (await call.Core.ta_ApprovalRequests.FindAsync([request], Ct))!.cApprovalRequestStage);
+      }
+      using (var call = fx.Call(fx.Admin, admin: true)) {
+         var replacement = await call.Engine.ReinstateAsync(request, "Urgent replacement", "Recheck the urgent request", Ct);
+         Assert.Equal("Urgent", (await call.Core.ta_ApprovalRequests.FindAsync([replacement], Ct))!.cApprovalRequestSet);
+         Assert.Equal(2, await call.Core.ta_ApprovalRequestSteps.CountAsync(x => x.cApprovalRequestId == replacement && x.cApprovalRequestStepStage == ApprovalStepStatus.Skipped, Ct));
+         // A set whose remaining steps sign immediately or are skipped completes on submit.
+         await call.Engine.SaveSignerSettingsAsync("Test System", main,
+            [new("Urgent", "Prepared", true, false, null, []), new("Urgent", "Check A", false, true, null, []), new("Urgent", "Check B", false, true, null, []), new("Urgent", "Finish", false, true, null, [])], Ct);
+      }
+      using (var call = fx.Call(fx.Requester)) {
+         var instant = await call.Engine.RequestAsync("Test System", "instant", "All skipped request", null, "Urgent", Ct);
+         Assert.Equal(ApprovalStage.Approved, (await call.Core.ta_ApprovalRequests.FindAsync([instant], Ct))!.cApprovalRequestStage);
+      }
+   }
+
+   [Fact]
    public async Task WrapperBatchCapturesLevelsFiltersDatesAndValidatesVoid() {
       await using var fx = await Fixture.CreateAsync(database, Ct);
       using (var call = fx.Call(fx.Admin, admin: true))
@@ -573,7 +651,10 @@ public sealed class ApprovalRedesignTests(SqlServerDatabase database) {
       public Task CreateKeyAsync(Child row, IEmApprovalDataContext context, CancellationToken ct = default) { row.ChildId = Ulid.NewUlid().ToString(); return Task.CompletedTask; }
    }
    [Approval("Test System")]
-   public sealed class SystemDefinition : IEmApprovalSystem<string> { public bool AllowBatchSign { get; set; } = true; public IReadOnlyList<ApprovalSystemStep> Steps => [new(1, "Prepared"), new(2, "Check A"), new(2, "Check B"), new(3, "Finish")]; }
+   public sealed class SystemDefinition : IEmApprovalSystem<string> {
+      public bool AllowBatchSign { get; set; } = true; public IReadOnlyList<ApprovalSystemStep> Steps => [new(1, "Prepared"), new(2, "Check A"), new(2, "Check B"), new(3, "Finish")];
+      public IReadOnlyList<ApprovalAlternateSet> AlternateSets => [new("Urgent", "Urgent route", "Shorter route for urgent requests.")];
+   }
    public sealed class DynamicHandler : IEmApprovalSystemHandler<SystemDefinition, string> {
       public Task<ApprovalDynamicSigner?> ResolveDynamicSignerAsync(ApprovalSystemStep step, string key, ActionRequest requester, CancellationToken ct = default) =>
          Task.FromResult(key == "missing" ? null : new ApprovalDynamicSigner(requester.RequireUserId(), true));

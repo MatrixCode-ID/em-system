@@ -179,6 +179,10 @@ internal sealed class ApprovalRegistry(IEnumerable<DataRegistration> data, IEnum
          if (steps.Count == 0 || steps.Any(s => s.Level < 1 || string.IsNullOrWhiteSpace(s.Name) || s.Name.Length > 100) ||
              steps.Select(s => s.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != steps.Count)
             throw new InvalidOperationException($"System approval '{registration.DefinitionType}' needs unique step names and positive levels.");
+         var sets = registration.Definition.AlternateSets ?? [];
+         if (sets.Any(s => s is null || !ApprovalSubjectKey.IsValidName(s.Name) || string.IsNullOrWhiteSpace(s.Title)) ||
+             sets.Select(s => s.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != sets.Count)
+            throw new InvalidOperationException($"System approval '{registration.DefinitionType}' needs alternate sets with unique valid names and a title.");
       }
       void AddName(ApprovalKind kind, Type type) {
          var name = ApprovalSubjectKey.NameOf(type);

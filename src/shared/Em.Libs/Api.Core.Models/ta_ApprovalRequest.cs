@@ -26,6 +26,9 @@ public class ta_ApprovalRequest
    /// <summary>Optional second summary line; null shows the summary on one line.</summary>
    [Column(TypeName = "nvarchar(400)")]
    public string? cSubSummary { get; set; }
+   /// <summary>Name of the alternate signer set the request uses; null means the main set.</summary>
+   [Column(TypeName = "varchar(50)")]
+   public string? cApprovalRequestSet { get; set; }
    /// <summary>Stored cApprovalRequestRequesterId value.</summary>
    [Column(TypeName = "char(26)")]
    public string cApprovalRequestRequesterId { get; set; } = string.Empty;

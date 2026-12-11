@@ -53,7 +53,8 @@ internal sealed partial class ApprovalEngine {
          var count = real ? await visible.CountAsync(x => x.cApprovalRequestKind == ApprovalKind.System && x.cApprovalName == name && x.cApprovalRequestStage == ApprovalStage.Pending &&
             db.ta_ApprovalRequestSteps.Any(s => s.cApprovalRequestId == x.cApprovalRequestId && s.cApprovalRequestStepLevel == x.cApprovalRequestLevel && s.cApprovalRequestStepStage == ApprovalStepStatus.Waiting && db.ta_ApprovalRequestStepCandidates.Any(c => c.cApprovalRequestStepId == s.cApprovalRequestStepId && c.cUserId == caller.cUserId)), ct) : 0;
          result.Add(new ApprovalCapability(ApprovalKind.System, name, string.IsNullOrEmpty(registration.Definition.Title) ? name : registration.Definition.Title,
-            canView, real && (caller.IsAdmin || count > 0), count, [], registration.Definition.Steps.ToArray(), registration.Definition.AllowBatchSign));
+            canView, real && (caller.IsAdmin || count > 0), count, [], registration.Definition.Steps.ToArray(), registration.Definition.AllowBatchSign,
+            (registration.Definition.AlternateSets ?? []).ToArray()));
       }
       return result.ToArray();
    }
@@ -130,7 +131,14 @@ internal sealed partial class ApprovalEngine {
          real && pending && CanWithdraw(request), real && request.cApprovalRequestStage >= ApprovalStage.Rejected && CanVoid(request),
          real && request.cApprovalRequestStage >= ApprovalStage.Rejected && CanVoid(request),
          real && services.GetService<IObjectStore>() is not null, decidable,
-         users.ToArray());
+         users.ToArray(), RequestSet(request));
+   }
+   /// <summary>The declared set of a request; a set no longer declared keeps its name as title.</summary>
+   private ApprovalAlternateSet? RequestSet(ta_ApprovalRequest request) {
+      if (request.cApprovalRequestKind != ApprovalKind.System || string.IsNullOrEmpty(request.cApprovalRequestSet)) return null;
+      var declared = registry.Systems.FirstOrDefault(x => ApprovalSubjectKey.NameOf(x.DefinitionType) == request.cApprovalName)?.Definition.AlternateSets ?? [];
+      return declared.FirstOrDefault(x => string.Equals(x.Name, request.cApprovalRequestSet, StringComparison.OrdinalIgnoreCase))
+         ?? new ApprovalAlternateSet(request.cApprovalRequestSet, request.cApprovalRequestSet, string.Empty);
    }
    internal async Task<ta_ApprovalRequestAttachment> AttachAsync(ApprovalAttachmentUpload upload, Stream content, CancellationToken ct) {
       var user = await RealUserAsync(ct); await RequireViewAsync(upload.RequestId, ct);

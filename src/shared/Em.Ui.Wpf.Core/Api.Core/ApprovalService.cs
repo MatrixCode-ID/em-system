@@ -43,6 +43,8 @@ public class ApprovalService(EmApp app) : ServiceWpfBase(app), IApprovalServices
    /// <inheritdoc />
    public Task PostMeta_ApprovalSignerSettings(string name, ApprovalSignerSetting[] settings) => PostAsync(nameof(PostMeta_ApprovalSignerSettings), name, settings);
    /// <inheritdoc />
+   public Task PostMeta_ApprovalSignerSettingSets(string name, ApprovalSignerSetting[] settings, ApprovalSignerSettingAlt[] alternates) => PostAsync(nameof(PostMeta_ApprovalSignerSettingSets), name, settings, alternates);
+   /// <inheritdoc />
    public Task<ta_ApprovalRequestAttachment> PostGetMeta_ApprovalAttachment(ApprovalAttachmentUpload upload, Stream content) => PostStreamAsync<ta_ApprovalRequestAttachment>(nameof(PostGetMeta_ApprovalAttachment), content, upload);
    /// <inheritdoc />
    public Task<Stream> GetMeta_ApprovalAttachment(string attachmentId) => GetStreamAsync(nameof(GetMeta_ApprovalAttachment), attachmentId);

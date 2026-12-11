@@ -121,6 +121,10 @@ namespace Em.Api.Core.Models
       public DbSet<ta_ApprovalSignerSetting> ta_ApprovalSignerSettings => Set<ta_ApprovalSignerSetting>();
       /// <summary>Persistent approval ApprovalSignerSettingBackup rows.</summary>
       public DbSet<ta_ApprovalSignerSettingBackup> ta_ApprovalSignerSettingBackups => Set<ta_ApprovalSignerSettingBackup>();
+      /// <summary>Signers of alternate signer set steps.</summary>
+      public DbSet<ta_ApprovalSignerSettingAlt> ta_ApprovalSignerSettingAlts => Set<ta_ApprovalSignerSettingAlt>();
+      /// <summary>Four-eyes backups of alternate signer set steps.</summary>
+      public DbSet<ta_ApprovalSignerSettingAltBackup> ta_ApprovalSignerSettingAltBackups => Set<ta_ApprovalSignerSettingAltBackup>();
 
       // Internal because the entity behind it is: its rows never leave the server as they are.
       // EF only discovers entities from public DbSet properties, so this one is named explicitly
@@ -219,6 +223,9 @@ namespace Em.Api.Core.Models
          modelBuilder.Entity<ta_ApprovalRequestAttachment>().HasOne<ta_ApprovalRequest>().WithMany().HasForeignKey(x => x.cApprovalRequestId).OnDelete(DeleteBehavior.NoAction);
          modelBuilder.Entity<ta_ApprovalRequestAttachment>().HasOne<ta_ApprovalRequestComment>().WithMany().HasForeignKey(x => x.cApprovalRequestCommentId).OnDelete(DeleteBehavior.NoAction);
          modelBuilder.Entity<ta_ApprovalSignerSettingBackup>().HasOne<ta_ApprovalSignerSetting>().WithMany().HasForeignKey(x => x.cApprovalSignerSettingId).OnDelete(DeleteBehavior.NoAction);
+         modelBuilder.Entity<ta_ApprovalSignerSettingAlt>().HasIndex(x => new { x.cApprovalSignerSettingId, x.cApprovalSignerSettingAltSet }).IsUnique();
+         modelBuilder.Entity<ta_ApprovalSignerSettingAlt>().HasOne<ta_ApprovalSignerSetting>().WithMany().HasForeignKey(x => x.cApprovalSignerSettingId).OnDelete(DeleteBehavior.NoAction);
+         modelBuilder.Entity<ta_ApprovalSignerSettingAltBackup>().HasOne<ta_ApprovalSignerSettingAlt>().WithMany().HasForeignKey(x => x.cApprovalSignerSettingAltId).OnDelete(DeleteBehavior.NoAction);
       }
    }
 }
