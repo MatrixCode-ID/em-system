@@ -396,6 +396,31 @@ var plain = HtmlPlainText.ToPlainText(html);
 `HtmlSanitizer.Sanitize` cleans HTML from any source to the subset, and `HtmlFieldTokens.Resolve` replaces field chips
 with HTML-encoded values.
 
+Localization and scale: `TextResolver` (`Func<string, string?>`) localizes every text the editor shows. It receives a key
+of `HtmlEditorText.Defaults` (for example `Command.Bold`, `Toolbar.Options`, `Find.Found`, `Message.NothingToUndo`) and
+returns the host's text, or null for the English default; texts with placeholders use `{0}` format items. Without a
+resolver the editor is unchanged. `PopupScale` scales the menus, submenus, pop-ups and dialogs the editor opens, which do
+not inherit the transform of the host window; a host with a UI zoom sets the same factor.
+
+```csharp
+editor.TextResolver = key => Languages.TryGet("HtmlEditor." + key); // null keeps English
+editor.PopupScale = uiScale;
+```
+
+#### Read-only HTML view {#html-view}
+
+`HtmlView` shows a fragment read-only with the same parser, CSS cascade, layout and painter as `HtmlEditor`, so both
+look the same. It has no caret, selection, toolbar, undo, timers or focus, so a screen can hold many of them (a report
+designer canvas, cards, previews).
+
+- `HtmlSource`, `Css`, `LightBaseCss`, `DarkBaseCss` and `PaperView` work as in the editor; `PaperView` draws the content
+  as it prints (light base CSS, no contrast correction) on any theme.
+- `Zoom` is the number of control units per CSS pixel: the content is laid out at the control width divided by `Zoom`
+  and drawn scaled by it, so a host whose units are not DIPs (millimetres on a report page) shows physical sizes. Any
+  further render or layout transform keeps the vector glyphs sharp without a new layout.
+- The view clips to its bounds. `ContentHeight` reports the height the whole content needs at the current width, in
+  control units, for can-grow behaviour; `HtmlView.MeasureHeight(html, width, css)` measures without a control.
+
 ### Document viewer {#viewer}
 
 `UseDocuments()` also registers a built-in read-only document viewer (navigation `em.viewer.document`), the counterpart
