@@ -160,7 +160,7 @@ internal sealed class HtmlEditorToolbar : Border
             if (tools.HasFlag(HtmlEditorTools.PaperView)) view.Add(Button(HtmlCommands.PaperView));
             if (view.Count > 0) AddGroup(HtmlEditorTools.Source, [.. view]);
         }
-        _more = Sized(Material.IconButton("MoreHoriz", "More"));
+        _more = Sized(Material.IconButton("MoreHoriz", _owner.T("Toolbar.More")));
         _more.Content = Glyph("MoreHoriz");
         _more.Focusable = false;
         _more.Click += (_, _) => OpenOverflow();
@@ -224,11 +224,12 @@ internal sealed class HtmlEditorToolbar : Border
     private Button Button(string id)
     {
         var command = HtmlCommands.Get(id)!;
-        var button = Sized(Material.IconButton(command.IconKey, command.Label));
+        string label = _owner.Label(command);
+        var button = Sized(Material.IconButton(command.IconKey, label));
         button.Content = Glyph(command.IconKey);
         button.Focusable = false;
         button.Tag = id;
-        button.ToolTip = command.Shortcut is null ? command.Label : $"{command.Label} ({command.Shortcut})";
+        button.ToolTip = command.Shortcut is null ? label : _owner.F("Toolbar.ShortcutTip", label, command.Shortcut);
         button.Click += (_, _) => _owner.Run(id);
         _buttons.Add((button, id));
         return button;
@@ -252,8 +253,9 @@ internal sealed class HtmlEditorToolbar : Border
             glyph.Children.Add(new Border { Height = bar, Width = _m.Icon * 0.8, Background = swatch, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, -bar) });
         }
         left.Content = glyph;
-        left.ToolTip = command.Label;
-        System.Windows.Automation.AutomationProperties.SetName(left, command.Label);
+        string label = _owner.Label(command);
+        left.ToolTip = label;
+        System.Windows.Automation.AutomationProperties.SetName(left, label);
         left.Click += (_, _) => main();
         var arrow = Material.Button("", "ToolbarButton");
         arrow.Focusable = false;
@@ -263,8 +265,8 @@ internal sealed class HtmlEditorToolbar : Border
         arrow.MinHeight = 0;
         arrow.Padding = new Thickness(0);
         arrow.Content = Material.Icon("ChevronDown", _m.Compact ? _m.Icon * 0.75 : 16);
-        arrow.ToolTip = command.Label + " options";
-        System.Windows.Automation.AutomationProperties.SetName(arrow, command.Label + " options");
+        arrow.ToolTip = _owner.F("Toolbar.Options", label);
+        System.Windows.Automation.AutomationProperties.SetName(arrow, _owner.F("Toolbar.Options", label));
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Tag = new[] { id } };
         arrow.Click += (_, _) => drop(panel);
         panel.Children.Add(left);
@@ -293,8 +295,9 @@ internal sealed class HtmlEditorToolbar : Border
         () => HtmlDialogs.FieldPicker(_owner, _buttons.Last(b => b.Id == HtmlCommands.Field).Button),
         target => HtmlDialogs.FieldPicker(_owner, target));
 
-    private static readonly (string Label, string Tag)[] BlockStyles =
-        [("Normal", "p"), ("Heading 1", "h1"), ("Heading 2", "h2"), ("Heading 3", "h3"), ("Quote", "blockquote")];
+    private (string Label, string Tag)[] BlockStyles =>
+        [(_owner.T("Block.Normal"), "p"), (_owner.T("Block.Heading1"), "h1"), (_owner.T("Block.Heading2"), "h2"),
+         (_owner.T("Block.Heading3"), "h3"), (_owner.T("Block.Quote"), "blockquote")];
 
     /// <summary>A compact menu button: an icon with a small chevron that opens a menu below it.</summary>
     private Button MenuButton(string id, string icon, string name, Action<FrameworkElement> open)
@@ -320,14 +323,14 @@ internal sealed class HtmlEditorToolbar : Border
     private Button StyleMenuButton(bool block, bool classes)
     {
         string id = block ? HtmlCommands.BlockStyle : HtmlCommands.ClassStyle;
-        var button = MenuButton(id, "Styles", "Paragraph style", OpenStyleMenu);
+        var button = MenuButton(id, "Styles", _owner.T("Toolbar.ParagraphStyle"), OpenStyleMenu);
         button.Tag = block && classes ? new[] { HtmlCommands.BlockStyle, HtmlCommands.ClassStyle } : new[] { id };
         return button;
     }
 
     private Button FontMenuButton()
     {
-        var button = MenuButton(HtmlCommands.FontFamily, "FontSize", "Font", OpenFontMenu);
+        var button = MenuButton(HtmlCommands.FontFamily, "FontSize", _owner.T("Toolbar.Font"), OpenFontMenu);
         button.Tag = new[] { HtmlCommands.FontFamily, HtmlCommands.FontSize };
         return button;
     }
@@ -351,7 +354,7 @@ internal sealed class HtmlEditorToolbar : Border
         {
             bool enabled = _owner.CanRun(HtmlCommands.ClassStyle);
             if (entries.Count > 0) entries.Add(new MenuSeparator());
-            entries.Add(new MenuCommand("class:", "(no class)", null, null, enabled, state.ClassName is null));
+            entries.Add(new MenuCommand("class:", _owner.T("Toolbar.NoClass"), null, null, enabled, state.ClassName is null));
             foreach (var (name, element) in classStyles)
                 entries.Add(new MenuCommand("class:" + name + "|" + element, element is null ? "." + name : element + "." + name, null, null, enabled, state.ClassName == name));
         }
@@ -367,13 +370,13 @@ internal sealed class HtmlEditorToolbar : Border
         foreach (var s in _owner.FontSizes)
         {
             string text = s.ToString("0.##", CultureInfo.InvariantCulture);
-            sizes.Add(new MenuCommand("size:" + text, text + " pt", null, null, sizeEnabled, state.FontSizePoints is { } p && Math.Abs(p - s) < 0.05));
+            sizes.Add(new MenuCommand("size:" + text, _owner.F("Toolbar.Points", text), null, null, sizeEnabled, state.FontSizePoints is { } p && Math.Abs(p - s) < 0.05));
         }
-        entries.Add(new MenuSubmenu("Font size", sizes.ToImmutable(), "FontSize", HtmlCommands.FontSize));
+        entries.Add(new MenuSubmenu(_owner.T("Toolbar.FontSize"), sizes.ToImmutable(), "FontSize", HtmlCommands.FontSize));
         entries.Add(new MenuSeparator());
         var families = _owner.FontFamilies.ToList();
         if (state.FontFamily is { } current && !families.Contains(current, StringComparer.OrdinalIgnoreCase))
-            entries.Add(new MenuCommand("family:" + current, current + " (not in list)", null, null, familyEnabled, true));
+            entries.Add(new MenuCommand("family:" + current, _owner.F("Toolbar.NotInList", current), null, null, familyEnabled, true));
         foreach (var f in families)
             entries.Add(new MenuCommand("family:" + f, f, null, null, familyEnabled, string.Equals(f, state.FontFamily, StringComparison.OrdinalIgnoreCase)));
         Show(target, entries.ToImmutable());
@@ -392,9 +395,9 @@ internal sealed class HtmlEditorToolbar : Border
 
     private ComboBox BlockBox()
     {
-        var box = Combo("Paragraph style", 104);
+        var box = Combo(_owner.T("Toolbar.ParagraphStyle"), 104);
         box.Tag = HtmlCommands.BlockStyle;
-        box.ItemsSource = new (string Label, string Tag)[] { ("Normal", "p"), ("Heading 1", "h1"), ("Heading 2", "h2"), ("Heading 3", "h3"), ("Quote", "blockquote") }
+        box.ItemsSource = BlockStyles
             .Select(i => new ComboBoxItem { Content = i.Label, Tag = i.Tag }).ToList();
         box.SelectionChanged += (_, _) =>
         {
@@ -405,9 +408,9 @@ internal sealed class HtmlEditorToolbar : Border
 
     private ComboBox ClassBox()
     {
-        var box = Combo("Class style", 96);
+        var box = Combo(_owner.T("Toolbar.ClassStyle"), 96);
         box.Tag = HtmlCommands.ClassStyle;
-        var items = new List<ComboBoxItem> { new() { Content = "(none)", Tag = null } };
+        var items = new List<ComboBoxItem> { new() { Content = _owner.T("Toolbar.NoneClass"), Tag = null } };
         foreach (var (name, element) in CssStylesheet.Parse(_owner.Css).ClassStyles())
             items.Add(new ComboBoxItem { Content = element is null ? "." + name : element + "." + name, Tag = (name, element) });
         box.ItemsSource = items;
@@ -422,7 +425,7 @@ internal sealed class HtmlEditorToolbar : Border
 
     private ComboBox FamilyBox()
     {
-        var box = Combo("Font", 104);
+        var box = Combo(_owner.T("Toolbar.Font"), 104);
         box.Tag = HtmlCommands.FontFamily;
         box.SelectionChanged += (_, _) =>
         {
@@ -433,7 +436,7 @@ internal sealed class HtmlEditorToolbar : Border
 
     private ComboBox SizeBox()
     {
-        var box = Combo("Font size", 56, editable: true);
+        var box = Combo(_owner.T("Toolbar.FontSize"), 56, editable: true);
         box.Tag = HtmlCommands.FontSize;
         box.ItemsSource = _owner.FontSizes.Select(s => s.ToString("0.##", CultureInfo.InvariantCulture)).ToList();
         void Apply()
@@ -459,7 +462,7 @@ internal sealed class HtmlEditorToolbar : Border
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(Glyph("Lock"));
-        var label = new TextBlock { Text = "Read-only", FontWeight = FontWeights.Medium, Margin = new Thickness(_m.Compact ? 3 : 6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = _owner.T("Toolbar.ReadOnly"), FontWeight = FontWeights.Medium, Margin = new Thickness(_m.Compact ? 3 : 6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         if (_m.Compact) label.FontSize = _m.Button >= 24 ? 12 : 10;
         row.Children.Add(label);
         var chip = new Border
@@ -509,13 +512,13 @@ internal sealed class HtmlEditorToolbar : Border
         // Compact menu buttons show the current values in their tooltips.
         if (_styleMenu is not null)
         {
-            var label = BlockStyles.FirstOrDefault(b => b.Tag == state.BlockStyle).Label ?? state.BlockStyle ?? "Normal";
-            _styleMenu.ToolTip = state.ClassName is null ? $"Paragraph style: {label}" : $"Paragraph style: {label}, class .{state.ClassName}";
+            var label = BlockStyles.FirstOrDefault(b => b.Tag == state.BlockStyle).Label ?? state.BlockStyle ?? _owner.T("Block.Normal");
+            _styleMenu.ToolTip = state.ClassName is null ? _owner.F("Toolbar.ParagraphStyleValue", label) : _owner.F("Toolbar.ParagraphStyleClassValue", label, state.ClassName);
         }
         if (_fontMenu is not null)
         {
             var size = state.FontSizePoints?.ToString("0.#", CultureInfo.InvariantCulture);
-            _fontMenu.ToolTip = $"Font: {state.FontFamily ?? "(mixed)"}{(size is null ? "" : ", " + size + " pt")}";
+            _fontMenu.ToolTip = size is null ? _owner.F("Toolbar.FontValue", state.FontFamily ?? _owner.T("Toolbar.Mixed")) : _owner.F("Toolbar.FontSizeValue", state.FontFamily ?? _owner.T("Toolbar.Mixed"), size);
         }
         _syncing = true;
         try
@@ -571,10 +574,10 @@ internal sealed class HtmlEditorToolbar : Border
             if (c.Id == HtmlCommands.InsertRowAbove && entries.Count > 0) entries.Add(new MenuSeparator());
             if (c.Id == HtmlCommands.CellShading)
             {
-                entries.Add(new MenuSubmenu(c.Label, ColorEntries("shade:"), c.IconKey, c.Id));
+                entries.Add(new MenuSubmenu(_owner.Label(c), ColorEntries("shade:"), c.IconKey, c.Id));
                 continue;
             }
-            entries.Add(new MenuCommand(c.Id, c.Label, c.IconKey, c.Shortcut, _owner.CanRun(c.Id)));
+            entries.Add(new MenuCommand(c.Id, _owner.Label(c), c.IconKey, c.Shortcut, _owner.CanRun(c.Id)));
         }
         Show(target, entries.ToImmutable());
     }
@@ -582,9 +585,9 @@ internal sealed class HtmlEditorToolbar : Border
     internal ImmutableArray<MenuEntry> ColorEntries(string prefix)
     {
         var list = ImmutableArray.CreateBuilder<MenuEntry>();
-        list.Add(new MenuCommand(prefix + "auto", "Automatic", null));
+        list.Add(new MenuCommand(prefix + "auto", _owner.T("Color.Automatic"), null));
         foreach (var (name, hex) in HtmlDialogs.StandardColors)
-            list.Add(new MenuCommand(prefix + hex, name, null));
+            list.Add(new MenuCommand(prefix + hex, _owner.T(name), null));
         return list.ToImmutable();
     }
 
@@ -594,6 +597,7 @@ internal sealed class HtmlEditorToolbar : Border
         target.ContextMenu = null;
         menu.PlacementTarget = target;
         menu.Placement = PlacementMode.Bottom;
+        _owner.ScalePopup(menu);
         menu.IsOpen = true;
     }
 
@@ -609,34 +613,34 @@ internal sealed class HtmlEditorToolbar : Border
                 switch (id)
                 {
                     case HtmlCommands.BlockStyle:
-                        entries.Add(new MenuSubmenu("Paragraph style", [.. BlockStyles
+                        entries.Add(new MenuSubmenu(_owner.T("Toolbar.ParagraphStyle"), [.. BlockStyles
                             .Select(i => (MenuEntry)new MenuCommand("block:" + i.Tag, i.Label, null))], "Styles", id));
                         break;
                     case HtmlCommands.ClassStyle:
-                        entries.Add(new MenuSubmenu("Class style", [new MenuCommand("class:", "(none)", null),
+                        entries.Add(new MenuSubmenu(_owner.T("Toolbar.ClassStyle"), [new MenuCommand("class:", _owner.T("Toolbar.NoneClass"), null),
                             .. CssStylesheet.Parse(_owner.Css).ClassStyles().Select(s => (MenuEntry)new MenuCommand("class:" + s.ClassName + "|" + s.Element, "." + s.ClassName, null))], "Styles", id));
                         break;
                     case HtmlCommands.FontFamily:
-                        entries.Add(new MenuSubmenu("Font", [.. _owner.FontFamilies.Select(f => (MenuEntry)new MenuCommand("family:" + f, f, null))], "Bold", id));
+                        entries.Add(new MenuSubmenu(_owner.T("Toolbar.Font"), [.. _owner.FontFamilies.Select(f => (MenuEntry)new MenuCommand("family:" + f, f, null))], "Bold", id));
                         break;
                     case HtmlCommands.FontSize:
-                        entries.Add(new MenuSubmenu("Font size", [.. _owner.FontSizes.Select(f => (MenuEntry)new MenuCommand("size:" + f.ToString(CultureInfo.InvariantCulture), f.ToString(CultureInfo.InvariantCulture), null))], "FontSize", id));
+                        entries.Add(new MenuSubmenu(_owner.T("Toolbar.FontSize"), [.. _owner.FontSizes.Select(f => (MenuEntry)new MenuCommand("size:" + f.ToString(CultureInfo.InvariantCulture), f.ToString(CultureInfo.InvariantCulture), null))], "FontSize", id));
                         break;
                     case HtmlCommands.FontColor:
-                        entries.Add(new MenuSubmenu("Text colour", ColorEntries("color:"), "FontColor", id));
+                        entries.Add(new MenuSubmenu(_owner.T("Toolbar.TextColour"), ColorEntries("color:"), "FontColor", id));
                         break;
                     case HtmlCommands.Highlight:
-                        entries.Add(new MenuSubmenu("Highlight", ColorEntries("highlight:"), "Highlight", id));
+                        entries.Add(new MenuSubmenu(_owner.T("Toolbar.Highlight"), ColorEntries("highlight:"), "Highlight", id));
                         break;
                     case HtmlCommands.Table:
-                        entries.Add(new MenuSubmenu("Table", [.. HtmlCommands.All.Where(x => x.Parent == HtmlCommands.Table)
-                            .Select(x => (MenuEntry)new MenuCommand(x.Id, x.Label, x.IconKey, null, _owner.CanRun(x.Id)))], "Table", id));
+                        entries.Add(new MenuSubmenu(_owner.T("Toolbar.Table"), [.. HtmlCommands.All.Where(x => x.Parent == HtmlCommands.Table)
+                            .Select(x => (MenuEntry)new MenuCommand(x.Id, _owner.Label(x), x.IconKey, null, _owner.CanRun(x.Id)))], "Table", id));
                         break;
                     case HtmlCommands.Field:
-                        entries.Add(new MenuSubmenu("Field", [.. _owner.FieldList().Select(f => (MenuEntry)new MenuCommand("field:" + f.Name, f.Caption, "DataField"))], "DataField", id));
+                        entries.Add(new MenuSubmenu(_owner.T("Toolbar.Field"), [.. _owner.FieldList().Select(f => (MenuEntry)new MenuCommand("field:" + f.Name, f.Caption, "DataField"))], "DataField", id));
                         break;
                     default:
-                        entries.Add(new MenuCommand(id, c.Label, c.IconKey, c.Shortcut, _owner.CanRun(id)));
+                        entries.Add(new MenuCommand(id, _owner.Label(c), c.IconKey, c.Shortcut, _owner.CanRun(id)));
                         break;
                 }
             }

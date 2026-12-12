@@ -106,6 +106,12 @@ public sealed partial class HtmlEditor : ContentControl
     /// <summary>Identifies <see cref="FontSizes"/>.</summary>
     public static readonly DependencyProperty FontSizesProperty = DependencyProperty.Register(nameof(FontSizes), typeof(IEnumerable<double>),
         typeof(HtmlEditor), new PropertyMetadata(DefaultFontSizes, (d, _) => ((HtmlEditor)d).ChromeChanged()));
+    /// <summary>Identifies <see cref="TextResolver"/>.</summary>
+    public static readonly DependencyProperty TextResolverProperty = DependencyProperty.Register(nameof(TextResolver), typeof(Func<string, string?>),
+        typeof(HtmlEditor), new PropertyMetadata(null, (d, _) => ((HtmlEditor)d).TextsChanged()));
+    /// <summary>Identifies <see cref="PopupScale"/>.</summary>
+    public static readonly DependencyProperty PopupScaleProperty = DependencyProperty.Register(nameof(PopupScale), typeof(double),
+        typeof(HtmlEditor), new PropertyMetadata(1.0), v => v is double x && double.IsFinite(x) && x > 0);
     private static readonly DependencyPropertyKey HasChangesKey = DependencyProperty.RegisterReadOnly(nameof(HasChanges), typeof(bool),
         typeof(HtmlEditor), new PropertyMetadata(false));
     /// <summary>Identifies the read-only <see cref="HasChanges"/>.</summary>
@@ -209,6 +215,14 @@ public sealed partial class HtmlEditor : ContentControl
     public IEnumerable<string> FontFamilies { get => (IEnumerable<string>)GetValue(FontFamiliesProperty); set => SetValue(FontFamiliesProperty, value); }
     /// <summary>Gets or sets the font sizes in points of the size drop-down; other sizes can be typed.</summary>
     public IEnumerable<double> FontSizes { get => (IEnumerable<double>)GetValue(FontSizesProperty); set => SetValue(FontSizesProperty, value); }
+    /// <summary>Gets or sets the function that localizes the editor's texts: it receives a key of
+    /// <see cref="HtmlEditorText.Defaults"/> and returns the text to show, or null to keep the English default. Null (the
+    /// default) shows English. A change rebuilds the toolbar.</summary>
+    public Func<string, string?>? TextResolver { get => (Func<string, string?>?)GetValue(TextResolverProperty); set => SetValue(TextResolverProperty, value); }
+    /// <summary>Gets or sets the scale applied to the menus, pop-ups and dialogs the editor opens, which do not inherit the
+    /// transforms of the editor's window. A host that scales its whole interface (a zoom of the UI) sets the same factor
+    /// here; the editor itself follows the host transform. Must be finite and greater than zero; the default is 1.</summary>
+    public double PopupScale { get => (double)GetValue(PopupScaleProperty); set => SetValue(PopupScaleProperty, value); }
     /// <summary>Gets whether the content changed since it was loaded from <see cref="HtmlSource"/> or since
     /// <see cref="AcceptChanges"/>.</summary>
     public bool HasChanges { get => (bool)GetValue(HasChangesProperty); private set => SetValue(HasChangesKey, value); }
@@ -225,6 +239,54 @@ public sealed partial class HtmlEditor : ContentControl
     internal HtmlEditorToolbar? Toolbar => _toolbar;
 
     internal IReadOnlyList<HtmlField> FieldList() => Fields?.OfType<HtmlField>().ToList() ?? [];
+
+    /// <summary>Gets a localized text of <see cref="HtmlEditorText"/>.</summary>
+    internal string T(string key) => HtmlEditorText.Get(TextResolver, key);
+
+    /// <summary>Formats a localized text of <see cref="HtmlEditorText"/> with the current culture.</summary>
+    internal string F(string key, params object?[] args) => HtmlEditorText.Format(TextResolver, key, args);
+
+    /// <summary>Gets the localized label of a command.</summary>
+    internal string Label(Em.Editing.EditorCommand command) => T(HtmlEditorText.CommandKey(command.Id));
+
+    /// <summary>Gets the localized label of a command by identifier.</summary>
+    internal string Label(string commandId) => HtmlCommands.Get(commandId) is { } command ? Label(command) : commandId;
+
+    /// <summary>Localizes a known message of a rejected edit; other texts are returned unchanged.</summary>
+    internal string Reason(string message) => HtmlEditorText.MessageKey(message) is { } key ? T(key) : message;
+
+    /// <summary>Applies <see cref="PopupScale"/> to the root of a menu, pop-up or dialog the editor opens.</summary>
+    internal void ScalePopup(FrameworkElement root)
+    {
+        root.LayoutTransform = PopupTransform();
+        // Submenus open in pop-ups of their own, which do not inherit the menu transform.
+        if (root is ContextMenu menu && menu.Tag is not ScaledMenuTag)
+        {
+            menu.Tag = ScaledMenuTag.Instance;
+            menu.AddHandler(MenuItem.SubmenuOpenedEvent, new RoutedEventHandler((_, e) =>
+            {
+                if (e.OriginalSource is MenuItem item && item.Template?.FindName("PART_Popup", item) is System.Windows.Controls.Primitives.Popup { Child: FrameworkElement child })
+                    child.LayoutTransform = PopupTransform();
+            }));
+        }
+    }
+
+    private Transform PopupTransform()
+    {
+        double scale = PopupScale;
+        return Math.Abs(scale - 1) < 0.0001 ? Transform.Identity : new ScaleTransform(scale, scale);
+    }
+
+    private sealed class ScaledMenuTag
+    {
+        public static readonly ScaledMenuTag Instance = new();
+    }
+
+    private void TextsChanged()
+    {
+        _toolbar?.Rebuild();
+        _find?.ApplyTexts();
+    }
 
     /// <summary>The toolbar size in use: <see cref="ToolbarSize"/>, or the size picked from the height for Auto.</summary>
     internal HtmlToolbarSize EffectiveToolbarSize { get; private set; } = HtmlToolbarSize.Standard;
@@ -291,7 +353,7 @@ public sealed partial class HtmlEditor : ContentControl
         return await Dispatcher.InvokeAsync(() =>
         {
             var result = Session.InsertImage(data, Path.GetFileNameWithoutExtension(path));
-            return result.Accepted ? null : result.Reason;
+            return result.Accepted || result.Reason is not { } reason ? null : Reason(reason);
         });
     }
 
@@ -536,13 +598,13 @@ public sealed partial class HtmlEditor : ContentControl
                 if (!result.Accepted && result.Reason is { } reason && argument is not null) message = reason;
                 break;
         }
-        if (message is not null) HtmlDialogs.Message(this, message);
+        if (message is not null) HtmlDialogs.Message(this, Reason(message));
         _surface?.Focus();
     }
 
     private string? PickPicture()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Pictures (*.png;*.jpg;*.jpeg;*.gif)|*.png;*.jpg;*.jpeg;*.gif" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = T("Picture.Filter") + " (*.png;*.jpg;*.jpeg;*.gif)|*.png;*.jpg;*.jpeg;*.gif" };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return null;
         var data = File.ReadAllBytes(dialog.FileName);
         var r = Session.InsertImage(data, Path.GetFileNameWithoutExtension(dialog.FileName));
@@ -601,7 +663,7 @@ public sealed partial class HtmlEditor : ContentControl
                 using var stream = new MemoryStream();
                 encoder.Save(stream);
                 var result = Session.InsertImage(stream.ToArray());
-                if (!result.Accepted && result.Reason is { } reason) HtmlDialogs.Message(this, reason);
+                if (!result.Accepted && result.Reason is { } reason) HtmlDialogs.Message(this, Reason(reason));
                 return;
             }
             if (Clipboard.ContainsText()) Session.PastePlainText(Clipboard.GetText());
