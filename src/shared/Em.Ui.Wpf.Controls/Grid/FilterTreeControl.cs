@@ -13,10 +13,16 @@ internal sealed class FilterTreeControl : StackPanel
 {
     private Func<FilterExpression?> _read = null!;
     private readonly IReadOnlyList<GridColumn> _columns;
+    private readonly Func<GridColumn, ImmutableArray<GridValueLabel>> _labels;
 
-    public FilterTreeControl(IReadOnlyList<GridColumn> columns, FilterExpression? initial)
+    /// <param name="columns">The columns a condition can test.</param>
+    /// <param name="initial">The filter to show, or null.</param>
+    /// <param name="labels">Returns the labels that map raw values to the displayed text of a column.</param>
+    public FilterTreeControl(IReadOnlyList<GridColumn> columns, FilterExpression? initial,
+        Func<GridColumn, ImmutableArray<GridValueLabel>>? labels = null)
     {
         _columns = columns;
+        _labels = labels ?? MatrixGrid.DisplayLabelsFor;
         Rebuild(initial);
         AddHandler(Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, _) => NotifyChanged()));
         AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => NotifyChanged()));
@@ -125,7 +131,8 @@ internal sealed class FilterTreeControl : StackPanel
             SelectedValuePath = nameof(ConditionOperator.Value) };
         var value = new TextBox { MinWidth = 86, VerticalContentAlignment = VerticalAlignment.Center };
         var upper = new TextBox { Width = 72, Margin = new Thickness(4, 0, 0, 0) };
-        var formatted = new CheckBox { Content = "Display", Margin = new Thickness(6, 3, 0, 0), IsChecked = filter?.UseDisplayText == true };
+        var formatted = new CheckBox { Content = "Display", Margin = new Thickness(6, 3, 0, 0), IsChecked = filter?.UseDisplayText == true,
+            ToolTip = "Compare the displayed text instead of the stored value" };
         value.Text = filter?.Operator == FilterOperator.In
             ? string.Join(";", filter.Operands.Select(operand => operand.ToString()))
             : filter?.Operand.ToString() ?? (date?.Period == RelativeDatePeriod.LastDays ? date.Days.ToString(CultureInfo.InvariantCulture) : "");
@@ -134,7 +141,8 @@ internal sealed class FilterTreeControl : StackPanel
 
         void ChooseOperator(object? requested)
         {
-            var kind = column.SelectedItem is GridColumn spec ? spec.Kind : GridValueKind.Text;
+            var kind = formatted.IsChecked == true ? GridValueKind.Text
+                : column.SelectedItem is GridColumn spec ? spec.Kind : GridValueKind.Text;
             var ops = MatrixGrid.AvailableOperators(kind).Cast<object>();
             if (kind == GridValueKind.Date)
                 ops = ops.Concat(Enum.GetValues<RelativeDatePeriod>().Cast<object>());
@@ -147,6 +155,7 @@ internal sealed class FilterTreeControl : StackPanel
 
         ChooseOperator(date is null ? filter?.Operator : date.Period);
         column.SelectionChanged += (_, _) => ChooseOperator(null);
+        formatted.Click += (_, _) => ChooseOperator(operation.SelectedValue);
         void SyncInputs()
         {
             upper.Visibility = operation.SelectedValue is FilterOperator.Between ? Visibility.Visible : Visibility.Collapsed;
@@ -194,7 +203,7 @@ internal sealed class FilterTreeControl : StackPanel
             {
                 Operands = operands,
                 UseDisplayText = formatted.IsChecked == true,
-                DisplayFormat = spec.Editor?.DisplayFormat, DisplayLabels = MatrixGrid.DisplayLabelsFor(spec),
+                DisplayFormat = spec.Editor?.DisplayFormat, DisplayLabels = _labels(spec),
                 CultureName = CultureInfo.CurrentCulture.Name
             };
         });

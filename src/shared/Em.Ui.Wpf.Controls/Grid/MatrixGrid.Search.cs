@@ -143,6 +143,48 @@ public sealed partial class MatrixGrid
         }
     }
 
+    /// <summary>
+    /// Returns whether a cell presentation replaces the shown text of a column bound to in-memory rows, so the text
+    /// a user reads can differ from the value the filter compares.
+    /// </summary>
+    internal bool HasPresentedText(GridColumn column) =>
+        Provider is null && _localRows.Length > 0 && PresentationFor(column)?.DisplayText is not null;
+
+    /// <summary>
+    /// Returns the labels that map raw values to the text a user reads: the labels of the presentation that replaces
+    /// the cell text, taken from the loaded rows, followed by the editor labels.
+    /// </summary>
+    internal ImmutableArray<GridValueLabel> FilterLabelsFor(GridColumn column)
+    {
+        var editorLabels = DisplayLabelsFor(column);
+        if (!HasPresentedText(column) || PresentationFor(column)?.DisplayText is not { } display)
+            return editorLabels;
+        if (!_presentedLabels.TryGetValue(column.Key, out var cached) || !ReferenceEquals(cached.Source, display))
+        {
+            var labels = ImmutableArray.CreateBuilder<GridValueLabel>();
+            var seen = new HashSet<GridValue>();
+            foreach (var row in _localRows)
+            {
+                var value = row.Values.GetValueOrDefault(column.Key);
+                if (value.Kind == GridValueKind.Null || !seen.Add(value))
+                    continue;
+                labels.Add(new GridValueLabel(value, Display(row, column)));
+            }
+            cached = (display, labels.ToImmutable());
+            _presentedLabels[column.Key] = cached;
+        }
+        return editorLabels.IsEmpty ? cached.Labels : cached.Labels.AddRange(editorLabels);
+    }
+
+    /// <summary>Returns the text a user reads for a raw value of a column, or null when no label replaces it.</summary>
+    internal string? FilterLabelFor(GridColumn column, GridValue value)
+    {
+        foreach (var label in FilterLabelsFor(column))
+            if (label.Value == value)
+                return label.Text;
+        return null;
+    }
+
     internal static ImmutableArray<GridValueLabel> DisplayLabelsFor(GridColumn column)
     {
         var values = ImmutableArray.CreateBuilder<GridValueLabel>();
@@ -327,7 +369,7 @@ public sealed partial class MatrixGrid
                     Format: column.DisplayFormat ?? (column.Editor is null && column.Kind == GridValueKind.Date ? "dd MMM yyyy" : null)))
                 .Where(entry => entry.Format is not null)
                 .ToImmutableDictionary(entry => entry.Key, entry => entry.Format!, StringComparer.Ordinal),
-            DisplayLabels = _finderColumns.Select(column => (column.Key, Labels: DisplayLabelsFor(column)))
+            DisplayLabels = _finderColumns.Select(column => (column.Key, Labels: FilterLabelsFor(column)))
                 .Where(entry => !entry.Labels.IsEmpty)
                 .ToImmutableDictionary(entry => entry.Key, entry => entry.Labels, StringComparer.Ordinal),
             DisplayCultures = _finderColumns.Where(column => column.Editor is not null)

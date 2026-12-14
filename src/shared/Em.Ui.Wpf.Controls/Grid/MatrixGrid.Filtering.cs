@@ -24,6 +24,7 @@ public sealed partial class MatrixGrid
     private bool _syncingFilter;
     private Popup? _columnFilterPopup;
     private readonly Dictionary<string, FrameworkElement> _filterEditors = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _autoFilterByValue = new(StringComparer.Ordinal);
 
     private void BuildFilterSurfaces()
     {
@@ -128,16 +129,22 @@ public sealed partial class MatrixGrid
     private FrameworkElement CreateAutoFilterField(GridColumn column)
     {
         var existing = FilterTree.ForColumn(Query.Filter, column.Key) as FilterCondition;
-        var ops = AvailableOperators(column.Kind).Where(op => op is not (FilterOperator.Between or FilterOperator.In)).ToArray();
-        var selected = existing?.Operator ?? (column.Kind == GridValueKind.Text ? FilterOperator.Contains : FilterOperator.Equal);
+        bool canChoose = HasPresentedText(column);
+        bool byText = canChoose && (existing?.UseDisplayText ?? !_autoFilterByValue.Contains(column.Key));
+        var kind = byText ? GridValueKind.Text : column.Kind;
+        var ops = AvailableOperators(kind).Where(op => op is not (FilterOperator.Between or FilterOperator.In)).ToArray();
+        var selected = existing?.Operator ?? (kind == GridValueKind.Text ? FilterOperator.Contains : FilterOperator.Equal);
         if (!ops.Contains(selected))
             selected = ops[0];
         var operation = Material.Button(OperatorLabel(selected), "OperatorButton");
         AutomationProperties.SetName(operation, $"Filter operator for {column.Header}");
+        if (canChoose)
+            operation.ToolTip = byText ? "Searching the displayed text" : "Searching the stored value";
         if (existing is not null)
             Material.Paint(operation, BackgroundProperty, "SecondaryContainer");
 
-        var settings = (column.Editor ?? DefaultEditor(column.Kind)) with { AllowNull = true, IsReadOnly = false, Validate = null };
+        var settings = (byText ? DefaultEditor(GridValueKind.Text) : column.Editor ?? DefaultEditor(column.Kind))
+            with { AllowNull = true, IsReadOnly = false, Validate = null };
         var editor = EditorFactory.Create(settings);
         editor.EditValue = existing is null ? null : ObjectRows.Unwrap(existing.Operand);
         editor.Element.MinHeight = 0;
@@ -149,7 +156,8 @@ public sealed partial class MatrixGrid
             var expression = selected is FilterOperator.IsNull or FilterOperator.IsBlank
                 ? new FilterCondition(column.Key, selected)
                 : value is null || value is string { Length: 0 }
-                    ? null : new FilterCondition(column.Key, selected, ObjectRows.ToValue(value));
+                    ? null : byText ? DisplayTextCondition(column, selected, ObjectRows.ToValue(value))
+                    : new FilterCondition(column.Key, selected, ObjectRows.ToValue(value));
             SetColumnFilter(column.Key, expression);
         }
 
@@ -158,12 +166,30 @@ public sealed partial class MatrixGrid
             ops.Select<FilterOperator, MenuEntry>(op => new MenuCommand(op.ToString(), OperatorName(op),
                 "Filter", IsChecked: selected == op))
                 .Prepend(new MenuSection($"{column.Header} · operators"))
+                .Concat(canChoose
+                    ? [new MenuSeparator(), new MenuSection("Search by"),
+                        new MenuCommand("bytext", "Text (as displayed)", "Filter", IsChecked: byText),
+                        new MenuCommand("byvalue", "Value (as stored)", "Filter", IsChecked: !byText)]
+                    : Array.Empty<MenuEntry>())
                 .Append(new MenuSeparator())
                 .Append(new MenuCommand("clear", "Clear this filter", "FilterClear", IsEnabled: existing is not null))
                 .ToImmutableArray()), id => new DocumentCommand(() =>
                 {
                     if (id == "clear")
                         SetColumnFilter(column.Key, null);
+                    else if (id is "bytext" or "byvalue")
+                    {
+                        if ((id == "bytext") == byText)
+                            return;
+                        if (id == "bytext")
+                            _autoFilterByValue.Remove(column.Key);
+                        else
+                            _autoFilterByValue.Add(column.Key);
+                        if (existing is not null)
+                            SetColumnFilter(column.Key, null);
+                        else
+                            RebuildFilterSurfaces();
+                    }
                     else if (Enum.TryParse<FilterOperator>(id, out var op))
                     {
                         selected = op;
@@ -182,6 +208,14 @@ public sealed partial class MatrixGrid
         return field;
     }
 
+    /// <summary>Builds a condition that compares the text a user reads in the column instead of its raw value.</summary>
+    private FilterCondition DisplayTextCondition(GridColumn column, FilterOperator operation, GridValue operand) =>
+        new(column.Key, operation, operand.Kind is GridValueKind.Null or GridValueKind.Text ? operand : GridValue.From(operand.ToString()))
+        {
+            UseDisplayText = true, DisplayFormat = column.Editor?.DisplayFormat, DisplayLabels = FilterLabelsFor(column),
+            CultureName = CultureInfo.CurrentCulture.Name
+        };
+
     private void UpdateFilterPanel()
     {
         if (_filterBar is null || _filterDescription is null || _filterEnabled is null)
@@ -199,7 +233,7 @@ public sealed partial class MatrixGrid
         var columns = Columns.Count != 0 ? Columns.ToArray() : _generatedColumns;
         if (columns.Length == 0)
             return;
-        var editor = new FilterTreeControl(columns, Query.Filter);
+        var editor = new FilterTreeControl(columns, Query.Filter, FilterLabelsFor);
         var outer = new DockPanel();
         var actions = new DockPanel { Margin = new Thickness(0, 16, 0, 0), LastChildFill = false };
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -316,6 +350,17 @@ public sealed partial class MatrixGrid
         var values = new DockPanel { Margin = bodyPadding };
         DockPanel.SetDock(search, Dock.Top);
         values.Children.Add(search);
+        bool canChoose = HasPresentedText(column) || column.Editor is ChoiceSettings;
+        bool searchByText = true;
+        var searchMode = new ListBox
+        {
+            ItemsSource = new[] { "Text", "Value" }, SelectedIndex = 0, Style = Material.Style("Segments"),
+            Margin = new Thickness(0, 0, 0, 8), Visibility = canChoose ? Visibility.Visible : Visibility.Collapsed,
+            ToolTip = "Search the displayed text or the stored value"
+        };
+        AutomationProperties.SetName(searchMode, "Search values by");
+        DockPanel.SetDock(searchMode, Dock.Top);
+        values.Children.Add(searchMode);
         var selectAll = new CheckBox { Content = "(Select all)", Height = 36, Padding = new Thickness(4, 0, 4, 0),
             IsChecked = selected.Count == 0 ? allSelected : null };
         DockPanel.SetDock(selectAll, Dock.Top);
@@ -338,7 +383,7 @@ public sealed partial class MatrixGrid
         values.Children.Add(valueList);
 
         bool startsWithValues = initial is null || inclusion?.Operator == FilterOperator.In || exclusion?.Operator == FilterOperator.In;
-        var custom = new ColumnFilterConditions(column, startsWithValues ? null : initial);
+        var custom = new ColumnFilterConditions(column, startsWithValues ? null : initial, canChoose ? FilterLabelsFor(column) : (ImmutableArray<GridValueLabel>?)null);
         custom.Margin = bodyPadding;
         var tabs = new TabControl();
         tabs.Items.Add(CreateTab("Values", new Border { Child = values, Height = bodyHeight }));
@@ -383,11 +428,12 @@ public sealed partial class MatrixGrid
                 var existingFilter = Query.FilterEnabled ? FilterTree.ReplaceColumn(Query.Filter, key, null) : null;
                 FilterExpression? searchFilter = null;
                 if (search.Text.Length > 0)
-                    searchFilter = new FilterCondition(key, FilterOperator.Contains, GridValue.From(search.Text))
-                    {
-                        UseDisplayText = true, DisplayFormat = column.Editor?.DisplayFormat, DisplayLabels = DisplayLabelsFor(column),
-                        CultureName = CultureInfo.CurrentCulture.Name
-                    };
+                    searchFilter = searchByText
+                        ? DisplayTextCondition(column, FilterOperator.Contains, GridValue.From(search.Text))
+                        : new FilterCondition(key, FilterOperator.Contains, GridValue.From(search.Text))
+                        {
+                            UseDisplayText = true, CultureName = CultureInfo.InvariantCulture.Name
+                        };
                 var combined = searchFilter is null ? existingFilter :
                     existingFilter is null ? searchFilter : new AllFilters([existingFilter, searchFilter]);
                 var withoutColumn = EffectiveQuery with
@@ -408,7 +454,11 @@ public sealed partial class MatrixGrid
                 next.IsEnabled = pageValues.Length > size;
                 foreach (var (value, count) in pageValues.Take(size))
                 {
-                    var label = value.Kind == GridValueKind.Null ? "(Blanks)" : column.Editor?.Format(ObjectRows.Unwrap(value)) ?? value.ToString();
+                    string? shown = value.Kind == GridValueKind.Null ? null
+                        : FilterLabelFor(column, value) ?? column.Editor?.Format(ObjectRows.Unwrap(value));
+                    string raw = value.Format(CultureInfo.InvariantCulture, null);
+                    var label = value.Kind == GridValueKind.Null ? "(Blanks)" : searchByText ? shown ?? raw : raw;
+                    string tip = value.Kind == GridValueKind.Null || shown is null || shown == raw ? label : $"{shown} (value {raw})";
                     var valueRow = new DockPanel();
                     if (count is { } number)
                     {
@@ -425,7 +475,7 @@ public sealed partial class MatrixGrid
                     var check = new CheckBox
                     {
                         Content = valueRow, IsChecked = allSelected != selected.Contains(value), Height = 36,
-                        Padding = new Thickness(4, 0, 4, 0), ToolTip = label
+                        Padding = new Thickness(4, 0, 4, 0), ToolTip = tip
                     };
                     AutomationProperties.SetName(check, label);
                     check.Click += (_, _) =>
@@ -455,6 +505,12 @@ public sealed partial class MatrixGrid
         previous.Click += (_, _) => RefreshValues(Math.Max(0, offset - size));
         next.Click += (_, _) => RefreshValues(offset + size);
         search.TextChanged += (_, _) => RefreshValues(0);
+        searchMode.SelectionChanged += (_, _) =>
+        {
+            searchByText = searchMode.SelectedIndex != 1;
+            search.Tag = searchByText ? "Search values" : "Search stored values";
+            RefreshValues(0);
+        };
         selectAll.Click += (_, _) =>
         {
             allSelected = !allSelected || selected.Count > 0;
@@ -566,12 +622,20 @@ public sealed partial class MatrixGrid
 
     private sealed class ColumnFilterConditions : StackPanel
     {
-        private readonly Func<FilterExpression?> _read;
+        private readonly GridColumn _column;
+        private readonly ImmutableArray<GridValueLabel>? _labels;
+        private Func<FilterExpression?> _read = () => null;
 
-        public ColumnFilterConditions(GridColumn column, FilterExpression? initial)
+        /// <param name="column">The column to filter.</param>
+        /// <param name="initial">The current filter of the column, or null.</param>
+        /// <param name="labels">
+        /// The labels that map values to the text a user reads when the column can be searched by text or by value;
+        /// null hides that choice.
+        /// </param>
+        public ColumnFilterConditions(GridColumn column, FilterExpression? initial, ImmutableArray<GridValueLabel>? labels)
         {
-            var operators = AvailableOperators(column.Kind)
-                .Where(operation => operation is not (FilterOperator.Between or FilterOperator.In)).ToArray();
+            _column = column;
+            _labels = labels;
             FilterExpression[] terms = initial switch
             {
                 AllFilters all => all.Terms.ToArray(),
@@ -579,10 +643,22 @@ public sealed partial class MatrixGrid
                 null => [],
                 _ => [initial]
             };
+            bool byText = labels is not null && (terms.Length == 0 || terms.OfType<FilterCondition>().Any(term => term.UseDisplayText));
+            Build(initial, terms, byText);
+        }
+
+        private void Build(FilterExpression? initial, FilterExpression[] terms, bool byText)
+        {
+            Children.Clear();
+            var column = _column;
+            var kind = byText ? GridValueKind.Text : column.Kind;
+            var operators = AvailableOperators(kind)
+                .Where(operation => operation is not (FilterOperator.Between or FilterOperator.In)).ToArray();
             if (terms.Length > 2 || terms.Any(term => term is not FilterCondition condition
-                || !operators.Contains(condition.Operator) || condition.UseDisplayText))
+                || !operators.Contains(condition.Operator) || condition.UseDisplayText != byText
+                || (condition.UseDisplayText && _labels is null)))
             {
-                var advanced = new FilterTreeControl([column], initial);
+                var advanced = new FilterTreeControl([column], initial, _ => _labels ?? MatrixGrid.DisplayLabelsFor(column));
                 Children.Add(advanced);
                 _read = advanced.Expression;
                 return;
@@ -590,6 +666,16 @@ public sealed partial class MatrixGrid
 
             Children.Add(new TextBlock { Text = $"Show rows where {column.Header}", FontWeight = FontWeights.Medium, MinHeight = 20,
                 Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap });
+            if (_labels is not null)
+            {
+                var compare = new ListBox { ItemsSource = new[] { "Text", "Value" }, SelectedIndex = byText ? 0 : 1,
+                    Style = Material.Style("Segments"), Margin = new Thickness(0, 0, 0, 8),
+                    ToolTip = "Compare the displayed text or the stored value" };
+                AutomationProperties.SetName(compare, "Compare by");
+                compare.SelectionChanged += (_, _) =>
+                    Dispatcher.BeginInvoke(new Action(() => Build(null, [], compare.SelectedIndex == 0)));
+                Children.Add(compare);
+            }
             var first = AddCondition(terms.ElementAtOrDefault(0) as FilterCondition);
             var mode = new ListBox { ItemsSource = new[] { "And", "Or" }, SelectedIndex = initial is AnyFilter ? 1 : 0,
                 Style = Material.Style("Segments"), Margin = new Thickness(0, 8, 0, 8) };
@@ -611,11 +697,12 @@ public sealed partial class MatrixGrid
                 {
                     ItemsSource = operators.Select(op => new OperatorOption(op, OperatorName(op))).ToArray(),
                     DisplayMemberPath = nameof(OperatorOption.Label), SelectedValuePath = nameof(OperatorOption.Operation),
-                    SelectedValue = condition?.Operator ?? (column.Kind == GridValueKind.Text ? FilterOperator.Contains : FilterOperator.Equal)
+                    SelectedValue = condition?.Operator ?? (kind == GridValueKind.Text ? FilterOperator.Contains : FilterOperator.Equal)
                 };
                 AutomationProperties.SetName(choice, "Condition operator");
                 Children.Add(choice);
-                var settings = (column.Editor ?? DefaultEditor(column.Kind)) with { AllowNull = true, IsReadOnly = false, Validate = null };
+                var settings = (byText ? DefaultEditor(GridValueKind.Text) : column.Editor ?? DefaultEditor(column.Kind))
+                    with { AllowNull = true, IsReadOnly = false, Validate = null };
                 var editor = EditorFactory.Create(settings);
                 if (condition is not null)
                     editor.EditValue = ObjectRows.Unwrap(condition.Operand);
@@ -634,8 +721,16 @@ public sealed partial class MatrixGrid
                         return new FilterCondition(column.Key, operation);
                     if (!editor.Commit())
                         throw new FormatException(editor.Error ?? $"Enter a valid value for {column.Header}.");
-                    return editor.EditValue is null or string { Length: 0 }
-                        ? null : new FilterCondition(column.Key, operation, ObjectRows.ToValue(editor.EditValue));
+                    if (editor.EditValue is null or string { Length: 0 })
+                        return null;
+                    var operand = ObjectRows.ToValue(editor.EditValue);
+                    return byText
+                        ? new FilterCondition(column.Key, operation, operand)
+                        {
+                            UseDisplayText = true, DisplayFormat = column.Editor?.DisplayFormat, DisplayLabels = _labels ?? [],
+                            CultureName = CultureInfo.CurrentCulture.Name
+                        }
+                        : new FilterCondition(column.Key, operation, operand);
                 };
             }
         }

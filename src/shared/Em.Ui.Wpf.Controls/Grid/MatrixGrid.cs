@@ -113,6 +113,8 @@ public sealed partial class MatrixGrid : Control
     private IReadOnlyList<GridColumn> _displayColumns = Array.Empty<GridColumn>();
     private INotifyCollectionChanged? _subscribedCollection;
     private InMemoryGridDataProvider? _local;
+    private GridRow[] _localRows = [];
+    private readonly Dictionary<string, (Func<GridCellInfo, string?> Source, ImmutableArray<GridValueLabel> Labels)> _presentedLabels = new(StringComparer.Ordinal);
     private CancellationTokenSource? _load;
     private ListBox? _list;
     private ScrollViewer? _bodyScroll;
@@ -761,7 +763,9 @@ public sealed partial class MatrixGrid : Control
                 _nestedKeys = [.. paths];
                 var snapshot = _objects.Snapshot(ItemsSource, paths);
                 _generatedColumns = snapshot.Columns;
-                _local = new InMemoryGridDataProvider(ConvertHtmlRows(snapshot.Rows));
+                _localRows = ConvertHtmlRows(snapshot.Rows);
+                _presentedLabels.Clear();
+                _local = new InMemoryGridDataProvider(_localRows);
                 _subscribedCollection = ItemsSource as INotifyCollectionChanged;
                 if (_subscribedCollection is not null)
                     _subscribedCollection.CollectionChanged += OnCollectionChanged;
@@ -773,6 +777,8 @@ public sealed partial class MatrixGrid : Control
             {
                 _objects.Clear();
                 _local = null;
+                _localRows = [];
+                _presentedLabels.Clear();
                 _generatedColumns = [];
                 _htmlSources = [];
                 _htmlKeys.Clear();
