@@ -108,10 +108,16 @@ public sealed class ReleaseAndroidSettingsVm : MvvmModelBase {
    /// <summary>Notifies bindings after the draft's Android settings or platform changes and refreshes command availability.</summary>
    public void Refresh() { NotifyChanged(nameof(Android)); NotifyChanged(nameof(IsAndroid)); RaiseCommands(); }
    /// <summary>Scans for installed Android SDKs and JDKs using the current selections as preferred candidates.</summary>
+   /// <remarks>Blank selections are filled with the first suitable installation; entered paths are never replaced.</remarks>
    public async Task RefreshCandidatesAsync() {
-      var sdk = Sdk; var java = Java;
-      var candidates = await Task.Run(() => (Sdk: AndroidEnvironment.SdkCandidates(sdk), Java: AndroidEnvironment.JavaCandidates(java)));
-      SdkCandidates = candidates.Sdk; JavaCandidates = candidates.Java;
+      var sdk = Sdk; var java = Java; var product = Profile.Product;
+      var found = await Task.Run(() => {
+         var sdks = AndroidEnvironment.SdkCandidates(sdk); var javas = AndroidEnvironment.JavaCandidates(java);
+         return (Sdks: sdks, Javas: javas, Sdk: AndroidEnvironment.DefaultSdk(sdks), Java: AndroidEnvironment.DefaultJava(javas, product));
+      });
+      SdkCandidates = found.Sdks; JavaCandidates = found.Javas;
+      if (string.IsNullOrWhiteSpace(Sdk)) Sdk = found.Sdk;
+      if (string.IsNullOrWhiteSpace(Java)) Java = found.Java;
    }
    /// <summary>Rescans installed Android SDKs and JDKs and updates the pickers.</summary>
    public Task RefreshEnvironmentCommand() => Run("Finding installed Android and Java SDKs…", RefreshCandidatesAsync);

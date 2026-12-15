@@ -58,6 +58,92 @@ public sealed class ReleaseProductTests : IDisposable {
       Assert.Contains("source folder", error.Message);
    }
 
+   private const string Source = "https://example.test/release/";
+   private string BuiltLauncher(ReleaseProfile p, string version, string? inputHash = null, bool identity = true) {
+      var output = Path.Combine(_root, "launcher-out"); Directory.CreateDirectory(output); p.PublishFolder = Path.Combine(_root, "publish"); Directory.CreateDirectory(p.PublishFolder);
+      var exe = Path.Combine(output, p.Launcher.FileName); File.WriteAllText(exe, "launcher");
+      string Hash(string name) => (string)typeof(LauncherBuild).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [p, Source])!;
+      File.WriteAllText(Path.ChangeExtension(exe, ".build.json"), JsonSerializer.Serialize(new { Version = version, InputHash = inputHash ?? new string('a', 64), EngineVersion = "e",
+         BuiltAtUtc = DateTimeOffset.UtcNow, ExeHash = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(exe))), ProductHash = Hash("ProductHash"), IdentityHash = identity ? Hash("IdentityHash") : null }));
+      return output;
+   }
+
+   [Fact]
+   public async Task NewApplicationReleaseKeepsTheLauncherAndItsVersionWhenTheCodeIsUnchanged() {
+      var source = Path.Combine(_root, "source"); Directory.CreateDirectory(Path.Combine(source, "src")); Directory.CreateDirectory(Path.Combine(source, ".cargo"));
+      foreach (var file in new[] { "build.rs", "Cargo.toml", "Cargo.lock", "launcher.manifest", "build-dist.ps1", "rust-toolchain.toml", ".cargo/config.toml", "src/main.rs" }) File.WriteAllText(Path.Combine(source, file), "same");
+      var p = Profile(); p.Product.Version = "1.0.0-beta.53"; p.ReleaseNoteLock = true; p.ReleaseNoteVersion = "1.0.0-beta.53"; p.Product.IconBase64 = Convert.ToBase64String(new byte[] { 0, 0, 1, 0, 0, 0 });
+      var hash = LauncherBuild.InputHash(source, p, Source); var output = BuiltLauncher(p, "1.0.0-beta.4", hash);
+      p.Product.Version = p.ReleaseNoteVersion = "1.0.0-beta.54"; p.Product.ApplicationVersion = "54";
+      Assert.Equal(hash, LauncherBuild.InputHash(source, p, Source));
+      var built = File.GetLastWriteTimeUtc(Path.Combine(output, p.Launcher.FileName));
+      foreach (var remote in new ReleaseLauncherMetadata?[] { new() { FileName = p.Launcher.FileName, Version = "1.0.0-beta.4", InputHash = hash }, null }) {
+         await LauncherBuild.PrepareAsync(source, output, p, Source, remote, new Progress<string>(), TestContext.Current.CancellationToken);
+         Assert.Equal("1.0.0-beta.4", p.Launcher.Version); Assert.False(p.Launcher.Reused);
+         LauncherBuild.RequireForSync(p, await LocalPublish.ScanAsync(p.PublishFolder, null, TestContext.Current.CancellationToken), remote);
+      }
+      Assert.Equal(built, File.GetLastWriteTimeUtc(Path.Combine(output, p.Launcher.FileName)));
+      File.WriteAllText(Path.Combine(source, "src/main.rs"), "changed"); var changed = LauncherBuild.InputHash(source, p, Source);
+      Assert.Equal("1.0.0-beta.5", LauncherBuild.SelectVersion(p.Launcher, changed, new() { FileName = p.Launcher.FileName, Version = "1.0.0-beta.4", InputHash = hash }));
+   }
+
+   [Fact]
+   public async Task ReusedLauncherKeepsItsVersionForANewerApplication() {
+      var p = Profile(); p.Product.Version = "1.0.0-beta.7"; var output = BuiltLauncher(p, "1.0.0-beta.7");
+      p.ReleaseNoteLock = true; p.ReleaseNoteVersion = p.Product.Version = "1.0.0-beta.8";
+      Assert.Null(LauncherBuild.Reuse(output, p, Source));
+      Assert.True(p.Launcher.Reused); Assert.Equal("1.0.0-beta.7", p.Launcher.Version);
+      var local = await LocalPublish.ScanAsync(p.PublishFolder, null, TestContext.Current.CancellationToken);
+      ReleaseLauncherMetadata Remote(string version, char hash) => new() { FileName = p.Launcher.FileName, Version = version, InputHash = new string(hash, 64) };
+      LauncherBuild.RequireForSync(p, local, null);
+      LauncherBuild.RequireForSync(p, local, Remote("1.0.0-beta.7", 'a'));
+      LauncherBuild.RequireForSync(p, local, Remote("1.0.0-beta.6", 'b'));
+      Assert.Throws<ReleaseConflictException>(() => LauncherBuild.RequireForSync(p, local, Remote("1.0.0-beta.7", 'b')));
+      Assert.Throws<ReleaseConflictException>(() => LauncherBuild.RequireForSync(p, local, Remote("1.0.0-beta.10", 'b')));
+   }
+
+   [Fact]
+   public void ReuseRefusesMissingChangedOrForeignLaunchers() {
+      var p = Profile(); var output = BuiltLauncher(p, "1.0.0-beta.7");
+      Assert.Contains("No built launcher", LauncherBuild.Reuse(Path.Combine(_root, "none"), p, Source));
+      Assert.Contains("another product identity", LauncherBuild.Reuse(output, p, "https://other.test/release/"));
+      Assert.Contains("did not record its identity", LauncherBuild.Reuse(BuiltLauncher(p, "1.0.0-beta.7", identity: false), p, Source)); BuiltLauncher(p, "1.0.0-beta.7");
+      var key = p.PrivateKeyPem; p.PrivateKeyPem = ReleasePemKey.Create();
+      Assert.Contains("signing key", LauncherBuild.Reuse(output, p, Source)); p.PrivateKeyPem = key;
+      File.AppendAllText(Path.Combine(output, p.Launcher.FileName), "changed");
+      Assert.Contains("changed after it was built", LauncherBuild.Reuse(output, p, Source));
+      Assert.Empty(Directory.GetFiles(p.PublishFolder)); Assert.Empty(p.Launcher.InputHash);
+   }
+
+   [Fact]
+   public async Task SyncNeedsALauncherInThePublishFolder() {
+      var p = Profile(); var folder = Path.Combine(_root, "publish"); Directory.CreateDirectory(folder); File.WriteAllText(Path.Combine(folder, "Inventory.dll"), "app");
+      p.Launcher.InputHash = new string('a', 64); p.Launcher.Version = "1.0.0-beta.1";
+      var local = await LocalPublish.ScanAsync(folder, null, TestContext.Current.CancellationToken);
+      Assert.Contains("no launcher", LauncherBuild.MissingReason(p, local));
+      Assert.Throws<InvalidDataException>(() => LauncherBuild.RequireForSync(p, local, null));
+      File.WriteAllText(Path.Combine(folder, p.Launcher.FileName), "launcher");
+      Assert.Null(LauncherBuild.MissingReason(p, await LocalPublish.ScanAsync(folder, null, TestContext.Current.CancellationToken)));
+   }
+
+   [Fact]
+   public void OnlyAnEarlierResultOfTheProductIsEmptiedWithoutAQuestion() {
+      var p = Profile(); Directory.CreateDirectory(_root); File.WriteAllText(Path.Combine(_root, "notes.docx"), "mine");
+      Assert.False(ReleaseBuilder.IsPublishResult(_root, p));
+      File.WriteAllText(Path.Combine(_root, "Inventory.dll"), "app"); Assert.True(ReleaseBuilder.IsPublishResult(_root, p));
+      p.Platform = ReleasePlatform.Android; Assert.False(ReleaseBuilder.IsPublishResult(_root, p));
+      File.WriteAllText(Path.Combine(_root, p.AndroidApkFileName), "apk"); Assert.True(ReleaseBuilder.IsPublishResult(_root, p));
+   }
+
+   [Fact]
+   public void LauncherChoiceDefaultsOnAndSourceFollowsTheProfileOnlyWithoutALocalOne() {
+      var json = System.Text.Json.Nodes.JsonNode.Parse(ReleaseProfile.ToJson(Profile()))!;
+      foreach (var name in new[] { "buildOnPrepare", "reused", "sourceFolder" }) json["launcher"]!.AsObject().Remove(name);
+      var old = ReleaseProfile.FromJson(json.ToJsonString()); Assert.True(old.Launcher.BuildOnPrepare); Assert.Equal("", LauncherBuild.SourceFolder("", old));
+      old.Launcher.SourceFolder = "shared-source";
+      Assert.Equal("shared-source", LauncherBuild.SourceFolder(" ", old)); Assert.Equal("local-source", LauncherBuild.SourceFolder("local-source", old));
+   }
+
    [Fact]
    public void InputHashUsesContentsAndSettingsNotTimestampsOrBuildOutputs() {
       Directory.CreateDirectory(Path.Combine(_root, "src")); Directory.CreateDirectory(Path.Combine(_root, ".cargo"));

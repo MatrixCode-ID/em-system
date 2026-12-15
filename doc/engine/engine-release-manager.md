@@ -54,7 +54,7 @@ overwritten. Its empty Summary makes it Invalid: Prepare and Build launcher stil
 blocked until the note is written, so a release is never published without a Summary;
 write release notes into that newest file instead of creating another version file. The
 filename supplies the exact release version/channel/N. Windows Prepare stamps that version
-on the host and launcher; Android stamps its display version. Sync rejects an artifact
+on the host only (the launcher keeps its own version); Android stamps its display version. Sync rejects an artifact
 prepared for a different selection. Missing/invalid/already released notes block release.
 With lock off, the source application version and automatic launcher rules remain active.
 
@@ -127,13 +127,12 @@ the user to update Release notes folder in profile settings.
 
 The action area shows **Server release**, read directly from the published target manifest when a
 profile is selected or refreshed, even without a local publish folder or comparison. Windows displays
-`launcher.version`, the release number assigned by the launcher build, with the signed application
-`version` separately when present. Android displays its published versionName and versionCode. The
+the signed application `version`, which numbers the release, followed by `launcher.version`. Android displays its published versionName and versionCode. The
 publication time is shown in UTC. Reading times out after 30 seconds and reports a clear status;
 local prepared/profile versions never replace the published release. Compare and Sync refresh the
-summary from the target state they read. Older manifests with launcher metadata can therefore still
-show their build release number even without an application version. A missing recorded release
-number shows **Version not recorded**.
+summary from the target state they read. A missing application version shows **Version not recorded**.
+The release note lock also compares with the application version; only older manifests without one fall
+back to `launcher.version`, which then held the release number.
 
 Prepare disables SourceLink for distribution builds while retaining portable debugging symbols,
 deterministic compilation and normalized paths. A repository commit outside a module's source should
@@ -217,24 +216,36 @@ See [CDN storage](engine-cdn-storage.md) for ownership, quotas and recycle rules
 
 ## Prepare and launcher builds
 
-The local machine stores Launcher source folder and Launcher output folder under BaseRegKey,
-not in the profile. Source must contain the Rust launcher Cargo.toml/build.rs. Output defaults to
+The local machine stores Launcher source folder and Launcher output folder under BaseRegKey. Saving the settings
+also writes the source folder to the profile (`launcher.sourceFolder`), so Export/Import carries it; it is used only
+on a PC without a source folder of its own. Source must contain the Rust launcher Cargo.toml/build.rs. Output defaults to
 Documents/Em/ReleaseManager/Launchers/<app_id>/ and can point to an IT share.
 
 Prepare runs self-contained win-x64 dotnet publish, then obtains the product launcher and copies it to
 the publish root using the configured exe name. It hashes actual launcher source bytes, build inputs,
-product identity/assets/public key, source address and launcher settings. Git commit identity does not
+the embedded product identity/assets/public key, source address and launcher settings, never the application version. Git commit identity does not
 replace content hashing. An adjacent `<launcher-name>.build.json` records input hash, version, engine
 version (`git describe --dirty`), build time and exe hash. Matching cached binaries need no Rust/MSVC.
 A missing/changed binary requires local source, Rust and Visual Studio x64 C++ tools; failures explain
 what is missing. The build uses a target directory per app_id and remaps machine paths out of the exe.
 `build-dist.ps1` remains the default-product/local-test build entry point.
 
+Prepare runs without confirmation: an earlier publish result of the same product is emptied directly, and
+profiles that share a folder are reported in the log. It asks only when the publish folder holds other files. Sync always confirms.
+
+The **Build launcher** check box beside Prepare (Windows profiles, on by default, saved to the profile) decides
+whether Prepare builds the launcher. Off, Prepare copies the last launcher from the output folder and keeps its
+own version. It is refused when the file changed after its build or belongs to another product identity, signing
+key or release address. Without a usable launcher Prepare still succeeds and the log says why, but **Sync stops
+with an error** because a release needs a launcher. Sync also refuses a reused launcher that is not newer than
+a different one at the target. Turn the check box on after changing the launcher source, icon, logo or settings.
+
 **Build launcher** (profile menu) rebuilds the launcher even when the cache matches; it needs the local
 source folder. When the publish folder holds a publish result, the new launcher replaces the one in it and
 the last Compare is dropped. **Open launcher folder** opens the output folder.
 
-Launcher version is independent from application version. Pick MAJOR.MINOR.PATCH and prealpha/alpha/
+The launcher version belongs to the launcher only. It changes when its source code or another embedded input
+(identity, icon, logo, key, address, settings) changes, never because of an application release or its release note. Pick MAJOR.MINOR.PATCH and prealpha/alpha/
 beta/rc/release. A changed prerelease input gets the matching target counter plus one; identical target
 inputs reuse its version. A changed stable launcher cannot reuse the target's stable version.
 The signed manifest records filename/version/inputHash. Re-Prepare after another developer publishes a
@@ -271,7 +282,11 @@ Select or type the Android SDK and Java SDK for this machine. Find installed SDK
 asynchronously; opening an Android profile and applying Android also refresh them with a wait indicator.
 Candidates are cached for display, so opening a dropdown never scans the disk. All existing candidates are listed, including
 the Visual Studio SDK and LocalAppData/Android/Sdk. Rider android.xml/jdk.table.xml options
-under the user JetBrains configuration are inspected; Browse accepts other Rider locations. Machine preferences use the host BaseRegKey/ReleaseManager. Check environment reports
+under the user JetBrains configuration are inspected; Browse accepts other Rider locations. Machine preferences use the host BaseRegKey/ReleaseManager.
+The paths belong to the PC and are not part of profile Export/Import. When a path is blank, for example after importing a profile on
+a new PC, opening the settings or running Prepare fills it with the first SDK that has platform-tools and the first JDK
+in the supported version range. Entered paths are never replaced. Prepare saves the paths it finds and writes them to the log;
+saving an Android profile while either path is still blank asks for confirmation. Check environment reports
 platform-tools, build-tools with apksigner/aapt2, the target Android API, JDK and an installed
 `android`, `maui-android` or `maui` workload. Projects that reference MAUI controls through NuGet
 can use the standalone `android` workload; the `maui-android` umbrella is not required by this check.

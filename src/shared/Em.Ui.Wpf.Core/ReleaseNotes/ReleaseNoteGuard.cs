@@ -27,7 +27,9 @@ public static class ReleaseNoteGuard {
       catch (Exception) { known = false; }
       var android = profile.Platform == ReleasePlatform.Android;
       var version = Version(profile);
-      var remote = !android ? manifest?.Launcher?.Version ?? ReleaseNoteFolder.TargetVersion(manifest, false) : ReleaseNoteFolder.TargetVersion(manifest, true);
+      // Releases are numbered by the application. Only manifests without its version fall back to the launcher's,
+      // which earlier builds set to the release number.
+      var remote = ReleaseNoteFolder.TargetVersion(manifest, android) ?? (android ? null : manifest?.Launcher?.Version);
       var state = ReleaseNoteFolder.Evaluate(profile.ReleaseNotesFolder, version, remote is null ? [] : [remote], known, requireSummary: requireSummary);
       if (android && syncing && profile.Android.PreparedVersionName.Split('+')[0] != version.Split('+')[0])
          return state with { Allowed = false, Message = "Blocked: application version changed after Prepare. Prepare again before Sync." };

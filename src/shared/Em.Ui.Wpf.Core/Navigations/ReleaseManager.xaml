@@ -224,6 +224,16 @@
                   <TextBlock Text="Prepare" VerticalAlignment="Center" />
                </StackPanel>
             </Button>
+            <CheckBox x:Name="buildLauncherCheck"
+                      Style="{StaticResource checkBoxStyle}"
+                      Margin="12,0,0,0"
+                      VerticalAlignment="Center"
+                      Content="Build launcher"
+                      IsChecked="{Binding BuildLauncher}"
+                      IsEnabled="{Binding CanChangeProfile}"
+                      Visibility="{Binding IsWindowsProfile, Converter={StaticResource boolToVisibility}}"
+                      ToolTipService.ShowOnDisabled="True"
+                      ToolTip="On: Prepare builds the launcher with this release. Off: Prepare reuses the last built launcher. Sync is refused when the publish folder has no launcher." />
          </StackPanel>
 
          <Border Grid.Column="1"

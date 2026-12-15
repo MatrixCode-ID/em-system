@@ -92,8 +92,6 @@ public sealed class ReleaseArtifactTests : IDisposable {
    public void LockedFileSelectsExactVersionWithoutAutomaticIncrementAndPersists() {
       var profile = new ReleaseProfile { Name = "Fixture", ReleaseNoteLock = true, ReleaseNoteVersion = "1.2.0-rc.7" };
       profile.Product.Version = "0.1.0-alpha.1";
-      profile.Launcher.BaseVersion = "9.0.0"; profile.Launcher.Channel = "beta";
-      Assert.Equal("1.2.0-rc.7", LauncherBuild.SelectVersion(profile, "new", new() { Version = "1.2.0-rc.6", InputHash = "old" }));
       Assert.Equal("1.2.0-rc.7", ReleaseProfile.FromJson(ReleaseProfile.ToJson(profile)).ReleaseNoteVersion);
       var root = Path.Combine(_root, "notes"); Directory.CreateDirectory(root);
       File.WriteAllText(Path.Combine(root, "1.2.0-rc.7.md"), "## Summary\nSelected release.");
@@ -107,7 +105,6 @@ public sealed class ReleaseArtifactTests : IDisposable {
       File.Delete(state.File!);
       Assert.False(Em.Ui.Wpf.Core.ReleaseNotes.ReleaseNoteFolder.Evaluate(root, profile.ReleaseNoteVersion, [], true).Allowed);
       profile.ReleaseNoteLock = false;
-      Assert.Equal("9.0.0-beta.1", LauncherBuild.SelectVersion(profile, "new", null));
    }
 
    [Fact]
@@ -133,12 +130,12 @@ public sealed class ReleaseArtifactTests : IDisposable {
       show.Invoke(vm, [new ReleaseManifest { Version = "0.1.0-alpha.1", PublishedAtUtc = time, Files = [],
          Launcher = new() { FileName = "installer.exe", Version = "1.0.0-beta.7", InputHash = new string('a', 64) } }, null]);
       Assert.False(vm.HasComparison);
-      Assert.Contains("Server release: 1.0.0-beta.7", vm.TargetReleaseCaption);
-      Assert.Contains("application 0.1.0-alpha.1", vm.TargetReleaseCaption);
+      Assert.Contains("Server release: 0.1.0-alpha.1 · launcher 1.0.0-beta.7", vm.TargetReleaseCaption);
       Assert.Contains("2026-10-26 01:02 UTC", vm.TargetReleaseCaption);
       show.Invoke(vm, [new ReleaseManifest { PublishedAtUtc = time, Files = [],
          Launcher = new() { FileName = "installer.exe", Version = "1.0.0-beta.7", InputHash = new string('a', 64) } }, null]);
-      Assert.Contains("Server release: 1.0.0-beta.7", vm.TargetReleaseCaption);
+      Assert.Contains("Server release: Version not recorded · launcher 1.0.0-beta.7", vm.TargetReleaseCaption);
+
       show.Invoke(vm, [new ReleaseManifest { PublishedAtUtc = time, Files = [] }, null]);
       Assert.Contains("Version not recorded", vm.TargetReleaseCaption);
    }
@@ -155,7 +152,7 @@ public sealed class ReleaseArtifactTests : IDisposable {
    [Fact]
    public async Task ServerManifestLoadsWithoutLocalPublishFolderOrComparison() {
       var target = Path.Combine(_root, "target"); Directory.CreateDirectory(Path.Combine(target, "release"));
-      var manifest = new ReleaseManifest { PublishedAtUtc = DateTime.UtcNow,
+      var manifest = new ReleaseManifest { Version = "1.0.0-beta.9", PublishedAtUtc = DateTime.UtcNow,
          Files = [new() { Path = "installer.exe", Size = 0, Sha256 = new string('a', 64) }],
          Launcher = new() { FileName = "installer.exe", Version = "1.0.0-beta.7", InputHash = new string('b', 64) } };
       await File.WriteAllBytesAsync(Path.Combine(target, "release", "release.json"), ReleaseManifestSerializer.Serialize(manifest), TestContext.Current.CancellationToken);
@@ -167,7 +164,7 @@ public sealed class ReleaseArtifactTests : IDisposable {
       var refresh = typeof(ReleaseManagerVm).GetMethod("RefreshServerReleaseAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
       await (Task)refresh.Invoke(vm, null)!;
       Assert.False(vm.HasComparison); Assert.False(vm.HasPublishContent);
-      Assert.Contains("Server release: 1.0.0-beta.7", vm.TargetReleaseCaption);
+      Assert.Contains("Server release: 1.0.0-beta.9 · launcher 1.0.0-beta.7", vm.TargetReleaseCaption);
       File.Delete(Path.Combine(target, "release", "release.json"));
       await (Task)refresh.Invoke(vm, null)!;
       Assert.Contains("No release published", vm.TargetReleaseCaption);

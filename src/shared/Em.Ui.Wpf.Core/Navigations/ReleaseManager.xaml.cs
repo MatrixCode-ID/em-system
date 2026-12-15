@@ -308,6 +308,28 @@ namespace Em.Ui.Wpf.Navigations
       }
       /// <summary>Indicates there is profile.</summary>
       public bool HasProfile => Profile is not null;
+      /// <summary>Whether the selected profile releases a Windows application with a launcher.</summary>
+      public bool IsWindowsProfile => Profile is { Platform: ReleasePlatform.Windows };
+      /// <summary>Whether Prepare also builds the launcher; saved to the selected profile.</summary>
+      public bool BuildLauncher {
+         get => Profile?.Launcher.BuildOnPrepare ?? true;
+         set {
+            if (Profile is not { } profile || IsRunning || profile.Launcher.BuildOnPrepare == value) return;
+            profile.Launcher.BuildOnPrepare = value;
+            try {
+               if (_store is not null) {
+                  if (File.GetLastWriteTimeUtc(_store.FileOf(profile.Id)) != _profileLastWriteUtc)
+                     throw new IOException("The profile changed outside this screen. Refresh the profile, then choose Build launcher again.");
+                  _profileLastWriteUtc = _store.Save(profile).LastWriteUtc;
+               }
+            }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException or InvalidDataException) {
+               profile.Launcher.BuildOnPrepare = !value;
+               Log(x.Message);
+            }
+            RefreshState();
+         }
+      }
       /// <summary>Indicates empty state.</summary>
       public bool IsEmptyState => !HasProfile && !Profiles.Any(item => item.IsValid);
       /// <summary>Indicates it can change profile.</summary>
@@ -399,7 +421,7 @@ namespace Em.Ui.Wpf.Navigations
          : HostProject.Length == 0 || !File.Exists(HostProjectPath) ? "Set the host project in Settings to enable Prepare."
          : PublishFolder.Length == 0 ? "Set the local publish folder in Settings."
          : Profile is { Platform: ReleasePlatform.Android } ? null
-         : Profile is { } profile ? LauncherBuild.BlockedReason(_preferences?.LauncherSourceFolder ?? "", LauncherOutput, profile, DefaultReleaseSource) : null;
+         : Profile is { Launcher.BuildOnPrepare: true } profile ? LauncherBuild.BlockedReason(LauncherSource, LauncherOutput, profile, DefaultReleaseSource) : null;
 
       /// <summary>The content of the Source summary: the local publish folder, or a note when it is not filled in.</summary>
       public string SourceCaption => !HasProfile ? "No profile" : PublishFolder.Length > 0 ? PublishFolder : "No local publish folder";
@@ -544,11 +566,10 @@ namespace Em.Ui.Wpf.Navigations
          _serverReleaseCancel?.Cancel();
          if (error is not null) { TargetReleaseCaption = "Server release: " + error; return; }
          if (manifest is null) { TargetReleaseCaption = "No release published at the target yet"; return; }
-         // Windows builds assign their release number to the launcher; the application version is separate.
-         var release = manifest.Launcher?.Version ?? (manifest.Android is { } android
-            ? $"{android.VersionName} (code {android.VersionCode})" : "Version not recorded");
-         var application = manifest.Android is null && manifest.Version is { } version ? $" · application {version}" : "";
-         TargetReleaseCaption = $"Server release: {release}{application} · published {manifest.PublishedAtUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC";
+         // The application numbers the release; the launcher version is its own and only shown beside it.
+         var release = manifest.Android is { } android ? $"{android.VersionName} (code {android.VersionCode})" : manifest.Version ?? "Version not recorded";
+         var launcher = manifest.Launcher is { } built ? $" · launcher {built.Version}" : "";
+         TargetReleaseCaption = $"Server release: {release}{launcher} · published {manifest.PublishedAtUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC";
       }
 
       private async Task RefreshServerReleaseAsync() {
@@ -618,7 +639,8 @@ namespace Em.Ui.Wpf.Navigations
       public async Task PrepareCommand() {
          if (DialogOwner is not { } owner) return;
 
-         if (!ConfirmConflicts(checkTarget: false)) return;
+         // Building asks nothing; a shared folder is only reported here and confirmed at Sync.
+         foreach (var conflict in ReleaseProfileConflicts.Find(Profile!, OtherProfiles, false, true)) Log("Warning: " + conflict);
          var folder = PublishFolder;
          var count = await Task.Run(() => ReleaseBuilder.CountItems(folder));
          if (count > 0) {
@@ -627,8 +649,9 @@ namespace Em.Ui.Wpf.Navigations
                return;
             }
 
-            if (owner.ShowMboxDecideWarning(
-                   $"Empty '{folder}' ({count:N0} item(s)) and publish into it?\n\nEverything inside it is deleted.",
+            // Only files that are not an earlier result of this product are worth a question.
+            if (!ReleaseBuilder.IsPublishResult(folder, Profile!) && owner.ShowMboxDecideWarning(
+                   $"'{folder}' holds {count:N0} item(s) that are not a publish result of this product.\n\nDelete everything inside it and publish there?",
                    "Prepare") != MessageBoxResult.Yes)
                return;
          }
@@ -645,6 +668,7 @@ namespace Em.Ui.Wpf.Navigations
                var androidTarget = CreateTarget() ?? throw new InvalidOperationException(TargetBlockedReason);
                if (androidTarget is CdnReleaseTarget cdnTarget && await androidTarget.ReadFileAsync(ReleaseLayout.ManifestFileName, token) is null && await cdnTarget.HasManifestOnServerAsync(token))
                   throw new InvalidOperationException("The public CDN address cannot read the existing release. Fix it before Prepare.");
+               await FillAndroidToolPathsAsync();
                await AndroidReleaseBuilder.PrepareAsync(Profile, androidTarget, DefaultReleaseSource, _preferences!.AndroidSdkDirectory, _preferences.JavaSdkDirectory, new Progress<string>(Log), token);
                _profileLastWriteUtc = _store!.Save(Profile).LastWriteUtc;
                RefreshPublishContent();
@@ -664,15 +688,35 @@ namespace Em.Ui.Wpf.Navigations
 
             var target = CreateTarget();
             var remote = target is null ? null : LauncherBuild.Remote(await target.ReadFileAsync(ReleaseLayout.ManifestFileName, token));
-            await LauncherBuild.PrepareAsync(_preferences!.LauncherSourceFolder, LauncherOutput, Profile!, DefaultReleaseSource, remote, new Progress<string>(Log), token);
+            string prepared;
+            if (Profile!.Launcher.BuildOnPrepare) {
+               await LauncherBuild.PrepareAsync(LauncherSource, LauncherOutput, Profile, DefaultReleaseSource, remote, new Progress<string>(Log), token);
+               prepared = $"Application and launcher {Profile.Launcher.Version} prepared.";
+            }
+            else prepared = await Task.Run(() => LauncherBuild.Reuse(LauncherOutput, Profile, DefaultReleaseSource), token) is { } reason
+               ? $"Application prepared without a launcher: {reason} Sync needs one; turn on Build launcher and Prepare again."
+               : $"Application prepared with the existing launcher {Profile.Launcher.Version}.";
             _profileLastWriteUtc = _store!.Save(Profile!).LastWriteUtc;
             RefreshPublishContent();
-            Log("Application and product launcher prepared.");
+            Log(prepared);
             if (TargetBlockedReason is null) {
                RunningOperation = "Compare";
                await CompareCoreAsync(token);
             }
          });
+      }
+
+      // Tool paths belong to this PC, so an imported profile arrives without them.
+      private async Task FillAndroidToolPathsAsync() {
+         var product = Profile!.Product;
+         if (string.IsNullOrWhiteSpace(_preferences!.AndroidSdkDirectory) &&
+             await Task.Run(() => AndroidEnvironment.DefaultSdk(AndroidEnvironment.SdkCandidates(""))) is { Length: > 0 } sdk) {
+            _preferences.AndroidSdkDirectory = sdk; Log("Android SDK path was blank; using " + sdk);
+         }
+         if (string.IsNullOrWhiteSpace(_preferences.JavaSdkDirectory) &&
+             await Task.Run(() => AndroidEnvironment.DefaultJava(AndroidEnvironment.JavaCandidates(""), product)) is { Length: > 0 } java) {
+            _preferences.JavaSdkDirectory = java; Log("Java SDK path was blank; using " + java);
+         }
       }
 
       /// <summary>
@@ -682,9 +726,8 @@ namespace Em.Ui.Wpf.Navigations
       /// </summary>
       public Task BuildLauncherCommand() => RunAsync("Build launcher", async token => {
          var target = CreateTarget();
-         if (Profile!.ReleaseNoteLock) await Em.Ui.Wpf.Core.ReleaseNotes.ReleaseNoteGuard.RequireAsync(Profile, target ?? throw new InvalidOperationException(TargetBlockedReason), token, requireSummary: false);
          var remote = target is null ? null : LauncherBuild.Remote(await target.ReadFileAsync(ReleaseLayout.ManifestFileName, token));
-         await LauncherBuild.BuildAsync(_preferences!.LauncherSourceFolder, LauncherOutput, Profile!, DefaultReleaseSource, remote, new Progress<string>(Log), token, force: true);
+         await LauncherBuild.BuildAsync(LauncherSource, LauncherOutput, Profile!, DefaultReleaseSource, remote, new Progress<string>(Log), token, force: true);
          _profileLastWriteUtc = _store!.Save(Profile!).LastWriteUtc;
          if (HasPublishContent) {
             File.Copy(Path.Combine(LauncherOutput, Profile!.Launcher.FileName), Path.Combine(PublishFolder, Profile.Launcher.FileName), true);
@@ -696,7 +739,7 @@ namespace Em.Ui.Wpf.Navigations
 
       /// <summary>Only with a profile, and a launcher source folder chosen in Settings.</summary>
       public bool BuildLauncherCommandAllowed() =>
-         !IsRunning && Profile is { Platform: ReleasePlatform.Windows } && !string.IsNullOrWhiteSpace(_preferences?.LauncherSourceFolder);
+         !IsRunning && Profile is { Platform: ReleasePlatform.Windows } && !string.IsNullOrWhiteSpace(LauncherSource);
 
       /// <summary>Only when the SDK, the <c>.slnx</c>, the host project, and the folder are ready.</summary>
       public bool PrepareCommandAllowed() => !IsRunning && HasProfile && PrepareBlockedReason is null;
@@ -714,6 +757,12 @@ namespace Em.Ui.Wpf.Navigations
          if (Comparison is not { } comparison || _comparedTarget is not { } target || SigningKey is not { } key ||
              DialogOwner is not { } owner)
             return;
+
+         if (Profile is { Platform: ReleasePlatform.Windows } && LauncherBuild.MissingReason(Profile, comparison.Local) is { } missing) {
+            Log("Sync blocked: " + missing);
+            owner.ShowMboxError(missing);
+            return;
+         }
 
          if (!ConfirmConflicts(checkTarget: true)) return;
          var uploads = comparison.CountOf(ReleaseDiffStatus.New) + comparison.CountOf(ReleaseDiffStatus.Changed);
@@ -738,8 +787,7 @@ namespace Em.Ui.Wpf.Navigations
                      return;
                   }
                   var recorded = LauncherBuild.Remote(await target.ReadFileAsync(ReleaseLayout.ManifestFileName, token));
-                  if (LauncherBuild.SelectVersion(Profile!, Profile.Launcher.InputHash, recorded) != Profile.Launcher.Version)
-                     throw new ReleaseConflictException("The target launcher version changed. Prepare again before Sync.");
+                  LauncherBuild.RequireForSync(Profile, comparison.Local, recorded);
                   var manifest = await ReleaseSync.SyncAsync(target, comparison, signingKey, new Progress<ReleaseProgress>(ShowProgress), token, new ReleaseLauncherMetadata { FileName = Profile!.Launcher.FileName, Version = Profile.Launcher.Version, InputHash = Profile.Launcher.InputHash }, Profile);
                   Log($"Sync finished: {manifest.Files.Count:N0} files published to {target.Description}.");
                   ResetVerify();
@@ -763,7 +811,7 @@ namespace Em.Ui.Wpf.Navigations
       /// </summary>
       public bool SyncCommandAllowed() =>
          !IsRunning && HasProfile && Comparison is not null && _comparedTarget is not null && SigningKey is not null &&
-         TargetBlockedReason is null && Profile!.PrivateKeyPem.Length > 0 && (Profile.Platform == ReleasePlatform.Android ? Profile.Android.PreparedVersionCode > 0 : Profile.Launcher.InputHash.Length > 0);
+         TargetBlockedReason is null && Profile!.PrivateKeyPem.Length > 0 && (Profile.Platform != ReleasePlatform.Android || Profile.Android.PreparedVersionCode > 0);
 
       /// <summary>
       /// Checks the release at the target: the signature (with the public key of the chosen signing key),
@@ -903,6 +951,7 @@ namespace Em.Ui.Wpf.Navigations
          if (local.Grouping.DepsFile is null) Log("No deps.json found: every file is listed under Extra libraries.");
       }
 
+      private string LauncherSource => LauncherBuild.SourceFolder(_preferences?.LauncherSourceFolder, Profile);
       private string LauncherOutput => string.IsNullOrWhiteSpace(_preferences?.LauncherOutputFolder) ? LauncherBuild.DefaultOutput(Profile?.Product.AppId ?? "") : _preferences.LauncherOutputFolder;
       private string DefaultReleaseSource => ReleaseTarget.ReleaseAddress(Profile?.CdnAddress, ReleaseFolder) is { } address ? address : TargetKind == ReleaseTargetKind.Cdn ? $"{EmApp?.ActiveConnection?.Host.TrimEnd('/')}/cdn/{ReleaseFolder}/" : Path.Combine(TargetFolder, ReleaseFolder);
 
@@ -1213,6 +1262,8 @@ namespace Em.Ui.Wpf.Navigations
       private void RefreshPublishContent() => HasPublishContent = LocalPublish.HasContent(PublishFolder);
 
       private void RefreshState() {
+         NotifyChanged(nameof(IsWindowsProfile));
+         NotifyChanged(nameof(BuildLauncher));
          NotifyChanged(nameof(PrepareBlockedReason));
          NotifyChanged(nameof(SourceCaption));
          NotifyChanged(nameof(SdkCaption));

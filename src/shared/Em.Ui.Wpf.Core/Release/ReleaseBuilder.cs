@@ -142,6 +142,12 @@ namespace Em.Ui.Wpf.Core.Release
          return null;
       }
 
+      /// <summary>Whether <paramref name="folder"/> holds an earlier publish result of this profile, so emptying it loses nothing.</summary>
+      public static bool IsPublishResult(string folder, ReleaseProfile profile) => profile.Platform == ReleasePlatform.Android
+         ? File.Exists(Path.Combine(folder, profile.AndroidApkFileName))
+         : profile.Product.AppExe.Length > 0 && (File.Exists(Path.Combine(folder, profile.Product.AppExe)) ||
+            File.Exists(Path.Combine(folder, Path.ChangeExtension(profile.Product.AppExe, ".dll"))));
+
       /// <summary>The number of files and folders inside <paramref name="folder"/>, down to the deepest.</summary>
       public static int CountItems(string folder) =>
          Directory.Exists(folder)

@@ -311,6 +311,14 @@ memperbaruinya dari target. Jangan mengganti rilis server dengan nilai lokal.
 Koreksi ini menggantikan aturan tampilan ringkasan pada paragraf sebelumnya;
 pemeriksaan versi artefak dan penanganan metadata Prepare tetap berlaku.
 
+**Keputusan pengguna 2026-12-16 (menggantikan `launcher.version` sebagai nomor rilis di atas):** versi launcher
+hanya untuk launcher dan berubah hanya bila launcher berubah (kode atau masukan yang tertanam di dalamnya), tidak
+mengikuti versi aplikasi maupun release note, juga saat release note lock aktif. Nomor rilis server adalah `version`
+aplikasi; `launcher.version` hanya ditampilkan di sampingnya dan dipakai sebagai cadangan untuk manifest lama tanpa
+`version`. Prepare berjalan tanpa konfirmasi yes/no (kecuali folder publish berisi berkas yang bukan hasil publish
+produk itu); konfirmasi ada pada Sync. Check **Build launcher** di toolbar menentukan apakah Prepare membuat launcher;
+Sync error bila folder publish tidak berisi launcher.
+
 Prepare mematikan SourceLink berbasis commit pada build distribusi, mempertahankan
 simbol debug, normalization path dan deterministic compilation. Commit dicatat di
 `<publish-folder>.build.json` di luar isi distribusi, bersama versi dan hash artefak.

@@ -71,6 +71,19 @@ public sealed class AndroidReleaseTests : IDisposable {
       var first=Path.Combine(_root,"sdk1"); var second=Path.Combine(_root,"sdk2"); Directory.CreateDirectory(first); Directory.CreateDirectory(second);
       Assert.Equal(new[] { first,second },AndroidEnvironment.Candidates([first,second,first,Path.Combine(_root,"missing")]));
    }
+   [Fact]
+   public void DefaultsSkipIncompleteSdksAndUnsupportedJdks() {
+      string Jdk(string name,string? version) { var path=Path.Combine(_root,name); Directory.CreateDirectory(Path.Combine(path,"bin"));
+         foreach(var tool in new[] { "java.exe","keytool.exe" }) File.WriteAllText(Path.Combine(path,"bin",tool),"");
+         if(version is not null) File.WriteAllText(Path.Combine(path,"release"),$"IMPLEMENTOR=\"Contoso\"\nJAVA_VERSION=\"{version}\"\n"); return path; }
+      var empty=Path.Combine(_root,"sdk-empty"); var sdk=Path.Combine(_root,"sdk"); Directory.CreateDirectory(empty); Directory.CreateDirectory(Path.Combine(sdk,"platform-tools"));
+      Assert.Equal(sdk,AndroidEnvironment.DefaultSdk([empty,sdk])); Assert.Equal("",AndroidEnvironment.DefaultSdk([empty]));
+      var old=Jdk("jdk11","11.0.2"); var unknown=Jdk("jdk-unknown",null); var newer=Jdk("jdk25","25.0.1"); var supported=Jdk("jdk21","21.0.13.1");
+      var product=new ReleaseProduct { MinimumSupportedJavaVersion="17.0",LatestSupportedJavaVersion="21.0.99" };
+      Assert.Equal(supported,AndroidEnvironment.DefaultJava([old,unknown,newer,supported],product));
+      Assert.Equal("",AndroidEnvironment.DefaultJava([old,unknown,newer],product));
+      Assert.Equal(newer,AndroidEnvironment.DefaultJava([old,newer,supported],new ReleaseProduct()));
+   }
    [Theory]
    [InlineData("android                    36.1.118/10.0.100        SDK 10.0.400", true)]
    [InlineData("maui-android               10.0.110/10.0.100        SDK 10.0.400", true)]

@@ -150,6 +150,19 @@ public sealed class ReleaseNoteLockTests : IDisposable {
       File.Delete(Path.Combine(_root, "notes", "1.2.0-beta.3.md"));
       await Assert.ThrowsAsync<InvalidDataException>(() => ReleaseNoteGuard.RequireAsync(profile, target, CancellationToken.None, syncing: true));
    }
+   [Fact] public async Task ApplicationVersionNotTheLauncherDecidesWhatIsReleased() {
+      Note("1.2.0-beta.3"); Note("1.2.0-beta.4"); var profile = new ReleaseProfile { Name = "Contoso.Inventory", ReleaseNoteLock = true, ReleaseNotesFolder = Path.Combine(_root, "notes"), ReleaseNoteVersion = "1.2.0-beta.4" };
+      var folder = Path.Combine(_root, "target", "inventory"); Directory.CreateDirectory(folder);
+      var manifest = new Em.Ui.Core.Release.Format.ReleaseManifest { Version = "1.2.0-beta.4", PublishedAtUtc = DateTime.UtcNow, Files = [new() { Path = "installer.exe", Size = 0, Sha256 = new string('a', 64) }],
+         Launcher = new() { FileName = "installer.exe", Version = "1.2.0-beta.3", InputHash = new string('b', 64) } };
+      File.WriteAllBytes(Path.Combine(folder, "release.json"), Em.Ui.Core.Release.Format.ReleaseManifestSerializer.Serialize(manifest));
+      var state = await ReleaseNoteGuard.ReadAsync(profile, new FolderReleaseTarget(Path.Combine(_root, "target"), "inventory"), CancellationToken.None);
+      Assert.False(state.Allowed); Assert.All(state.Entries, e => Assert.True(e.Released));
+      manifest = new() { Version = "1.2.0-beta.3", PublishedAtUtc = manifest.PublishedAtUtc, Files = manifest.Files, Launcher = new() { FileName = "installer.exe", Version = "9.0.0", InputHash = new string('b', 64) } };
+      File.WriteAllBytes(Path.Combine(folder, "release.json"), Em.Ui.Core.Release.Format.ReleaseManifestSerializer.Serialize(manifest));
+      state = await ReleaseNoteGuard.ReadAsync(profile, new FolderReleaseTarget(Path.Combine(_root, "target"), "inventory"), CancellationToken.None);
+      Assert.True(state.Allowed);
+   }
    [Fact] public async Task EmptySummaryAllowsPrepareButBlocksSync() {
       Note("1.2.0-beta.3", "# 1.2.0-beta.3\n\n## Summary\n\n## Fixes\n"); var profile = new ReleaseProfile { Name = "Contoso.Inventory", ReleaseNoteLock = true, ReleaseNotesFolder = Path.Combine(_root, "notes") }; profile.Product.Version = "1.2.0-beta.3";
       var target = new FolderReleaseTarget(Path.Combine(_root, "target"), "inventory");

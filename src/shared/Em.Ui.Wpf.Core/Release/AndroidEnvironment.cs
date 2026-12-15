@@ -35,6 +35,29 @@ public static class AndroidEnvironment {
          .Concat(Directories(jetbrains, "*", true).Where(d => File.Exists(Path.Combine(d, "bin", "keytool.exe")))));
    }
 
+   /// <summary>Returns the first candidate that contains the Android platform-tools, or an empty string when none does.</summary>
+   public static string DefaultSdk(IEnumerable<string> candidates) =>
+      candidates.FirstOrDefault(p => Directory.Exists(Path.Combine(p, "platform-tools"))) ?? "";
+
+   /// <summary>Returns the first candidate JDK whose version the product supports, or an empty string when none does.</summary>
+   /// <remarks>The version comes from the JDK's release file, so no candidate is executed.</remarks>
+   public static string DefaultJava(IEnumerable<string> candidates, ReleaseProduct product) {
+      var (minimum, maximum) = JavaRange(product);
+      return candidates.FirstOrDefault(p => File.Exists(Path.Combine(p, "bin", "java.exe")) && File.Exists(Path.Combine(p, "bin", "keytool.exe")) &&
+         InstalledJavaMajor(p) is var major && major >= minimum && major <= maximum) ?? "";
+   }
+
+   private static (int Minimum, int Maximum) JavaRange(ReleaseProduct product) => (
+      int.TryParse(product.MinimumSupportedJavaVersion.Split('.')[0], out var min) ? min : 17,
+      int.TryParse(product.LatestSupportedJavaVersion.Split('.')[0], out var max) ? max : int.MaxValue);
+
+   private static int InstalledJavaMajor(string java) {
+      try {
+         var text = File.ReadAllText(Path.Combine(java, "release"));
+         return int.TryParse(Regex.Match(text, @"(?m)^JAVA_VERSION=""(\d+)").Groups[1].Value, out var major) ? major : 0;
+      } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return 0; }
+   }
+
    private static IEnumerable<string> RiderPaths(string kind) {
       var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "JetBrains");
       var paths = new List<string>();
@@ -81,8 +104,7 @@ public static class AndroidEnvironment {
       else {
          var output = await AndroidProcess.CaptureAsync(Path.Combine(java, "bin", "java.exe"), ["-version"], null, token);
          var major = JavaMajorVersion(output);
-         var minimum = int.TryParse(product.MinimumSupportedJavaVersion.Split('.')[0], out var min) ? min : 17;
-         var maximum = int.TryParse(product.LatestSupportedJavaVersion.Split('.')[0], out var max) ? max : int.MaxValue;
+         var (minimum, maximum) = JavaRange(product);
          result.Add(major >= minimum && major <= maximum ? "OK: JDK " + major : $"Missing: supported JDK ({minimum}..{maximum}; detected {major})");
       }
       var workloads = await AndroidProcess.CaptureAsync("dotnet", ["workload", "list"], null, token);

@@ -122,6 +122,12 @@ public sealed class ReleaseLauncher {
    public string Version { get; set; } = "";
    /// <summary>Hash of all launcher source, identity and settings inputs.</summary>
    public string InputHash { get; set; } = "";
+   /// <summary>Whether Prepare builds the launcher; off reuses the last one built.</summary>
+   public bool BuildOnPrepare { get; set; } = true;
+   /// <summary>Whether the prepared launcher is an earlier build that keeps its own version.</summary>
+   public bool Reused { get; set; }
+   /// <summary>Launcher source folder carried by Export/Import, used where this PC has none of its own.</summary>
+   public string SourceFolder { get; set; } = "";
 }
 
 /// <summary>PKCS#8 P-256 signing key stored directly in the product profile.</summary>

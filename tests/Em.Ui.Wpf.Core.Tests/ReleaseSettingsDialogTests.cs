@@ -74,6 +74,33 @@ public sealed class ReleaseSettingsDialogTests : IDisposable {
    }
 
    [WpfFact]
+   public async Task DiscoveryFillsBlankToolPathsThroughTheEditorsAndKeepsEnteredOnes() {
+      var view = new ReleaseAndroidSettings { Section = ReleaseAndroidSection.Environment };
+      view.Vm.Profile.Platform = ReleasePlatform.Android; view.Vm.Refresh();
+      await view.Vm.RefreshCandidatesAsync();
+      await Dispatcher.Yield(DispatcherPriority.Background);
+      Assert.Equal(AndroidEnvironment.DefaultSdk(view.Vm.SdkCandidates), view.Vm.Sdk);
+      Assert.Equal(AndroidEnvironment.DefaultJava(view.Vm.JavaCandidates, view.Vm.Profile.Product), view.Vm.Java);
+      view.Vm.Sdk = "typed-sdk"; view.Vm.Java = "typed-java";
+      await view.Vm.RefreshCandidatesAsync();
+      await Dispatcher.Yield(DispatcherPriority.Background);
+      Assert.Equal("typed-sdk", view.Vm.Sdk); Assert.Equal("typed-java", view.Vm.Java);
+   }
+
+   [WpfFact]
+   public async Task SavingBlankAndroidToolPathsNeedsConfirmation() {
+      var profile = Profile(); var store = new ReleaseProfileStore(Path.Combine(_root, "profiles"));
+      var saved = store.Save(profile);
+      var vm = new ReleaseSettingsDialogVm(); vm.Configure(App(), store, profile, saved.LastWriteUtc, [], Preferences(), false);
+      vm.Android.Sdk = "sdk-choice"; vm.Android.Java = " "; vm.AppName = "Updated inventory";
+      var closed = false; vm.RequestClose += result => closed = result;
+      // Without an owner window the confirmation counts as declined.
+      await vm.SaveCommand();
+      Assert.False(closed); Assert.True(vm.CanEdit);
+      Assert.Equal("Inventory", store.Load(profile.Id).Product.AppName);
+   }
+
+   [WpfFact]
    public async Task ChangingPlatformLoadsCompatibleHostAndItsApplicationId() {
       var project = Path.Combine(_root, "Mobile.csproj");
       File.WriteAllText(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-android</TargetFramework><ApplicationTitle>Inventory</ApplicationTitle><Company>Contoso</Company><EmAppId>Contoso.Inventory.Mobile</EmAppId><ApplicationId>com.contoso.inventory</ApplicationId><Version>1.2.0</Version></PropertyGroup></Project>");

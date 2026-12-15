@@ -202,7 +202,7 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
       TargetFolder = profile.TargetFolder; ReleaseFolder = profile.ReleaseFolder; CdnAddress = profile.CdnAddress;
       LauncherFileName = profile.Launcher.FileName; LauncherVersion = profile.Launcher.BaseVersion;
       LauncherChannel = profile.Launcher.Channel; LauncherUpdate = profile.Launcher.UpdateBehavior;
-      LauncherSource = preferences.LauncherSourceFolder; LauncherOutput = preferences.LauncherOutputFolder;
+      LauncherSource = LauncherBuild.SourceFolder(preferences.LauncherSourceFolder, profile); LauncherOutput = preferences.LauncherOutputFolder;
       NotifyChanged(nameof(Draft)); NotifyChanged(nameof(KeyStatus)); Preview(); RaiseCommands();
    }
    /// <summary>Discovers installed Android and Java tools once when the Android editor loads.</summary>
@@ -408,7 +408,10 @@ public sealed class ReleaseSettingsDialogVm : MvvmModelBase {
       _draft.TargetKind = TargetKind; _draft.TargetFolder = TargetFolder.Trim(); _draft.ReleaseFolder = ReleaseFolder.Trim(); _draft.CdnAddress = CdnAddress.Trim();
       if (_draft.CdnAddress.Length > 0 && (!Uri.TryCreate(_draft.CdnAddress, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))) throw new InvalidDataException("CDN address must be an absolute HTTP(S) URL.");
       _draft.Launcher.FileName = LauncherFileName.Trim(); _draft.Launcher.BaseVersion = LauncherVersion.Trim(); _draft.Launcher.Channel = LauncherChannel; _draft.Launcher.UpdateBehavior = LauncherUpdate;
+      if (IsWindows) _draft.Launcher.SourceFolder = LauncherSource.Trim();
       if (IsWindows) LauncherBuild.ValidateSettings(_draft.Launcher, _draft.Product.AppExe);
+      if (IsAndroid && (string.IsNullOrWhiteSpace(Android.Sdk) || string.IsNullOrWhiteSpace(Android.Java)) &&
+          !Confirm("The Android SDK or Java SDK path is blank. Prepare cannot build the APK on this PC without both.\n\nSave anyway?")) return;
       var conflicts = ReleaseProfileConflicts.Find(_draft, _others, true, true);
       if (conflicts.Count > 0 && !Confirm(string.Join("\n", conflicts) + "\nContinue?")) return;
       if (IsCdn) await Service.PostGetMeta_CdnReleaseManage(_draft.ReleaseFolder, _draft.Product.AppId);
