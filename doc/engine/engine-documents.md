@@ -114,6 +114,33 @@ await writer.WriteAsync(document, output);
 
 Rows are streamed from the provider while the file is written, so large views need not fit in memory.
 
+### Merging and stamping PDF files {#pdf-merge-stamp}
+
+`PdfDocument` and `PdfMerger` (namespace `Em.Documents.Pdf`) work on existing PDF files in memory. This appends an
+attachment to a printout and marks each attached page in its top-right corner:
+
+```csharp
+var document = PdfDocument.Open(printoutBytes);
+var attachment = PdfDocument.Open(attachmentBytes);
+
+int first = document.PageCount, count = attachment.PageCount;
+document.AppendPages(attachment);
+document.StampText(Enumerable.Range(first, count),
+   i => $"Attachment L2 · 01231226 · page {i - first + 1}/{count}");
+
+byte[] result = document.ToArray();
+```
+
+`StampText(int pageIndex, string text, PdfTextStamp? options = null)` stamps a single page. `PdfTextStamp` sets
+`Anchor` (four corners, top or bottom centre), `HorizontalOffset`, `VerticalOffset`, `FontSize` (all in points) and
+`Color`. The defaults are top right, 14 pt from the right edge, 7 pt from the top, 7 pt text in dark grey. Positions
+follow the page as displayed: crop box, rotation and user unit. The page's own content streams are not changed; the
+stamp is a new stream after them.
+
+The text is one line in standard Helvetica with WinAnsiEncoding (ASCII, Latin-1 and characters such as `·`, `•`, `–`
+and `€`), not embedded. A character outside that set, or a line break, throws `ArgumentException` before any page
+changes; `PdfTextStamp.CanDraw` checks a text first and `PdfTextStamp.MeasureWidth` returns its width. Text is not
+wrapped or shrunk, a stamp cannot be removed later, and encrypted PDF files cannot be opened.
 ## WPF: controls {#wpf}
 
 Reference `EmSys.Ui.Wpf.Controls` and call `builder.UseDocuments()` in the host setup (see [Theme](#theme)).

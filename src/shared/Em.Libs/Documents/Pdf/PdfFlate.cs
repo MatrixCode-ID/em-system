@@ -2,7 +2,8 @@
 // crates/filters/src/predictor.rs @ 059dbd6e00507cdfedd755bf6b712f883507fce0), MIT OR Apache-2.0.
 // Copyright (c) 2026 ArtCraft Team and the PdfCraft contributors.
 // Subset: the tolerant inflate (no Adler-32 check, raw-deflate fallback, trailing data ignored) and the
-// TIFF/PNG predictors. Decoding is used only for cross-reference and object streams.
+// TIFF/PNG predictors. Decoding is used for cross-reference and object
+// streams, and to inspect page content before a text stamp.
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;

@@ -13,7 +13,8 @@ namespace Em.Documents.Pdf;
 /// Encrypted files are refused with <see cref="PdfEncryptedException"/>.</para>
 /// <para>Saving always writes a complete new file. Only objects still reachable from the document catalog are
 /// written, so deleted pages and their content do not remain in the output.</para>
-/// <para>Page content is never decoded or re-encoded. Instances are not thread-safe.</para>
+/// <para>Existing page content is never re-encoded or changed. Stamping text reads it to see what it leaves open and
+/// adds new content streams around it. Instances are not thread-safe.</para>
 /// </remarks>
 public sealed class PdfDocument
 {
@@ -146,6 +147,9 @@ public sealed class PdfDocument
     internal PdfReadOptions Options { get; }
     internal PdfDictionary Trailer { get; }
 
+    /// <summary>The object number of the standard Helvetica font shared by every text stamp, once one is drawn.</summary>
+    internal int? StampFont { get; set; }
+
     private List<PdfPageEntry> Pages => _pages ??= PdfPageTree.Walk(this);
 
     /// <summary>Returns the geometry of the page at <paramref name="index"/>.</summary>
@@ -264,6 +268,69 @@ public sealed class PdfDocument
         ArgumentOutOfRangeException.ThrowIfNegative(insertAt);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(insertAt, PageCount);
         Edit(() => PdfPageTree.InsertBlankPage(this, insertAt, width, height));
+    }
+
+    /// <summary>
+    /// Draws one line of <paramref name="text"/> on top of the page at <paramref name="pageIndex"/>, placed and styled
+    /// by <paramref name="options"/>, for example a reference and page number in a corner of an attached document.
+    /// </summary>
+    /// <param name="pageIndex">The 0-based page to stamp.</param>
+    /// <param name="text">One line of text. It may hold printable ASCII and the other characters of WinAnsiEncoding
+    /// (see <see cref="PdfTextStamp.CanDraw"/>); an empty string stamps nothing.</param>
+    /// <param name="options">Placement, font size and colour, or null for <see cref="PdfTextStamp.Default"/>.</param>
+    /// <remarks>
+    /// <para>The text is drawn in standard Helvetica (not embedded) as a new content stream appended to the page and
+    /// marked as a pagination artifact. The page's existing content streams are kept unchanged: before the first stamp
+    /// they are wrapped in <c>q</c>/<c>Q</c> streams so the graphics state they leave behind does not affect the
+    /// stamp. Later stamps on the same page reuse that wrapping. The position follows the page as it is displayed,
+    /// including its rotation.</para>
+    /// <para>Resources the page shares with other pages are copied to the page before the font is added.</para>
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="pageIndex"/> is not a page of the document, or an
+    /// option is out of range.</exception>
+    /// <exception cref="ArgumentException"><paramref name="text"/> holds a character the standard font cannot draw.</exception>
+    public void StampText(int pageIndex, string text, PdfTextStamp? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var pages = Pages;
+        ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(pageIndex, pages.Count);
+        StampText([pageIndex], _ => text, options);
+    }
+
+    /// <summary>
+    /// Draws one line of text on top of each page in <paramref name="pageIndices"/>; <paramref name="textForPage"/>
+    /// gives the text of each page from its 0-based index, for example <c>i =&gt; $"page {i - first + 1}/{count}"</c>.
+    /// </summary>
+    /// <param name="pageIndices">The 0-based pages to stamp. A page listed twice is stamped twice.</param>
+    /// <param name="textForPage">Returns the line for a page index; an empty string leaves that page unstamped.</param>
+    /// <param name="options">Placement, font size and colour, or null for <see cref="PdfTextStamp.Default"/>.</param>
+    /// <remarks>Every index and text is checked before any page changes, so a bad entry leaves the document as it
+    /// was. See <see cref="StampText(int, string, PdfTextStamp?)"/> for how a stamp is drawn.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">An index is not a page of the document, or an option is out of
+    /// range.</exception>
+    /// <exception cref="ArgumentException">A text holds a character the standard font cannot draw.</exception>
+    public void StampText(IEnumerable<int> pageIndices, Func<int, string> textForPage, PdfTextStamp? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(pageIndices);
+        ArgumentNullException.ThrowIfNull(textForPage);
+        options ??= PdfTextStamp.Default;
+        options.Validate();
+        var pages = Pages;
+        var work = new List<(int Index, string Text)>();
+        foreach (int index in pageIndices)
+        {
+            PdfPageTree.Check([index], pages.Count);
+            string text = textForPage(index) ?? throw new ArgumentNullException(nameof(textForPage), "The text of a page is null.");
+            if (PdfHelvetica.FirstUndrawable(text) is char c)
+                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                    $"The standard font cannot draw '{c}' (U+{(int)c:X4}) in the stamp for page {index}."), nameof(textForPage));
+            if (text.Length > 0)
+                work.Add((index, text));
+        }
+        foreach (var (index, text) in work)
+            PdfPageStamper.Stamp(this, pages[index], PdfPageTree.Info(this, index, pages[index]), PdfHelvetica.EncodeAll(text),
+                PdfHelvetica.Measure(text, options.FontSize), options);
     }
 
     /// <summary>Writes the document as a complete PDF file to <paramref name="destination"/>, from its current
