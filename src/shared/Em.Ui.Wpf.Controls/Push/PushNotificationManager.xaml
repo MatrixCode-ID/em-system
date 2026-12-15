@@ -469,7 +469,7 @@
                   <TabItem Style="{StaticResource materialTabItemStyle}">
                      <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
-                           <TextBlock Text="Devices" VerticalAlignment="Center" />
+                           <TextBlock Text="Devices" Style="{StaticResource tabHeaderTextStyle}" />
                            <Border Style="{StaticResource pushTabBadgeStyle}">
                               <TextBlock Text="{Binding DeviceBadgeText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                            </Border>
@@ -511,7 +511,7 @@
                   <TabItem Style="{StaticResource materialTabItemStyle}">
                      <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
-                           <TextBlock Text="Queue" VerticalAlignment="Center" />
+                           <TextBlock Text="Queue" Style="{StaticResource tabHeaderTextStyle}" />
                            <Border Style="{StaticResource pushTabBadgeStyle}">
                               <TextBlock Text="{Binding QueueBadgeText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                            </Border>

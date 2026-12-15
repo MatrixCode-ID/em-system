@@ -909,8 +909,10 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                            <Setter TargetName="indicator" Property="Visibility" Value="Visible" />
-                           <Setter Property="FontWeight" Value="SemiBold" />
-                           <Setter Property="Foreground"
+                           <!-- On the pill, not on the TabItem: the tab content inherits from
+                                the item and would take the weight and the accent with it. -->
+                           <Setter TargetName="stateLayer" Property="TextElement.FontWeight" Value="SemiBold" />
+                           <Setter TargetName="stateLayer" Property="TextElement.Foreground"
                                    Value="{DynamicResource themeAccentBrush}" />
                         </Trigger>
                      </ControlTemplate.Triggers>

@@ -59,11 +59,11 @@
                   </Trigger>
                   <Trigger Property="IsSelected" Value="True">
                      <Setter TargetName="indicator" Property="Visibility" Value="Visible" />
-                     <Setter Property="FontWeight" Value="SemiBold" />
-                     <!-- The accent goes on the strip that holds the caption, not on the TabItem:
-                          Foreground is inherited, and setting it on the item itself hands the
-                          accent to everything the selected tab contains - every caption, every
-                          row, every help line in the body below. -->
+                     <!-- The weight and the accent go on the strip that holds the caption, not
+                          on the TabItem: both are inherited, and setting them on the item
+                          itself hands them to everything the selected tab contains - every
+                          caption, every row, every help line in the body below. -->
+                     <Setter TargetName="stateLayer" Property="TextElement.FontWeight" Value="SemiBold" />
                      <Setter TargetName="stateLayer" Property="TextElement.Foreground"
                              Value="{DynamicResource themeAccentBrush}" />
                   </Trigger>
@@ -75,6 +75,19 @@
             </ControlTemplate>
          </Setter.Value>
       </Setter>
+   </Style>
+
+   <!-- The text of a tab header that is built from elements (an icon or a count beside the
+        caption). Such a header is a logical child of the TabItem and inherits from it, not from
+        the strip in the template, so its text follows the selection by itself. A header that is
+        a plain string needs no style. -->
+   <Style x:Key="tabHeaderTextStyle" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Style.Triggers>
+         <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
+            <Setter Property="FontWeight" Value="SemiBold" />
+         </DataTrigger>
+      </Style.Triggers>
    </Style>
 
    <Style x:Key="materialTabControlStyle" TargetType="TabControl">

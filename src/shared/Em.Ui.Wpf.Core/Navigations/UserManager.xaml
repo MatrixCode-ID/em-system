@@ -1147,7 +1147,7 @@
         the right edge. -->
    <TabControl Style="{StaticResource materialTabControlStyle}" Foreground="{DynamicResource themeWindowForegroundBrush}">
       <TabItem Foreground="{DynamicResource themeWindowForegroundBrush}">
-         <TabItem.Header><StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Users" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Users"/></StackPanel></TabItem.Header>
+         <TabItem.Header><StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Users" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Users" Style="{StaticResource tabHeaderTextStyle}"/></StackPanel></TabItem.Header>
    <Grid ClipToBounds="True">
       <Grid>
          <Grid.RowDefinitions>
@@ -1969,11 +1969,11 @@
    </Grid>
       </TabItem>
       <TabItem Foreground="{DynamicResource themeWindowForegroundBrush}">
-         <TabItem.Header><StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Robot" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Robots"/></StackPanel></TabItem.Header>
+         <TabItem.Header><StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_Robot" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Robots" Style="{StaticResource tabHeaderTextStyle}"/></StackPanel></TabItem.Header>
          <local:RobotManager x:Name="robotManager" />
       </TabItem>
       <TabItem Foreground="{DynamicResource themeWindowForegroundBrush}">
-         <TabItem.Header><StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_UserClock" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Sessions"/></StackPanel></TabItem.Header>
+         <TabItem.Header><StackPanel Orientation="Horizontal"><fa:FontAwesome Icon="Solid_UserClock" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Sessions" Style="{StaticResource tabHeaderTextStyle}"/></StackPanel></TabItem.Header>
          <local:UserSessionManager x:Name="sessionManager" />
       </TabItem>
    </TabControl>
