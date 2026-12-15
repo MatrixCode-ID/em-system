@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using Em.Editors;
 using Em.Ui.Wpf.Controls;
 
@@ -12,6 +13,24 @@ namespace Em.Ui.Wpf.Controls;
 public sealed class LookupEditor : ValueEditor
 {
     private const int PageSize = 100;
+    private const double NameWidth = 160;
+    private const double FieldWidth = 120;
+    private const double MinimumColumnWidth = 60;
+    private const double MaximumColumnWidth = 420;
+    // GridViewRowPresenter insets each cell text by 6 DIP on both sides; the row border adds 6 DIP on both sides.
+    private const double CellInset = 14;
+    private const double RowInset = 12;
+
+    /// <summary>Identifies the <see cref="AutoWidth"/> dependency property.</summary>
+    public static readonly DependencyProperty AutoWidthProperty = DependencyProperty.Register(
+        nameof(AutoWidth), typeof(bool), typeof(LookupEditor), new PropertyMetadata(true));
+
+    private static readonly string[] DefaultHeaders = ["Details"];
+    private IReadOnlyList<string>? _fieldHeaders;
+    private IReadOnlyList<string> _headers = [];
+    private GridView _view = null!;
+    private Border _card = null!;
+    private double[] _widths = [];
     private TextBox _input = null!;
     private TextBox _search = null!;
     private ListView _list = null!;
@@ -30,8 +49,27 @@ public sealed class LookupEditor : ValueEditor
     /// <summary>Creates a lookup editor with default lookup settings.</summary>
     public LookupEditor() : base(new LookupSettings()) { }
 
-    /// <summary>Gets the column headers for the option search fields shown in the popup.</summary>
-    public IReadOnlyList<string> FieldHeaders { get; init; } = ["Details"];
+    /// <summary>
+    /// Gets the column headers for the option search fields shown in the popup. An empty list shows the Name column only.
+    /// When it is not set, the popup shows a Details column only if an option has search fields or the options come from
+    /// <see cref="LookupSettings.AsyncSource"/>.
+    /// </summary>
+    public IReadOnlyList<string> FieldHeaders
+    {
+        get => _fieldHeaders ?? DefaultHeaders;
+        init => _fieldHeaders = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>
+    /// Gets or sets whether the popup is as wide as its content, and at least as wide as the editor. Columns fit the
+    /// listed choices up to a limit, and the popup only grows while it is open. The default is true; false keeps fixed
+    /// column widths. A change applies the next time the popup opens.
+    /// </summary>
+    public bool AutoWidth
+    {
+        get => (bool)GetValue(AutoWidthProperty);
+        set => SetValue(AutoWidthProperty, value);
+    }
 
     /// <inheritdoc/>
     protected override FrameworkElement CreateEditor()
@@ -43,17 +81,19 @@ public sealed class LookupEditor : ValueEditor
         _search.SetResourceReference(BackgroundProperty, "MatrixGrid.Brush.SurfaceContainerLowest");
         _search.TextChanged += (_, _) => { if (_popup.IsOpen) StartSearch(0); };
 
-        var view = new GridView { ColumnHeaderContainerStyle = Material.Style("LookupHeader") };
-        view.Columns.Add(new GridViewColumn { Header = "Name", Width = 160, DisplayMemberBinding = new Binding(nameof(ChoiceRow.Label)) });
-        for (int index = 0; index < FieldHeaders.Count; index++)
-            view.Columns.Add(new GridViewColumn { Header = FieldHeaders[index], Width = 120, DisplayMemberBinding = new Binding($"Fields[{index}]") });
-        _list = new ListView { View = view, Height = 220, MinWidth = 320,
+        _headers = VisibleHeaders();
+        _view = new GridView { ColumnHeaderContainerStyle = Material.Style("LookupHeader") };
+        _view.Columns.Add(new GridViewColumn { Header = "Name", Width = NameWidth, DisplayMemberBinding = new Binding(nameof(ChoiceRow.Label)) });
+        for (int index = 0; index < _headers.Count; index++)
+            _view.Columns.Add(new GridViewColumn { Header = _headers[index], Width = FieldWidth, DisplayMemberBinding = new Binding($"Fields[{index}]") });
+        _list = new ListView { View = _view, Height = 220,
             BorderThickness = new Thickness(0), ItemContainerStyle = Material.Style("ListViewItem") };
         _list.SetResourceReference(ForegroundProperty, "MatrixGrid.Brush.OnSurface");
         _list.SetResourceReference(BackgroundProperty, "MatrixGrid.Brush.SurfaceContainerLowest");
         VirtualizingPanel.SetIsVirtualizing(_list, true);
         VirtualizingPanel.SetVirtualizationMode(_list, VirtualizationMode.Recycling);
         ScrollViewer.SetCanContentScroll(_list, true);
+        _list.SizeChanged += (_, e) => { if (e.WidthChanged) ApplyWidths(); };
         _list.MouseDoubleClick += (_, e) =>
         {
             if (ItemsControl.ContainerFromElement(_list, e.OriginalSource as DependencyObject) is ListViewItem)
@@ -81,6 +121,7 @@ public sealed class LookupEditor : ValueEditor
         body.PreviewKeyDown += OnPopupKey;
         var card = Material.Panel(body, "SurfaceContainer", 12, new Thickness(12));
         card.Margin = new Thickness(0, 0, 10, 10);
+        _card = card;
         _popup = new Popup { PlacementTarget = _input, StaysOpen = false, Child = card, AllowsTransparency = true };
         _popup.Opened += (_, _) =>
         {
@@ -170,9 +211,69 @@ public sealed class LookupEditor : ValueEditor
 
     private void TogglePopup()
     {
-        if (!Settings.IsReadOnly)
-            _popup.IsOpen = !_popup.IsOpen;
+        if (Settings.IsReadOnly)
+            return;
+        if (!_popup.IsOpen)
+            PrepareWidths();
+        _popup.IsOpen = !_popup.IsOpen;
     }
+
+    private IReadOnlyList<string> VisibleHeaders() =>
+        _fieldHeaders ?? (Options.AsyncSource is null && Options.Options.All(option => option.SearchFields.IsDefaultOrEmpty)
+            ? [] : DefaultHeaders);
+
+    private void PrepareWidths()
+    {
+        _widths = [];
+        if (!AutoWidth)
+        {
+            _card.MinWidth = 0;
+            _list.MinWidth = 320;
+            for (int index = 0; index < _view.Columns.Count; index++)
+                _view.Columns[index].Width = index == 0 ? NameWidth : FieldWidth;
+            return;
+        }
+        _card.MinWidth = ActualWidth;
+        _widths = new double[_view.Columns.Count];
+        // In-memory options are measured before the popup opens, so it does not change size when the first page arrives.
+        FitWidths(Options.AsyncSource is null
+            ? [.. Options.Options.Take(PageSize).Select(option => new ChoiceRow(option, _headers.Count))] : []);
+    }
+
+    private void FitWidths(IReadOnlyList<ChoiceRow> rows)
+    {
+        if (_widths.Length == 0)
+            return;
+        for (int index = 0; index < _widths.Length; index++)
+        {
+            int field = index - 1;
+            double width = TextWidth(field < 0 ? "Name" : _headers[field], FontWeights.Medium);
+            foreach (var row in rows)
+                width = Math.Max(width, TextWidth(field < 0 ? row.Label : row.Fields[field], FontWeights.Normal));
+            width = Math.Clamp(Math.Ceiling(width) + CellInset, MinimumColumnWidth, MaximumColumnWidth);
+            _widths[index] = Math.Max(_widths[index], width);
+        }
+        _list.MinWidth = _widths.Sum() + ListInset;
+        ApplyWidths();
+    }
+
+    // The last column takes the space left when the editor or the action row is wider than the columns.
+    private void ApplyWidths()
+    {
+        if (_widths.Length == 0)
+            return;
+        double spare = Math.Max(0, Math.Max(_list.ActualWidth, _list.MinWidth) - ListInset - _widths.Sum());
+        for (int index = 0; index < _widths.Length; index++)
+            _view.Columns[index].Width = _widths[index] + (index == _widths.Length - 1 ? spare : 0);
+    }
+
+    private static double ListInset => RowInset + SystemParameters.VerticalScrollBarWidth + 4;
+
+    // The popup rows use the Material control font, not the font of the editor field.
+    private double TextWidth(string text, FontWeight weight) =>
+        string.IsNullOrEmpty(text) ? 0 : new FormattedText(text, Settings.Culture, FlowDirection,
+            new Typeface(System.Windows.Documents.TextElement.GetFontFamily(_card), FontStyles.Normal, weight, FontStretches.Normal),
+            14, Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip).WidthIncludingTrailingWhitespace;
 
     private async void StartSearch(int offset)
     {
@@ -191,7 +292,9 @@ public sealed class LookupEditor : ValueEditor
             if (!ReferenceEquals(_request, source))
                 return;
             _offset = offset;
-            _list.ItemsSource = rows.Take(PageSize).Select(option => new ChoiceRow(option, FieldHeaders.Count)).ToArray();
+            var choices = rows.Take(PageSize).Select(option => new ChoiceRow(option, _headers.Count)).ToArray();
+            FitWidths(choices);
+            _list.ItemsSource = choices;
             _status.Text = rows.Count == 0 ? "No results" : $"{offset + 1}–{offset + Math.Min(PageSize, rows.Count)}";
             _previous.IsEnabled = offset > 0;
             _next.IsEnabled = rows.Count > PageSize;

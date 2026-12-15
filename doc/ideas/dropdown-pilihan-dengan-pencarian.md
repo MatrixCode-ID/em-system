@@ -1,7 +1,7 @@
 # Dropdown pilihan dengan pencarian (bukan untuk data)
 
 - Tanggal: 2026-12-04
-- Status: diskusi
+- Status: jadi plan (2026-12-16): [search-combo-box](../../plan/unexecuted/search-combo-box.md)
 
 ## Latar
 
@@ -33,7 +33,10 @@ item dari daftar UI (font, tema, ikon, unit, bahasa), bukan record database.
 - Bukan pengganti `LookupEditor`/`ComboEditor` untuk data dan editor grid.
 - `ComposerFontPicker` dipakai sementara sampai control bersama ada, lalu diganti.
 
-## Pertanyaan terbuka
+- 2026-12-16 (pengguna): dibuat langsung di em-system untuk WPF dan MAUI; mendukung grup yang bisa dibuka/ditutup,
+  nilai di luar daftar, dan tombol hapus pilihan. Cakupannya control saja, `ComposerFontPicker` belum diganti.
+
+## Pertanyaan terbuka (terjawab 2026-12-16, lihat keputusan di atas)
 
 - Nama control dan lokasinya: `Em.Ui.Wpf.Controls` (engine WPF) atau ikut
   MatrixGrid (master control dokumen, disinkron)?

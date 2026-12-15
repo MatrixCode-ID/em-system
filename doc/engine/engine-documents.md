@@ -342,6 +342,18 @@ editor.SaveRequested += async (_, args) =>
 };
 ```
 
+### Lookup editor {#lookup-editor}
+
+`LookupEditor` picks one option from a searchable popup. The popup always has a Name column (`EditorOption.Label`);
+the search fields of the options are extra columns.
+
+- `FieldHeaders` names the extra columns. An empty list shows the Name column only. When it is not set, one Details
+  column appears only if an option has `SearchFields` or the options come from `LookupSettings.AsyncSource`, whose
+  fields are not known in advance. It is init-only, so an editor with its own headers is created in code.
+- `AutoWidth` (default true) makes the popup at least as wide as the editor and fits each column to the listed choices,
+  up to 420 DIP per column. The last column takes the spare space, and the popup only grows while it is open. False keeps
+  the fixed widths: 160 DIP for Name and 120 DIP for each extra column.
+
 ### HTML editor {#html-editor}
 
 `HtmlEditor` is a multiline WYSIWYG editor for an HTML fragment, for HTML fields of reports (DevExpress XtraReport, Crystal
