@@ -226,7 +226,7 @@ scale). Light frames are at y = 0 and Dark frames 1180 px below. Sample data is 
 ## Matrix Drop Down (2026-12-16)
 
 **Status: approved and implemented (2026-12-16).** High-fidelity mockup of the `MatrixDropDown` control, the reference
-for the [matrix-drop-down plan](../../plan/executed/matrix-drop-down.md). Not compared with the running control yet. Sizes, colours and fonts come
+for the [matrix-drop-down plan](../../plan/executed/matrix-drop-down.md). Compared with the running control on WPF and on an Android emulator, Light and Dark, on 2026-12-16. Sizes, colours and fonts come
 from the shared styles of each platform; no density scale is applied. Sample data is fictitious.
 
 - **WPF** (page `10`): the field is `fieldComboStyle` (42 high, 13 px), the popup `fieldPopupBorderStyle`, the search box

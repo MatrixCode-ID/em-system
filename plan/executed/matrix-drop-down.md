@@ -214,7 +214,35 @@ mereferensikan FontAwesome6, sama dengan run 6 Desember 2026. Tidak diperbaiki d
 - Font: aturan salinan font di `CLAUDE.md` dan catatan lisensi Open Sans serta Font Awesome di `THIRD-PARTY-NOTICES.md`
   (permintaan pengguna selama pembuatan mockup).
 
+### Uji render dan interaksi (2026-12-16, atas permintaan pengguna)
+
+| Action | Run | Hasil |
+| --- | --- | --- |
+| `render-matrix-drop-down` (action baru) | `20261216-072502-render-matrix-drop-down-3ffa` | 55 pemeriksaan lulus: render terang/gelap, keyboard, fokus, mouse, virtualisasi, UI scale 100% dan 150%, tanpa binding error |
+| `install-matrix-drop-down-maui` (action baru) | `20261216-074142-install-matrix-drop-down-maui-cbee` | Aplikasi uji di emulator Android API 36; interaksi dijalankan lewat `adb`, tanpa crash |
+| `test-matrix-drop-down` | `20261216-074340-test-matrix-drop-down-d1d9` | Lulus setelah perbaikan |
+| `build-wpf-solution`, `build-maui-solution` | `20261216-074357-…-63f3`, `20261216-074408-…-8698` | Lulus, 0 error |
+
+Tampilan WPF dan MAUI cocok dengan mockup di Light dan Dark. Di Android diperiksa: pilihan tunggal dan ganda, grup, cari
+dengan keyboard layar, nilai bebas, hasil kosong, template item, 5.000 baris dengan gulir ke pilihan, ×, panah, Back, tap area
+gelap, tombol Close, rotasi, pindah layar saat panel terbuka, buka-tutup cepat, read-only, dan error.
+
+Ditemukan dan diperbaiki:
+
+- WPF: klik di luar atau klik kedua pada field tidak selalu menutup popup. Field membuka popup saat mouse masih ditekan,
+  sehingga popup tidak memegang mouse; sekarang dibuka saat mouse dilepas.
+- WPF: Space pada Collapse all/Expand all menutup popup bila kursor berada di luar popup. Space sekarang dijalankan tanpa
+  meminjam mouse.
+- WPF: popup bergeser 8 ke kiri dari field.
+- MAUI: panel langsung menutup setelah dibuka. Android memasang ulang halaman di belakang overlay dan melaporkannya sebagai
+  `Unloaded`; control kini memeriksa apakah ia benar-benar lepas dari layar.
+- MAUI: garis bawah bawaan Android di kotak cari, tinggi kotak cari yang berubah saat × muncul, dan keyboard layar yang tetap
+  terbuka setelah Done.
+
+Harness: `..\.artefacts\em-system\scripts\matrix-drop-down-render` dan `..\.artefacts\em-system\scripts\matrix-drop-down-maui`.
+Harness WPF memakai mouse dan keyboard sungguhan, jadi PC jangan dipakai selama berjalan.
+
 ### Belum diverifikasi
 
-- WPF: render terang/gelap termasuk disabled, kesesuaian dengan mockup, mouse, fokus dan keyboard di popup, UI scale.
-- MAUI: tampilan, sentuhan, keyboard layar, tombol Back, gulir ke pilihan, TalkBack, dan animasi di perangkat Android.
+- WPF: tampilan field disabled hanya dilihat pada render, dan pembaca layar belum dicoba.
+- MAUI: TalkBack, kelancaran animasi di perangkat fisik, dan halaman modal untuk pemakaian di luar shell.

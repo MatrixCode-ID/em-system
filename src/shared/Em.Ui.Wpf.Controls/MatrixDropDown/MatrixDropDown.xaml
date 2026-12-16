@@ -152,7 +152,9 @@
    </UserControl.Resources>
 
    <Grid x:Name="Field">
-      <ToggleButton x:Name="Toggle" Style="{StaticResource fieldComboToggleStyle}" ClickMode="Press"
+      <!-- Opens on release: a pressed button holds the mouse, and a popup opened meanwhile would not get it and so would not
+           notice a click outside. -->
+      <ToggleButton x:Name="Toggle" Style="{StaticResource fieldComboToggleStyle}" ClickMode="Release"
                     Foreground="{DynamicResource themeWindowForegroundBrush}" AutomationProperties.Name="Open"
                     IsChecked="{Binding IsOpen, ElementName=DropDown, Mode=OneWay}" Click="OnToggleClick"
                     IsHitTestVisible="{Binding IsOpen, ElementName=DropDown, Converter={StaticResource invert}}"/>
@@ -172,8 +174,7 @@
          <fa:FontAwesome Icon="Solid_Xmark" FontSize="11" Opacity="0.6"/>
       </Button>
 
-      <!-- The popup border keeps 8 around itself for its shadow, so it is moved back by 8 to line up with the field. -->
-      <Popup x:Name="DropDown" PlacementTarget="{Binding ElementName=Field}" Placement="Bottom" VerticalOffset="4" HorizontalOffset="-8"
+      <Popup x:Name="DropDown" PlacementTarget="{Binding ElementName=Field}" Placement="Bottom" VerticalOffset="4"
              StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Opened="OnPopupOpened" Closed="OnPopupClosed">
          <Border x:Name="PopupBorder" Style="{StaticResource fieldPopupBorderStyle}" PreviewKeyDown="OnPopupKey" PreviewTextInput="OnPopupText"
                  TextElement.FontSize="13" TextElement.Foreground="{DynamicResource themeWindowForegroundBrush}"
@@ -189,7 +190,7 @@
                               TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey"/>
                   </Grid>
                </Border>
-               <StackPanel x:Name="GroupTools" DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Right"
+               <StackPanel x:Name="GroupTools" PreviewKeyDown="OnGroupToolKey" DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Right"
                            Margin="0,0,7,2" Visibility="Collapsed">
                   <Button x:Name="CollapseAllButton" Style="{StaticResource groupToolButtonStyle}" Margin="0,0,4,0"
                           ToolTip="Collapse all" AutomationProperties.Name="Collapse all" Click="OnCollapseAll">

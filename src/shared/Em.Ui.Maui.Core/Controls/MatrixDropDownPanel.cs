@@ -33,12 +33,19 @@ internal sealed class MatrixDropDownPanel : ContentView
       AutomationProperties.SetIsInAccessibleTree(glass, false);
       _search = new Entry { Placeholder = searchPlaceholder, ReturnType = ReturnType.Done, IsSpellCheckEnabled = false, IsTextPredictionEnabled = false, VerticalOptions = LayoutOptions.Center };
       SemanticProperties.SetDescription(_search, string.IsNullOrWhiteSpace(searchPlaceholder) ? "Search" : searchPlaceholder);
+#if ANDROID
+      // The rounded search field has its own outline, so the line Android draws under the text goes.
+      _search.HandlerChanged += (_, _) => {
+         if (_search.Handler?.PlatformView is Android.Widget.EditText edit) edit.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent);
+      };
+#endif
       _search.TextChanged += (_, e) => _list.SearchText = e.NewTextValue ?? "";
       _search.Completed += (_, _) => { if (_list.DefaultRow is { } row) Choose(row); };
       Named(_clearSearch, "Clear search").Clicked += (_, _) => { _search.Text = ""; _search.Focus(); };
       var searchRow = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 8 };
       searchRow.Add(glass, 0); searchRow.Add(_search, 1); searchRow.Add(_clearSearch, 2);
-      _searchField = new Border { Content = searchRow, Margin = new Thickness(16, 4, 16, 8) };
+      // As tall as the clear button with the outline, so the list does not move when the button appears.
+      _searchField = new Border { Content = searchRow, Margin = new Thickness(16, 4, 16, 8), MinimumHeightRequest = 50 };
       _searchField.SetDynamicResource(StyleProperty, "searchFieldStyle");
 
       Named(_collapseAll, "Collapse all").Clicked += (_, _) => _list.CollapseAll();
@@ -76,9 +83,11 @@ internal sealed class MatrixDropDownPanel : ContentView
 
    /// <summary>Lets go of the list, which belongs to the field and lives on.</summary>
    public void Release() {
+      // Done on the keyboard closes the panel but not the keyboard itself.
+      if (_search.IsSoftInputShowing()) _ = _search.HideSoftInputAsync(CancellationToken.None);
       _list.Updated -= OnUpdated;
       // The rows stay until the closing animation has taken the panel off the screen.
-      if (IsLoaded) Unloaded += (_, _) => _rows.ItemsSource = null;
+      if (IsLoaded) Unloaded += (_, _) => { if (!IsLoaded) _rows.ItemsSource = null; };
       else _rows.ItemsSource = null;
    }
 

@@ -339,11 +339,23 @@ public partial class MatrixDropDown : UserControl
 
    private void OnSearchChanged(object sender, TextChangedEventArgs e) => _list.SearchText = Search.Text;
 
-   private void OnCollapseAll(object sender, RoutedEventArgs e) { _list.CollapseAll(); KeepPopupFocus(ExpandAllButton); }
-   private void OnExpandAll(object sender, RoutedEventArgs e) { _list.ExpandAll(); KeepPopupFocus(CollapseAllButton); }
+   private void OnCollapseAll(object sender, RoutedEventArgs e) => CollapseAll();
+   private void OnExpandAll(object sender, RoutedEventArgs e) => ExpandAll();
 
    // The pressed button has nothing left to do and is disabled; its counterpart takes the focus over.
-   private static void KeepPopupFocus(Button next) => next.Focus();
+   private void CollapseAll() { _list.CollapseAll(); ExpandAllButton.Focus(); }
+   private void ExpandAll() { _list.ExpandAll(); CollapseAllButton.Focus(); }
+
+   // A button takes the mouse from the popup while Space is down. When it lets go with the pointer outside, the popup
+   // sees a click outside and closes. So Space runs the command right here, without the button.
+   private void OnGroupToolKey(object sender, KeyEventArgs e) {
+      if (e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None) return;
+      e.Handled = true;
+      // The focus has moved to the counterpart by now; a held key must not switch back and forth.
+      if (e.IsRepeat) return;
+      if (CollapseAllButton.IsKeyboardFocused) CollapseAll();
+      else if (ExpandAllButton.IsKeyboardFocused) ExpandAll();
+   }
 
    private void OnPopupKey(object sender, KeyEventArgs e) {
       var key = e.Key == Key.System ? e.SystemKey : e.Key;

@@ -121,7 +121,8 @@ public sealed class MatrixDropDown : ContentView
       _clear.Clicked += (_, _) => _list.Clear();
       _open.Focused += (_, _) => Update(); _open.Unfocused += (_, _) => Update();
       Loaded += (_, _) => ApplyOpen();
-      Unloaded += (_, _) => IsDropDownOpen = false;
+      // Android takes a page off the window and puts it back when a layer opens above it, and reports that as unloaded too.
+      Unloaded += (_, _) => { if (!IsLoaded) IsDropDownOpen = false; };
       Update();
    }
 

@@ -395,6 +395,13 @@ bagian lanjutan dan busy. Source harness/log/gambar berada di
 `../.artefacts/em-system/scripts/release-settings-review/out/`; runner PowerShell
 tersimpan di action RunBay `review-release-settings` dan `render-release-settings`.
 
+## Emulator Android dinyalakan lewat RunBay (keputusan pengguna 2026-12-16)
+
+Untuk tes yang memakai emulator Android, nyalakan emulator **lebih dulu** lewat app **Android Emulator** di RunBay, jangan
+lewat build atau run project. Bila sudah ada perangkat online (`adb devices`), pakai perangkat itu. Build project hanya
+membangun APK; pemasangannya lewat action RunBay ke perangkat yang sudah online. Jangan mematikan emulator yang dinyalakan
+pengguna, dan hapus aplikasi uji dari perangkat setelah selesai.
+
 ## Tes lewat RunBay (keputusan pengguna 2026-10-25)
 
 Keputusan lanjutan pengguna 2026-10-26: selalu gunakan RunBay untuk build, run,
