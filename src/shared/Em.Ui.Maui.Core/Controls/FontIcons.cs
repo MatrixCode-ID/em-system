@@ -160,6 +160,12 @@
       public const string Thumbtack = "\uf08d";
       /// <summary>An upward disclosure mark for an expanded group.</summary>
       public const string ChevronUp = "\uf077";
+      /// <summary>Two upward marks, closing every group.</summary>
+      public const string AnglesUp = "\uf102";
+      /// <summary>Two downward marks, opening every group.</summary>
+      public const string AnglesDown = "\uf103";
+      /// <summary>A plus, adding something new.</summary>
+      public const string Plus = "\u002b";
       /// <summary>Layers marking a group of destinations.</summary>
       public const string LayerGroup = "\uf5fd";
       /// <summary>A filter action.</summary>

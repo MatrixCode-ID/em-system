@@ -6,7 +6,7 @@ using Em.Ui.Maui.Shared;
 namespace Em.Ui.Maui.Navigations
 {
    /// <summary>The exclusive modal layer displayed by the shell.</summary>
-   public enum ShellOverlay { None, Account, Tasks }
+   public enum ShellOverlay { None, Account, Tasks, Choices }
 
    /// <summary>Adaptive single-page host with one modal overlay and a shared task cache.</summary>
    public partial class SpaNavigationHost : ContentPage
@@ -15,7 +15,9 @@ namespace Em.Ui.Maui.Navigations
       private Window? _window;
       private bool _detached;
       private VisualElement? _opener;
-      private readonly Controls.MotionPolicy _taskMotion = new(), _bodyMotion = new(), _scrimMotion = new();
+      private readonly Controls.MotionPolicy _taskMotion = new(), _bodyMotion = new(), _scrimMotion = new(), _choicesMotion = new();
+      private VisualElement? _choicesOpener;
+      private Action? _choicesClosed;
       private NavigationEntry? _presentedEntry;
       private bool _presentedCatalogue;
 #if ANDROID
@@ -75,6 +77,35 @@ namespace Em.Ui.Maui.Navigations
          var width = Math.Max(0, Width);
          TasksPanel.WidthRequest = width < 600 ? width : Math.Min(400, width);
          AccountPanelView.WidthRequest = Math.Min(400, Math.Max(0, width - 48));
+         ChoicesHost.WidthRequest = Math.Min(640, width);
+         ChoicesHost.HeightRequest = Math.Max(0, Height) * .85;
+      }
+
+      /// <summary>Shows the options of a drop-down as the modal layer of the shell.</summary>
+      /// <param name="panel">The options.</param>
+      /// <param name="opener">Receives the focus again after closing.</param>
+      /// <param name="closed">Called once when the layer closes, whatever closes it: Back, the scrim, another screen or account.</param>
+      internal void ShowChoices(View panel, VisualElement opener, Action closed) {
+         if (Vm.Overlay == ShellOverlay.Choices) Vm.Overlay = ShellOverlay.None;
+         _choicesOpener = opener; _choicesClosed = closed;
+         ChoicesHost.Content = panel;
+         Vm.Overlay = ShellOverlay.Choices;
+      }
+
+      /// <summary>Closes the options when they are still the ones on screen.</summary>
+      /// <param name="panel">The options passed to <see cref="ShowChoices"/>.</param>
+      internal void CloseChoices(View panel) {
+         if (Vm.Overlay == ShellOverlay.Choices && ReferenceEquals(ChoicesHost.Content, panel)) Vm.Overlay = ShellOverlay.None;
+      }
+
+      private async Task ApplyChoicesAsync(bool open) {
+         if (!open) {
+            var closed = _choicesClosed;
+            _choicesClosed = null; _choicesOpener = null;
+            closed?.Invoke();
+         }
+         await _choicesMotion.SetRaisedAsync(ChoicesHost, open, Math.Max(0, ChoicesHost.HeightRequest));
+         if (Vm.Overlay != ShellOverlay.Choices) ChoicesHost.Content = null;
       }
       private void CloseRequested(object? sender, EventArgs e) => Vm.Overlay = ShellOverlay.None;
       private void OnWindowResumed(object? sender, EventArgs e) { _hubTimer.Start(); _ = Vm.EmApp?.RefreshHubTasksAsync(); }
@@ -96,6 +127,7 @@ namespace Em.Ui.Maui.Navigations
       internal void Detach() {
          _detached = true; Vm.Overlay = ShellOverlay.None;
          ResetMotion();
+         _ = ApplyChoicesAsync(false);
          var app = Vm.EmApp!;
          app.ActiveUserChanged -= OnAccountChanged; app.ActiveConnectionChanged -= OnAccountChanged;
          app.ThemeChanged -= OnThemeChanged; app.SessionEnded -= OnSessionEnded; app.HubTasksChanged -= OnHubTasksChanged;
@@ -133,6 +165,7 @@ namespace Em.Ui.Maui.Navigations
       }
       private void ResetMotion() {
          AccountPanelView.StopMotion(); _taskMotion.Cancel(TasksPanel); TasksPanel.IsVisible = false;
+         _choicesMotion.Cancel(ChoicesHost); ChoicesHost.IsVisible = false;
          _scrimMotion.Cancel(Scrim); Scrim.IsVisible = false; Scrim.InputTransparent = true; Scrim.Opacity = 0;
          _bodyMotion.Cancel(BodyHost); BodyHost.TranslationX = 0; BodyHost.TranslationY = 0; BodyHost.Opacity = 1;
          MainContent.InputTransparent = false;
@@ -150,13 +183,15 @@ namespace Em.Ui.Maui.Navigations
          var overlay = Vm.Overlay;
          var open = overlay != ShellOverlay.None;
          if (open && BodyHost.Content is DefaultHomeControl home) home.Vm.CloseMenuCommand();
-         if (open) _opener = overlay == ShellOverlay.Tasks ? TasksButton.FocusTarget : AccountButton;
+         if (open) _opener = overlay switch { ShellOverlay.Tasks => TasksButton.FocusTarget, ShellOverlay.Choices => _choicesOpener, _ => AccountButton };
          // Logical input/focus state changes immediately; motion only affects presentation.
          SetSurfaceAccess(AccountPanelView, overlay == ShellOverlay.Account);
          SetSurfaceAccess(TasksPanel, overlay == ShellOverlay.Tasks);
+         SetSurfaceAccess(ChoicesHost, overlay == ShellOverlay.Choices);
          _ = AccountPanelView.AnimateAsync(overlay == ShellOverlay.Account, Vm.Navigation);
          _ = _taskMotion.SetOpenAsync(TasksPanel, overlay == ShellOverlay.Tasks, Math.Max(0, TasksPanel.WidthRequest));
          TasksPanel.Vm.IsActive = overlay == ShellOverlay.Tasks;
+         _ = ApplyChoicesAsync(overlay == ShellOverlay.Choices);
          Scrim.IsVisible = open; Scrim.InputTransparent = !open;
          if (open) _ = _scrimMotion.EnterAsync(Scrim, 0, .4);
          else { _scrimMotion.Cancel(Scrim); Scrim.Opacity = 0; }
@@ -169,7 +204,7 @@ namespace Em.Ui.Maui.Navigations
 #endif
          if (overlay == ShellOverlay.Account) { AccountPanelView.FindByName<Controls.IconButton>("CloseButton")?.Focus(); }
          else if (overlay == ShellOverlay.Tasks) { TasksPanel.Vm.Update(); TasksPanel.FocusFirst(); _ = Vm.EmApp?.RefreshHubTasksAsync(); }
-         else { _opener?.Focus(); _opener = null; }
+         else if (!open) { _opener?.Focus(); _opener = null; }
       }
       protected override bool OnBackButtonPressed() {
          if (Vm.Overlay != ShellOverlay.None) { Vm.Overlay = ShellOverlay.None; return true; }

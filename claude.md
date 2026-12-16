@@ -1,5 +1,20 @@
 # CLAUDE.md
 
+## Font tidak standar wajib ada salinannya di repo (keputusan pengguna 2026-12-16)
+
+Berlaku untuk Claude Code dan Codex, untuk desain/mockup, kode, dokumen, maupun aset. Bila agent memakai font yang
+tidak standar (bukan bawaan Windows, mis. Open Sans, Roboto, Inter, Font Awesome), **salinan berkas font itu wajib ada di
+repo** yang memakainya, dalam pekerjaan yang sama. Alasannya: berkas harus tampil sama di mesin lain.
+
+- Cek dulu apakah font itu sudah ada di repo. Bila ada, pakai berkas dan **versi yang itu**, jangan menyalin dobel atau
+  memakai versi lain dari internet atau dari aplikasi desain. Yang sudah ada: Open Sans di
+  `src/frontend/Em.Ui.Maui/Resources/Fonts/`, Font Awesome 7 Free di `src/shared/Em.Ui.Maui.Core/Resources/Fonts/`.
+- Bila belum ada, salin berkasnya ke folder font pemakainya; untuk desain ke `doc/design/_fonts/<nama-font>/`.
+- Repo ini publik: hanya font yang lisensinya mengizinkan distribusi ulang (OFL, Apache-2.0, dan sejenisnya), dan
+  lisensinya dicatat di `THIRD-PARTY-NOTICES.md`. Font tanpa izin itu tidak boleh dipakai maupun disalin; beri tahu pengguna.
+- Font bawaan Windows (Segoe UI, Calibri, Consolas, dan sejenisnya) tidak disalin.
+- Catat font, versi, dan path salinannya di README desain atau dokumen terkait.
+
 ## UI engine tidak mengganti skala Material Design (keputusan pengguna 2026-12-09)
 
 Saat membuat atau mengubah UI di engine (layar, dialog, control), **jangan mengganti skala/densitas

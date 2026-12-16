@@ -23,7 +23,7 @@ namespace Em.Ui.Wpf.Controls.Tests
          var references = typeof(MatrixGrid).Assembly.GetReferencedAssemblies().Select(name => name.Name!).ToArray();
          Assert.All(references, name => Assert.True(
             name.StartsWith("System", StringComparison.Ordinal) || name.StartsWith("Presentation", StringComparison.Ordinal)
-            || name is "WindowsBase" or "ReachFramework" or "netstandard" || name.StartsWith("Em.", StringComparison.Ordinal)
+            || name is "WindowsBase" or "ReachFramework" or "netstandard" or "UIAutomationProvider" or "UIAutomationTypes" || name.StartsWith("Em.", StringComparison.Ordinal)
             || name.StartsWith("Microsoft.Win32", StringComparison.Ordinal),
             $"Unexpected reference: {name}"));
       }

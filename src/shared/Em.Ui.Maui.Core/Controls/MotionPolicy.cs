@@ -36,6 +36,20 @@ public sealed class MotionPolicy
       else await view.TranslateToAsync(open ? 0 : width, 0, open ? 220u : 160u, open ? Easing.CubicOut : Easing.CubicIn);
       if (generation == _generation) { view.TranslationX = open ? 0 : width; view.IsVisible = open; }
    }
+   /// <summary>Opens or closes a surface that rises from the bottom edge; only the latest transition may change visibility.</summary>
+   /// <param name="view">The surface, placed at the bottom of its parent.</param>
+   /// <param name="open">Whether the surface is shown.</param>
+   /// <param name="height">The distance that takes the surface out of sight.</param>
+   public async Task SetRaisedAsync(VisualElement view, bool open, double height) {
+      Cancel(view); var generation = _generation;
+      view.InputTransparent = !open;
+      if (!open && !view.IsVisible) { view.TranslationY = height; return; }
+      if (open && !view.IsVisible) view.TranslationY = height;
+      if (open) view.IsVisible = true;
+      if (_reducedMotion()) view.TranslationY = open ? 0 : height;
+      else await view.TranslateToAsync(0, open ? 0 : height, open ? 220u : 160u, open ? Easing.CubicOut : Easing.CubicIn);
+      if (generation == _generation) { view.TranslationY = open ? 0 : height; view.IsVisible = open; }
+   }
    /// <summary>Reveals mounted content without delaying navigation or retaining the outgoing view.</summary>
    public async Task EnterAsync(VisualElement view, double offset = 12, double opacity = 1) {
       Cancel(view); var generation = _generation;

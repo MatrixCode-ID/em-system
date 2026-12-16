@@ -15,6 +15,12 @@ another project keep their `Ported from ...` header. Both are packed with `EmSys
   `hinted/ttf/NotoSans/NotoSans-Regular.ttf`, SHA-256
   `b85c38ecea8a7cfb39c24e395a4007474fa5a4fc864f6ee33309eb4948d232d5`. Embedded in `Em.Libs` for document layout and
   PDF output, and in `Em.Ui.Wpf.Controls` for on-screen rendering.
+- **Open Sans Regular and Semibold**, version 1.10, by Google (designed by Steve Matteson). Apache License 2.0 (license
+  text in `licenses/Roboto-Apache-2.0.txt`). The font files are unchanged. Used by the `Em.Ui.Maui` host and the MAUI
+  mockups in `doc/design`.
+- **Font Awesome 7 Free** (7.3.1; Solid, Regular and Brands), by Fonticons, Inc. The font files are licensed under the SIL
+  Open Font License 1.1 (license text in `licenses/NotoSans-OFL-1.1.txt`) and the icons under CC BY 4.0. Used by
+  `Em.Ui.Maui.Core` and the mockups in `doc/design`.
 
 ## Document engine and the spreadsheet and word-processing editors
 

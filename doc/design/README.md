@@ -8,6 +8,7 @@ in this folder; screens of engine-owned modules sit at the top level as `<Subjec
 | `_BASELINE/em-wpf.figcraft` | **Em WPF Baseline**: assets (page `00 Assets`), `Em Palette` variables (Light/Dark), Main Window, Login, Context Menu, Buttons & Toolbar |
 | `BusinessModuleManager.figcraft` | **Business Module Manager**: drawer navigation, Tenants, Departments, Positions (with Copy from tenant), Employees, Employee Editor (with Attachments), Attendance (page `30 Attendance`), Products (page `40 Products`) |
 | `PushNotificationManager.figcraft` | **Push Notification Manager** (page `10`): key status, service switch, device list, send to a device, a user or all devices, broadcast confirmation, not-configured state. **User Editor · Devices** tab (page `20`) with the Remove device confirmation |
+| `MatrixDropDown.figcraft` | **Matrix Drop Down** control: WPF closed and open states (page `10`), MAUI field and options panel (page `20`), Light/Dark |
 
 ## Baseline
 
@@ -221,3 +222,31 @@ scale). Light frames are at y = 0 and Dark frames 1180 px below. Sample data is 
   `Switch/Off`, `Field/Text`, `Field/ReadOnly`, `Field/Combo`, `Field/Search`.
 - The confirmations for Remove key and for deleting one device in the manager use the standard dialog and
   are not drawn.
+
+## Matrix Drop Down (2026-12-16)
+
+**Status: approved and implemented (2026-12-16).** High-fidelity mockup of the `MatrixDropDown` control, the reference
+for the [matrix-drop-down plan](../../plan/executed/matrix-drop-down.md). Not compared with the running control yet. Sizes, colours and fonts come
+from the shared styles of each platform; no density scale is applied. Sample data is fictitious.
+
+- **WPF** (page `10`): the field is `fieldComboStyle` (42 high, 13 px), the popup `fieldPopupBorderStyle`, the search box
+  `searchFieldStyle`, rows `listRowStyle` with 12 px side padding. New in this design: group rows 32 high (chevron right =
+  collapsed, down = expanded, item count on the right), grouped items indented to the group name, a 24x24 clear button
+  left of the chevron, and the accent `Use "<text>"` row. The popup starts at the left edge of the field, is at least as
+  wide as the field and grows with its content. Keyboard focus uses the accent outline of the open field.
+- **MAUI** (page `20`): the field follows `MaterialField` (label, 56 high outline, help, error). The options panel starts
+  15% below the top of the screen with 28 px top corners over a 40% scrim, and ends at the keyboard when it is open.
+  Groups use up (expanded) and down (collapsed) chevrons; the selected item uses `secondaryContainer` with a check mark.
+- **Group tools:** when the list has groups, Collapse all and Expand all sit right-aligned below the search box as icon
+  buttons without labels (WPF 24x24 `flatIconButtonStyle`, MAUI 48x48), each with a tooltip. A button is dimmed when it
+  has nothing to do. The tooltip is drawn with theme colours; the engine has no shared tooltip style yet.
+- **Checked items:** with multiple selection every item has a check box (WPF `checkBoxStyle`, MAUI the native check box)
+  instead of the selection bar or the filled row. The popup stays open, checks apply at once, and the field lists the
+  checked items separated by commas with an ellipsis when they do not fit. Group rows have no check box.
+- A read-only field shows its value without the chevron and the clear button.
+- **Limits:** motion, the pressed state, focus of the clear button and of list rows, right-to-left layout and large font
+  scales are not drawn. The "Preferences" screen, the status bar and the keyboard are context, not part of the control.
+- **Fonts:** WPF frames use Segoe UI, MAUI frames Open Sans 1.10 (`src/frontend/Em.Ui.Maui/Resources/Fonts/`, the files
+  the app ships), icons Font Awesome 7 Free (`src/shared/Em.Ui.Maui.Core/Resources/Fonts/`). FigCraft has its own Open
+  Sans 3.003 built in and reports "Saved with Version 1.10"; the layout is the same, so the notice can be dismissed. To
+  match the app exactly, load the repository files with `text.loadFont`, also when an icon shows "NO GLYPH".

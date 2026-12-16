@@ -46,5 +46,7 @@
   </BoxView>
   <local:AccountPanel x:Name="AccountPanelView" />
   <local:MyTasksPanel x:Name="TasksPanel" />
+  <!-- The options of an open MatrixDropDown rise from the bottom edge and stay above the keyboard. -->
+  <ContentView x:Name="ChoicesHost" IsVisible="False" InputTransparent="True" VerticalOptions="End" HorizontalOptions="Center" SafeAreaEdges="None,None,None,SoftInput" />
  </Grid>
 </ContentPage>

@@ -1,7 +1,7 @@
 # Dropdown pilihan dengan pencarian (bukan untuk data)
 
 - Tanggal: 2026-12-04
-- Status: jadi plan (2026-12-16): [search-combo-box](../../plan/unexecuted/search-combo-box.md)
+- Status: jadi plan, sudah dieksekusi (2026-12-16): [matrix-drop-down](../../plan/executed/matrix-drop-down.md)
 
 ## Latar
 
@@ -35,6 +35,8 @@ item dari daftar UI (font, tema, ikon, unit, bahasa), bukan record database.
 
 - 2026-12-16 (pengguna): dibuat langsung di em-system untuk WPF dan MAUI; mendukung grup yang bisa dibuka/ditutup,
   nilai di luar daftar, dan tombol hapus pilihan. Cakupannya control saja, `ComposerFontPicker` belum diganti.
+- 2026-12-16 (pengguna): nama control `MatrixDropDown`; setara ComboBox biasa, ditambah pilihan ganda dengan centang
+  (`SelectedItems`) dan tombol Collapse all/Expand all. Guide: `doc/engine/engine-matrix-drop-down.md`.
 
 ## Pertanyaan terbuka (terjawab 2026-12-16, lihat keputusan di atas)
 

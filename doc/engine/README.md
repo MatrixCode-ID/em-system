@@ -43,6 +43,7 @@ solutions, tests and NuGet packaging are covered in [Build and packaging](build.
 | [UI scale](engine-ui-scale.md) | Opt-in display zoom (70-150%) for every window: status bar chip, Ctrl+= / Ctrl+- / Ctrl+0, per-user storage |
 | [Tab strip](engine-tab-strip.md) | Reorderable panel tabs, optional leading content and cascading menu styles |
 | [Image composer](engine-image-composer.md) | Millimeter canvas, image layout, permanent crop, arrows, text and PNG export (EmSys.Ui.Wpf.Controls) |
+| [Matrix Drop Down](engine-matrix-drop-down.md) | `MatrixDropDown` for WPF and MAUI: a drop-down with search, groups, templates, check boxes and free text for lists in memory |
 | [QR codes](engine-qr-code.md) | `IQrCodeService` on server, WPF and MAUI, image helpers and the themed `QrCodeView` control |
 | [Document controls and engine](engine-documents.md) | `MatrixGrid`, `MatrixSheet`, `MatrixWriter`, value editors, print preview, PDF/XLSX/DOCX/CSV writers on the server, theme mapping and the MatrixGrid sync |
 

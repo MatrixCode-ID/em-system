@@ -1,6 +1,6 @@
-# Plan: SearchComboBox (dropdown dengan pencarian)
+# Plan: MatrixDropDown (dropdown dengan pencarian)
 
-Status: **belum dieksekusi**. Eksekusi ditahan pengguna 2026-12-16 untuk membuat mockup lebih dulu; menunggu persetujuan mockup.
+Status: **selesai dieksekusi 2026-12-16**; mockup disetujui pengguna pada hari yang sama. Uji GUI dan perangkat Android tertunda (bagian 7).
 Dibuat: 2026-12-16.
 Repo: `em-system`, branch `work-bench`.
 Asal: [ide dropdown pilihan dengan pencarian](../../doc/ideas/dropdown-pilihan-dengan-pencarian.md) (2026-12-04) dan
@@ -39,7 +39,7 @@ sejenisnya). Bentuknya ComboBox biasa dengan kotak cari di atas daftar. Dibuat u
 
 | # | Hal | Default |
 | --- | --- | --- |
-| 10 | Nama | `SearchComboBox` pada kedua platform. |
+| 10 | Nama | `MatrixDropDown` pada kedua platform (keputusan pengguna 2026-12-16, menggantikan `SearchComboBox`). |
 | 11 | Posisi pencarian | Kotak cari di atas popup. Field tertutup selalu menampilkan item terpilih. |
 | 12 | Pencocokan | Mengandung teks, tanpa membedakan huruf besar/kecil, spasi tepi diabaikan. Bisa diganti lewat `Filter`. |
 | 13 | Sumber data | `ItemsSource` di memori. Tidak ada sumber async. |
@@ -109,9 +109,9 @@ Aturan perilaku:
 
 ### Mockup UI
 
-High Fidelity Mockup: `doc/design/SearchComboBox.figcraft`, page `10 SearchComboBox · WPF` dan `20 SearchComboBox · MAUI`,
-Light/Dark. Status: menunggu review pengguna. Setelah disetujui, UI asli mengikutinya satu banding satu, termasuk ukuran
-dan teks; rincian dan batasnya di `doc/design/README.md` bagian Search Combo Box. Saat eksekusi, berkas dibaca dengan
+High Fidelity Mockup: `doc/design/MatrixDropDown.figcraft`, page `10 MatrixDropDown · WPF` dan `20 MatrixDropDown · MAUI`,
+Light/Dark. Status: disetujui pengguna 2026-12-16. UI asli mengikutinya satu banding satu, termasuk ukuran
+dan teks; rincian dan batasnya di `doc/design/README.md` bagian Matrix Drop Down. Saat eksekusi, berkas dibaca dengan
 `figcraft-cli` headless.
 
 ## 4. Pekerjaan
@@ -120,14 +120,14 @@ Tulis semua kode langkah 1 sampai 3 lebih dulu; build, tes, dan review sesudahny
 
 ### Langkah 1: logika bersama
 
-`src/shared/Em.Ui.Core/Ui.Core/SearchChoiceList.cs`, tanpa WPF/MAUI. Isinya pembacaan property path, pencocokan,
+`src/shared/Em.Ui.Core/Ui.Core/MatrixDropDownList.cs`, tanpa WPF/MAUI. Isinya pembacaan property path, pencocokan,
 penyusunan baris datar (baris grup, item, nilai bebas), keadaan buka/tutup grup (termasuk semua sekaligus), pilihan tunggal dan ganda, dan pencocokan `SelectedValue`/`SelectedValues`.
 Hasilnya satu daftar baris datar agar kedua platform tetap memakai virtualisasi.
 
 ### Langkah 2: WPF
 
-- Folder `src/shared/Em.Ui.Wpf.Controls/SearchComboBox/`, namespace `Em.Ui.Wpf.Controls`, sehingga tersedia sebagai
-  `emc:SearchComboBox`. Daftarkan berkasnya sebagai `owned` di `scripts/sync-matrixgrid/map.json`.
+- Folder `src/shared/Em.Ui.Wpf.Controls/MatrixDropDown/`, namespace `Em.Ui.Wpf.Controls`, sehingga tersedia sebagai
+  `emc:MatrixDropDown`. Daftarkan berkasnya sebagai `owned` di `scripts/sync-matrixgrid/map.json`.
 - Field memakai `fieldComboToggleStyle`, popup `fieldPopupBorderStyle`, kotak cari `searchFieldStyle` dan
   `searchBoxStyle`, daftar `surfaceListBoxStyle`. Rujukan bentuknya `ImageComposer/ComposerFontPicker.xaml`.
 - Lebar popup minimal selebar field dan melebar mengikuti isi sampai 480 DIP. Tinggi daftar maksimal 280 DIP.
@@ -142,7 +142,7 @@ Hasilnya satu daftar baris datar agar kedua platform tetap memakai virtualisasi.
 
 ### Langkah 3: MAUI
 
-- `src/shared/Em.Ui.Maui.Core/Controls/SearchComboBox.cs`, dengan label permanen, help, dan error seperti
+- `src/shared/Em.Ui.Maui.Core/Controls/MatrixDropDown.cs`, dengan label permanen, help, dan error seperti
   `MaterialField`.
 - Tap pada field membuka panel pilihan dari bawah di atas layar aktif: judul, kotak cari, `CollectionView` virtual, dan
   tombol tutup. Pakai mekanisme overlay/modal shell yang sudah ada dan `MotionPolicy`.
@@ -153,18 +153,18 @@ Hasilnya satu daftar baris datar agar kedua platform tetap memakai virtualisasi.
 
 ### Langkah 4: tes
 
-- `tests/Em.Ui.Core.Tests/SearchChoiceListTests.cs`: pencocokan, beberapa property, `Filter` pengganti, grup
+- `tests/Em.Ui.Core.Tests/MatrixDropDownListTests.cs`: pencocokan, beberapa property, `Filter` pengganti, grup
   (urutan, tutup, hasil cari, pemulihan), nilai bebas termasuk teks yang sama persis, `SelectedValue` sebelum data ada,
   perubahan koleksi, pilihan ganda (centang, lepas, urutan teks, item tersembunyi, `SelectedValues`), dan Collapse
   all/Expand all termasuk saat mencari.
-- `tests/Em.Ui.Wpf.Controls.Tests/SearchComboBoxTests.cs`, tanpa menampilkan window: XAML termuat, binding dua arah,
+- `tests/Em.Ui.Wpf.Controls.Tests/MatrixDropDownTests.cs`, tanpa menampilkan window: XAML termuat, binding dua arah,
   teks tampilan dari objek nyata, `SelectedItem` dan `CustomValue` saling mengosongkan, tombol ×, `SelectedItems` dua arah.
 - Build API tidak diperlukan. Jalankan build WPF, build MAUI, dan kedua project tes lewat RunBay app `em-system`.
 - Render dan interaksi GUI, serta uji di perangkat Android, menunggu konfirmasi pengguna dan dicatat tertunda.
 
 ### Langkah 5: dokumen
 
-- Guide `doc/engine/engine-search-combo-box.md` (Inggris) dengan contoh WPF dan MAUI, kapan memakai control ini atau
+- Guide `doc/engine/engine-matrix-drop-down.md` (Inggris) dengan contoh WPF dan MAUI, kapan memakai control ini atau
   `LookupEditor`, dan batasannya. Tautkan dari `doc/engine/README.md`.
 - Isi release note aktif yang belum dirilis untuk `EmSys.Ui.Core`, `EmSys.Ui.Wpf.Controls`, dan `EmSys.Ui.Maui.Core`.
 - Ubah status catatan ide, tulis laporan di akhir plan ini, lalu pindahkan plan ke `plan/executed/`.
@@ -179,3 +179,42 @@ perubahan `LookupEditor` dan `ComboEditor`. Tidak ada perubahan database.
 - Control tersedia di WPF dan MAUI dengan kontrak bagian 3.
 - Build WPF dan MAUI tanpa error, dan tes langkah 4 lulus.
 - Guide dan release note terisi, plan ditutup, hasil di-commit di `work-bench`.
+
+## 7. Laporan eksekusi (2026-12-16)
+
+Langkah 1 sampai 5 selesai. Baseline di-commit lebih dulu (`2e95cdd`). Tanpa push.
+
+### Hasil build dan tes (RunBay app `em-system`)
+
+| Action | Run | Hasil |
+| --- | --- | --- |
+| `build-wpf-solution` | `20261216-070410-build-wpf-solution-0c08` | Lulus, 0 error |
+| `build-maui-solution` | `20261216-070356-build-maui-solution-39c4` | Lulus, 0 error, 6 warning lama |
+| `test-matrix-drop-down` (action baru) | `20261216-070528-test-matrix-drop-down-8d92` | `Em.Ui.Core.Tests` 175/175, `MatrixDropDownTests` 12/12 |
+| `test-wpf-controls-no-desktop` | `20261216-070542-test-wpf-controls-no-desktop-a1f9` | 87 dari 88; satu gagal, sudah gagal sebelum plan ini |
+
+Kegagalan itu `DocumentsBoundaryTests.Documents_assembly_references_only_framework_and_engine_assemblies`: assembly kontrol
+mereferensikan FontAwesome6, sama dengan run 6 Desember 2026. Tidak diperbaiki di sini. Control baru juga menambah
+`UIAutomationProvider` dan `UIAutomationTypes` (bagian dari WPF); keduanya dimasukkan ke daftar framework di tes itu.
+
+### Pilihan di luar plan
+
+- Control tidak pernah melepas pilihan sendiri: item atau nilai yang tidak ada di `ItemsSource` tetap terpilih dengan
+  `SelectedIndex` -1 dan dicocokkan lagi, juga menurut nilai setelah data dimuat ulang.
+- `SelectedItems` yang bisa diubah diperbarui di tempat; daftar berukuran tetap diganti `ObservableCollection<object>`.
+  WPF menolak binding dua arah ke properti tanpa setter, jadi koleksi get-only perlu `Mode=OneWay` (dicatat di guide).
+- Enter di kotak cari memilih item dengan teks yang sama persis, lalu baris pertama, termasuk `Use "<teks>"`.
+- Teks yang sama persis dibandingkan dengan membedakan huruf besar/kecil.
+- MAUI: shell mendapat overlay `ShellOverlay.Choices` dan `MotionPolicy.SetRaisedAsync`; di luar shell panel memakai
+  halaman modal. Glyph `AnglesUp`, `AnglesDown`, dan `Plus` ditambahkan.
+- WPF: kotak centang memakai `gridCheckBoxStyle` (kotak 18 tanpa teks) dan ikon grup AnglesUp/AnglesDown seperti mockup.
+  Tooltip bertema ditulis di control karena engine belum punya style bersama.
+- MAUI: saat × tampil, tombol pembuka berhenti sebelum × dan panah membuka panel sendiri, karena Android menaruh tombol
+  di atas elemen lain.
+- Font: aturan salinan font di `CLAUDE.md` dan catatan lisensi Open Sans serta Font Awesome di `THIRD-PARTY-NOTICES.md`
+  (permintaan pengguna selama pembuatan mockup).
+
+### Belum diverifikasi
+
+- WPF: render terang/gelap termasuk disabled, kesesuaian dengan mockup, mouse, fokus dan keyboard di popup, UI scale.
+- MAUI: tampilan, sentuhan, keyboard layar, tombol Back, gulir ke pilihan, TalkBack, dan animasi di perangkat Android.
