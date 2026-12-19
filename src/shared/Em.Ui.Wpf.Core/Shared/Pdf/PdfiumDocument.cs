@@ -79,6 +79,13 @@ namespace Em.Ui.Wpf.Shared.Pdf
       }
 
       /// <summary>
+      /// Number of whole pixels a page side of <paramref name="points"/> covers at <paramref name="scale"/>
+      /// pixels per point. The viewer sizes a page on screen with the same rounding as the bitmap rendered for
+      /// it, so the bitmap is shown pixel for pixel instead of being resampled.
+      /// </summary>
+      public static int DevicePixels(double points, double scale) => Math.Max(1, (int)Math.Round(points * scale));
+
+      /// <summary>
       /// Renders page <paramref name="index"/> at <paramref name="scale"/> device pixels per point on a
       /// white background. The result is frozen, so it can be handed to the UI thread as it is.
       /// </summary>
@@ -87,8 +94,8 @@ namespace Em.Ui.Wpf.Shared.Pdf
       /// <param name="forPrinting">Render for a printer: no LCD sub-pixel text, printing-only annotations shown.</param>
       public BitmapSource RenderPage(int index, double scale, bool forPrinting = false) {
          var size = _pageSizes[index];
-         var width = Math.Max(1, (int)Math.Ceiling(size.Width * scale));
-         var height = Math.Max(1, (int)Math.Ceiling(size.Height * scale));
+         var width = DevicePixels(size.Width, scale);
+         var height = DevicePixels(size.Height, scale);
          var flags = RenderAnnotations | (forPrinting ? RenderPrinting : RenderLcdText);
 
          lock (Sync) {

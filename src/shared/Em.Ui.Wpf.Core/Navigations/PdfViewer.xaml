@@ -168,8 +168,11 @@
          <!-- ==== pages ==== -->
          <Border Grid.Row="1" Margin="22,0,22,22" Style="{StaticResource cardStyle}">
             <Grid>
+               <!-- UseLayoutRounding keeps every page on whole screen pixels, so its bitmap is drawn pixel for
+                    pixel instead of being resampled half a pixel off. -->
                <ScrollViewer x:Name="PageScroller"
                              Focusable="True"
+                             UseLayoutRounding="True"
                              HorizontalScrollBarVisibility="Auto"
                              VerticalScrollBarVisibility="Auto"
                              ScrollChanged="PageScroller_ScrollChanged"
@@ -189,6 +192,10 @@
                                    SnapsToDevicePixels="True">
                               <Grid>
                                  <Image Source="{Binding Bitmap}"
+                                        Width="{Binding ContentWidth}"
+                                        Height="{Binding ContentHeight}"
+                                        HorizontalAlignment="Left"
+                                        VerticalAlignment="Top"
                                         Stretch="Fill"
                                         RenderOptions.BitmapScalingMode="HighQuality" />
                                  <ItemsControl ItemsSource="{Binding Highlights}" IsHitTestVisible="False">

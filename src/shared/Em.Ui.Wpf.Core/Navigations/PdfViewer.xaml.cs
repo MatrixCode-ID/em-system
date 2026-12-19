@@ -157,7 +157,11 @@ namespace Em.Ui.Wpf.Navigations
       /// </summary>
       public double DeviceScale {
          get => Get(1.0);
-         set => Set(value, _ => RefreshVisiblePages());
+         set => Set(value, _ => {
+            // Page sizes are whole screen pixels, so a new screen scale moves them as well.
+            LayoutPages();
+            RefreshVisiblePages();
+         });
       }
 
       /// <summary><c>true</c> when a document is open.</summary>
@@ -285,7 +289,11 @@ namespace Em.Ui.Wpf.Navigations
          CurrentPage = current == 0 ? Pages.Count : current;
       }
 
-      private double RenderScale => Zoom * PointToDip * Math.Max(1, DeviceScale);
+      // Screen pixels per DIP the bitmaps are rendered for; never below 1, so a page is not drawn coarser than
+      // its DIP size.
+      private double RenderDeviceScale => Math.Max(1, DeviceScale);
+
+      private double RenderScale => Zoom * PointToDip * RenderDeviceScale;
 
       private async Task RenderAsync(PdfiumDocument document, PdfPageVm page, double scale, int generation,
          bool visible) {
@@ -415,7 +423,7 @@ namespace Em.Ui.Wpf.Navigations
       private void LayoutPages() {
          var top = PageGap;
          foreach (var page in Pages) {
-            page.Layout(Zoom * PointToDip, top);
+            page.Layout(Zoom * PointToDip, RenderDeviceScale, top);
             top += page.Height + PageGap;
          }
 
@@ -722,14 +730,32 @@ namespace Em.Ui.Wpf.Navigations
       /// <summary>Size of the page in points (1/72 inch).</summary>
       public Size PageSize { get; }
 
-      /// <summary>Width of the page on screen, in DIPs.</summary>
+      /// <summary>Thickness of the frame drawn around each page, in DIPs.</summary>
+      public const double FrameThickness = 1;
+
+      /// <summary>Width of the page on screen including its frame, in DIPs.</summary>
       public double Width {
          get => Get(0.0);
          private set => Set(value);
       }
 
-      /// <summary>Height of the page on screen, in DIPs.</summary>
+      /// <summary>Height of the page on screen including its frame, in DIPs.</summary>
       public double Height {
+         get => Get(0.0);
+         private set => Set(value);
+      }
+
+      /// <summary>
+      /// Width of the page content inside the frame, in DIPs. It covers exactly the pixels of the rendered
+      /// bitmap, so the bitmap is shown pixel for pixel.
+      /// </summary>
+      public double ContentWidth {
+         get => Get(0.0);
+         private set => Set(value);
+      }
+
+      /// <summary>Height of the page content inside the frame, in DIPs; see <see cref="ContentWidth"/>.</summary>
+      public double ContentHeight {
          get => Get(0.0);
          private set => Set(value);
       }
@@ -738,8 +764,9 @@ namespace Em.Ui.Wpf.Navigations
       public double Top { get; private set; }
 
       /// <summary>
-      /// The render result of the page, or <c>null</c> while this page is far from the screen. Shown stretched
-      /// until the render for the new zoom finishes.
+      /// The render result of the page, or <c>null</c> while this page is far from the screen. Shown pixel for
+      /// pixel at the zoom it was rendered for; after a zoom change it is shown stretched until the new
+      /// render finishes.
       /// </summary>
       public BitmapSource? Bitmap {
          get => Get<BitmapSource?>();
@@ -756,9 +783,17 @@ namespace Em.Ui.Wpf.Navigations
 
       internal double PendingScale { get; set; }
 
-      internal void Layout(double scale, double top) {
-         Width = Math.Round(PageSize.Width * scale);
-         Height = Math.Round(PageSize.Height * scale);
+      /// <summary>
+      /// Sizes the page for <paramref name="scale"/> DIPs per point on a screen of
+      /// <paramref name="deviceScale"/> pixels per DIP. The content area takes the same whole number of pixels
+      /// as the bitmap rendered for it (<see cref="PdfiumDocument.DevicePixels"/>), and the frame sits outside
+      /// that area, so the bitmap is never squeezed into a smaller box.
+      /// </summary>
+      internal void Layout(double scale, double deviceScale, double top) {
+         ContentWidth = PdfiumDocument.DevicePixels(PageSize.Width, scale * deviceScale) / deviceScale;
+         ContentHeight = PdfiumDocument.DevicePixels(PageSize.Height, scale * deviceScale) / deviceScale;
+         Width = ContentWidth + 2 * FrameThickness;
+         Height = ContentHeight + 2 * FrameThickness;
          Top = top;
       }
 
