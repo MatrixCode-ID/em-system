@@ -86,6 +86,6 @@ public sealed class TenantDeptServicesTests(SqlServerDatabase database) : Tenant
       var e = await Employee(t.cTenantId, "e", d.cTenantDeptId);
       var created = await Dept().PostGetTa_TenantDept_New(new() { cTenantId = t.cTenantId, cTenantDeptCode = "new", cTenantDeptHead_cTenantEmpId = e.cTenantEmpId });
       Assert.Null(created.cTenantDeptHead_cTenantEmpId);
-      await Assert.ThrowsAsync<SqlException>(() => Db().Database.ExecuteSqlInterpolatedAsync($"UPDATE dbo.ta_TenantDept SET cTenantDeptParent_cTenantDeptId={d.cTenantDeptId}, cTenantId={t2.cTenantId} WHERE cTenantDeptId={created.cTenantDeptId}", TestContext.Current.CancellationToken));
+      await Assert.ThrowsAsync<SqlException>(() => Db().Database.ExecuteSqlAsync($"UPDATE dbo.ta_TenantDept SET cTenantDeptParent_cTenantDeptId={d.cTenantDeptId}, cTenantId={t2.cTenantId} WHERE cTenantDeptId={created.cTenantDeptId}", TestContext.Current.CancellationToken));
    }
 }

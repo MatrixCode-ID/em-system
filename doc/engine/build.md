@@ -20,7 +20,7 @@ dotnet build src/frontend/Em.Ui.Maui.slnx   # needs the maui-android workload
 ## Tests {#tests}
 
 Test projects live in `tests/` and use xUnit v3 on Microsoft Testing Platform v2. The root `global.json`
-selects the `Microsoft.Testing.Platform` runner; without it the .NET 10 SDK rejects MTP v2 projects, so every
+selects the `Microsoft.Testing.Platform` runner; without it the .NET SDK (10 and later) rejects MTP v2 projects, so every
 new test project must be MTP based.
 
 ```powershell
@@ -49,7 +49,7 @@ relative to the repository root (`#` starts a comment). It is read by `pack-nuge
 the `validate`/`publish` jobs of `.github/workflows/publish-nuget.yml`. Every listed package needs
 `doc/ReleaseNote/<PackageId>/<version>.md` when released.
 
-`EmSys.Ui.Maui.Core` targets `net10.0-android` and can only be packed with the `maui-android` workload
+`EmSys.Ui.Maui.Core` targets `net11.0-android` and can only be packed with the `maui-android` workload
 installed; the `publish` job installs it before packing.
 
 `EmSys.Ui.Wpf.Controls` (WPF grid, sheet and writer controls; first named `EmSys.Ui.Wpf.Controls`) joined the list on 2026-11-13. Its first release needs its own release
