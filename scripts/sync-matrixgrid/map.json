@@ -349,6 +349,7 @@
     "tests/Em.Libs.Tests/DocumentsBoundaryTests.cs",
     "tests/Em.Ui.Wpf.Controls.Tests/Em.Ui.Wpf.Controls.Tests.csproj",
     "tests/Em.Ui.Wpf.Controls.Tests/DocumentsBoundaryTests.cs",
+    "tests/Em.Ui.Wpf.Controls.Tests/TestParallelization.cs",
     "tests/Em.Ui.Wpf.Controls.Tests/DocumentsThemeApplierTests.cs",
     "tests/Em.Ui.Wpf.Controls.Tests/DocumentViewerTests.cs",
     "tests/Em.Ui.Wpf.Controls.Tests/XamlNamespaceSample.xaml",

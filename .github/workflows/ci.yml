@@ -63,7 +63,9 @@ jobs:
         run: dotnet build src/frontend/Em.Ui.Wpf.slnx --configuration Release --no-restore "-p:Version=${{ env.EM_VERSION }}"
 
       - name: Test
-        run: dotnet test src/frontend/Em.Ui.Wpf.slnx --configuration Release --no-build
+        # One test module at a time: FontAwesome6.Fonts writes its font files to %TEMP% from a static
+        # constructor, and two WPF test processes writing them at once fail with IOException.
+        run: dotnet test src/frontend/Em.Ui.Wpf.slnx --configuration Release --no-build --max-parallel-test-modules 1
 
   # Android only; the solution has no test project. The MAUI workload is not preinstalled on any runner.
   build-maui:
