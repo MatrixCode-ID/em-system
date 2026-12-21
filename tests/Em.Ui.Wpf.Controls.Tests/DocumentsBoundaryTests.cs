@@ -24,7 +24,9 @@ namespace Em.Ui.Wpf.Controls.Tests
          Assert.All(references, name => Assert.True(
             name.StartsWith("System", StringComparison.Ordinal) || name.StartsWith("Presentation", StringComparison.Ordinal)
             || name is "WindowsBase" or "ReachFramework" or "netstandard" or "UIAutomationProvider" or "UIAutomationTypes" || name.StartsWith("Em.", StringComparison.Ordinal)
-            || name.StartsWith("Microsoft.Win32", StringComparison.Ordinal),
+            || name.StartsWith("Microsoft.Win32", StringComparison.Ordinal)
+            // Font Awesome Free (open source) is the engine's icon set, also used by Em.Ui.Wpf.Core.
+            || name.StartsWith("FontAwesome6.", StringComparison.Ordinal),
             $"Unexpected reference: {name}"));
       }
 

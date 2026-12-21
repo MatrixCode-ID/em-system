@@ -58,7 +58,10 @@ public static partial class SheetNumberFormats
             int precision = point < 0 ? 0 : pattern[(point + 1)..].Count(c => c is '0' or '#');
             if (precision <= 14)
             {
-                decimal scaled = (decimal)magnitude;
+                // Spreadsheets round from the 15 significant digits a double shows (1.005, not 1.00499999...).
+                // The explicit double-to-decimal conversion keeps the full binary value since .NET 11.
+                decimal scaled = decimal.Parse(magnitude.ToString("G15", CultureInfo.InvariantCulture),
+                    NumberStyles.Float, CultureInfo.InvariantCulture);
                 int percent = pattern.Count(c => c == '%');
                 for (int i = 0; i < percent; i++)
                     scaled *= 100;

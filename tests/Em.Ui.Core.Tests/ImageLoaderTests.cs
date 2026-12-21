@@ -67,9 +67,17 @@ public sealed class ImageLoaderTests
    [Fact]
    public async Task Load_FetchesAwayFromTheCallingThread_AndCachesPerVersion() {
       var client = new Client(Image(variants: Variant("web", ImageVariantState.Ready, 1)));
-      var caller = Environment.CurrentManagedThreadId;
-
-      var first = await ImageLoader.LoadAsync(client, "img", "web", _ => true, Ct);
+      // The caller is a dedicated thread that blocks on the load, like a UI thread waits for it. A thread pool
+      // thread would not do: after an await the pool may hand the same thread to the loader's own work.
+      var caller = 0;
+      ImageLoadResult? loaded = null;
+      var callerThread = new Thread(() => {
+         caller = Environment.CurrentManagedThreadId;
+         loaded = ImageLoader.LoadAsync(client, "img", "web", _ => true, Ct).GetAwaiter().GetResult();
+      });
+      callerThread.Start();
+      callerThread.Join();
+      var first = Assert.IsType<ImageLoadResult>(loaded);
       Assert.Equal(ImageLoadState.Ready, first.State);
       Assert.Equal([1, 2, 3, 1], first.Content);
       var second = await ImageLoader.LoadAsync(client, "img", "web", _ => true, Ct);

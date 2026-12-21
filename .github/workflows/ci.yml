@@ -85,7 +85,9 @@ jobs:
           Set-CiVersion (Get-Location).Path | Out-Null
 
       - name: Restore
-        run: dotnet restore src/frontend/Em.Ui.Maui.slnx
+        # Release restore: the .NET 11 Android app builds ReadyToRun in Release, and only a Release restore
+        # brings the crossgen2 package that step needs (NETSDK1094 otherwise).
+        run: dotnet restore src/frontend/Em.Ui.Maui.slnx -p:Configuration=Release
 
       - name: Build
         run: dotnet build src/frontend/Em.Ui.Maui.slnx --configuration Release --no-restore "-p:Version=${{ env.EM_VERSION }}"
